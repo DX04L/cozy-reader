@@ -1387,7 +1387,10 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   // Imports a bundled public-domain Bible EPUB into the Bible shelf, where
   // every translation sits together.
   const importBundledBible = async (bible: BundledBible) => {
-    const res = await fetch(bible.url);
+    // `no-store` skips the service worker's runtime cache: its network-first
+    // rule falls back to the saved copy when the 1.4 MB file takes over 3 s,
+    // which would re-import an outdated EPUB. The version query busts HTTP caches.
+    const res = await fetch(`${bible.url}?v=${bible.version}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`Failed to fetch ${bible.url}: ${res.status}`);
     const blob = await res.blob();
     const file = new File([blob], bible.fileName, { type: 'application/epub+zip' });

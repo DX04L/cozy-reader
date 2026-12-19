@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "f5bd303",
+  "source": "f98dfd4",
   "verification_run": null,
-  "previous_worker_version": "228a9c2c-f72a-4311-87e6-97b06b1a3c29",
-  "requested": "2026-12-19 owner request: Bible cover v4 from owner reference (HOLY/BIBLE under cross), single-book shelf cover fills the card"
+  "previous_worker_version": null,
+  "requested": "2026-12-19 owner request: flat Play Books style Bible cover (28:41), larger library covers, Bible fetch bypasses the service-worker cache"
 }

@@ -1,7 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900">
-  <!-- Bible cover v4 (2026-12-19): the owner's portrait leather cover with a
-       gilt double frame, cross and red ribbon; no Chinese title, "HOLY" and
-       "BIBLE" under the cross so more translations can share the shelf. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 820">
+  <!-- Bible cover v5 (2026-12-19): flat front cover in the library card's
+       28:41 ratio (Play Books style: no spine, no page edges). Gilt double
+       frame, cross and red ribbon; "HOLY" / "BIBLE" under the cross, no
+       Chinese title so other translations can share the shelf. -->
   <defs>
     <linearGradient id="leather" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#8d4329"/>
@@ -12,18 +13,16 @@
       <stop offset="1" stop-color="#c8922a"/>
     </linearGradient>
   </defs>
-  <rect width="600" height="900" fill="url(#leather)"/>
-  <rect x="0" y="0" width="55" height="900" fill="#4a1c0e" opacity=".4"/>
-  <rect x="55" y="0" width="3" height="900" fill="#d9a064" opacity=".35"/>
-  <rect x="92" y="60" width="472" height="780" rx="10" fill="none" stroke="#d6a45e" stroke-width="3"/>
-  <rect x="106" y="74" width="444" height="752" rx="6" fill="none" stroke="#b9843f" stroke-width="1.5"/>
+  <rect width="560" height="820" fill="url(#leather)"/>
+  <rect x="40" y="52" width="480" height="716" rx="10" fill="none" stroke="#d6a45e" stroke-width="3"/>
+  <rect x="54" y="66" width="452" height="688" rx="6" fill="none" stroke="#b9843f" stroke-width="1.5"/>
   <g fill="url(#gold)">
-    <rect x="318" y="190" width="24" height="188"/>
-    <rect x="266" y="242" width="128" height="24"/>
+    <rect x="268" y="165" width="24" height="170"/>
+    <rect x="220" y="213" width="120" height="24"/>
   </g>
   <g fill="url(#gold)" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-weight="400">
-    <text x="330" y="520" font-size="100" letter-spacing="12">HOLY</text>
-    <text x="330" y="642" font-size="100" letter-spacing="12">BIBLE</text>
+    <text x="280" y="470" font-size="92" letter-spacing="10">HOLY</text>
+    <text x="280" y="582" font-size="92" letter-spacing="10">BIBLE</text>
   </g>
-  <path d="M470 840v60l22-17 22 17v-60z" fill="#c9252a"/>
+  <path d="M424 768v52l22-17 22 17v-52z" fill="#c9252a"/>
 </svg>

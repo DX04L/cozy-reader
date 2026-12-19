@@ -33,7 +33,7 @@ export const BIBLE_GROUP_NAME = '聖經';
  * holds an older copy is migrated once on load: old copies are removed and the
  * current EPUB is imported into the Bible shelf.
  */
-export const BIBLE_VERSION = 6;
+export const BIBLE_VERSION = 7;
 export const BIBLE_VERSION_KEY = 'cozy.bibleVersion';
 
 export interface BundledBible {

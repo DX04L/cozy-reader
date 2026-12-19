@@ -69,17 +69,11 @@ type StreamRow = {
   items?: (Book | BooksGroup)[];
   hasImport?: boolean;
 };
+// Play Books-like sizing: aim for roughly 150px wide covers, so a phone shows
+// 2-3 per row and a desktop window 5-10.
 export const bookshelfColumns = (width: number, auto: boolean, fixed: number) =>
   auto
-    ? width >= 1536
-      ? 12
-      : width >= 1280
-        ? 8
-        : width >= 768
-          ? 6
-          : width >= 640
-            ? 4
-            : 3
+    ? Math.max(2, Math.min(12, Math.floor(width / 150)))
     : Math.max(1, Math.min(24, Math.floor(fixed || 3)));
 export const buildBookshelfRows = (
   sections: ShelfSection[],
