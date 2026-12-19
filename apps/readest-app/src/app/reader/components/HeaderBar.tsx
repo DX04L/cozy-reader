@@ -33,6 +33,7 @@ import { isForcedMobileLayout } from '../utils/mobileLayout';
 import { HighlighterIcon } from '@/components/HighlighterIcon';
 import Button from '@/components/Button';
 import Dropdown from '@/components/Dropdown';
+import BookToolbar from './bookTools/BookToolbar';
 import ModalPortal from '@/components/ModalPortal';
 import WindowButtons from '@/components/WindowButtons';
 import QuickActionMenu from './annotator/QuickActionMenu';
@@ -334,6 +335,8 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
               />
             )}
           </div>
+          {/* Outside the scroller above, which would clip its menu. */}
+          <BookToolbar bookKey={bookKey} onToggle={handleToggleDropdown} />
           {enableAnnotationQuickActions && (
             <Dropdown
               label={

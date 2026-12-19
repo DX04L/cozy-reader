@@ -58,6 +58,7 @@ import HardcoverLinkDialog from './hardcover/HardcoverLinkDialog';
 import PageboundLinkDialog from './pagebound/PageboundLinkDialog';
 import ModalPortal from '@/components/ModalPortal';
 import NotebookTransitionAlert from './notebook/NotebookTransitionAlert';
+import BookToolPane from './bookTools/BookToolPane';
 
 /**
  * How long the close path waits for the Notion flush before giving up on it.
@@ -485,11 +486,16 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   return (
     <div className='reader-content full-height flex'>
       <SideBar />
-      <BooksGrid
-        bookKeys={bookKeys}
-        onCloseBook={handleCloseBook}
-        onGoToLibrary={handleCloseBooksToLibrary}
-      />
+      {/* A book type's pane (e.g. Bible compare) sits beside the books, or
+          below them on phones. */}
+      <div className='flex h-full min-w-0 grow flex-col sm:flex-row'>
+        <BooksGrid
+          bookKeys={bookKeys}
+          onCloseBook={handleCloseBook}
+          onGoToLibrary={handleCloseBooksToLibrary}
+        />
+        <BookToolPane />
+      </div>
       {isSettingsDialogOpen && <SettingsDialog bookKey={settingsDialogBookKey} />}
       {audiobookBookKey && getBookData(audiobookBookKey)?.bookDoc && (
         <AudiobookPairingDialog

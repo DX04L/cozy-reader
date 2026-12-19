@@ -4,11 +4,9 @@ import BookshelvesDialog from './components/BookshelvesDialog';
 import HomeSidePanel, { type HomeView } from './components/HomeSidePanel';
 import ReadingPlanView, { usePlanSummary } from './components/ReadingPlanView';
 import {
-  BIBLE_BOOK_TITLE,
-  BIBLE_EPUB_URL,
   BIBLE_GROUP_NAME,
-  BIBLE_VERSION,
-  BIBLE_VERSION_KEY,
+  BUNDLED_BIBLES,
+  type BundledBible,
 } from '@/services/readingPlan/templates';
 
 import clsx from 'clsx';
@@ -1386,51 +1384,54 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     return groupBy === LibraryGroupByType.Group ? searchParams?.get('group') || '' : '';
   };
 
-  // One-click import of the bundled public-domain 和合本 EPUB for reading plans.
-  const handleImportBible = async () => {
-    const res = await fetch(BIBLE_EPUB_URL);
-    if (!res.ok) throw new Error(`Failed to fetch ${BIBLE_EPUB_URL}: ${res.status}`);
+  // Imports a bundled public-domain Bible EPUB into the Bible shelf, where
+  // every translation sits together.
+  const importBundledBible = async (bible: BundledBible) => {
+    const res = await fetch(bible.url);
+    if (!res.ok) throw new Error(`Failed to fetch ${bible.url}: ${res.status}`);
     const blob = await res.blob();
-    const file = new File([blob], 'cuv-bible.epub', { type: 'application/epub+zip' });
-    // Translations share one Bible shelf, so later versions join 和合本 there.
+    const file = new File([blob], bible.fileName, { type: 'application/epub+zip' });
     const { id } = useLibraryStore.getState().addGroup(BIBLE_GROUP_NAME);
     await importBooks([{ file }], id);
-    localStorage.setItem(BIBLE_VERSION_KEY, String(BIBLE_VERSION));
+    localStorage.setItem(bible.versionKey, String(bible.version));
   };
 
-  // One-time migration: a Bible imported by an earlier build keeps its old
-  // cover and sits outside the Bible shelf, and the plan view then thinks the
-  // Bible is already present. Replace every old copy with the current EPUB and
-  // collapse duplicates. Runs once per browser (and per origin).
+  // One-click import of the bundled 和合本 for reading plans.
+  const handleImportBible = () => importBundledBible(BUNDLED_BIBLES[0]!);
+
+  // Seeds each bundled translation once per browser (and per origin), and
+  // swaps a copy imported by an older build for the current EPUB, collapsing
+  // duplicates. A translation the reader deletes on purpose stays deleted:
+  // its version key stays set. Reading position inside a swapped copy is not
+  // carried over; plan check-offs are stored separately and are kept.
   const bibleMigrationRunning = useRef(false);
   useEffect(() => {
     if (!libraryLoaded || bibleMigrationRunning.current) return;
-    const bibles = libraryBooks.filter((b) => !b.deletedAt && b.title === BIBLE_BOOK_TITLE);
-    if (bibles.length === 0) {
-      // First visit on this origin: seed the Bible once. The version key stays
-      // set afterwards, so a Bible the reader deletes on purpose stays deleted.
-      if (localStorage.getItem(BIBLE_VERSION_KEY) !== null) return;
-      bibleMigrationRunning.current = true;
-      handleImportBible()
-        .then(() => pushLibrary())
-        .catch((error) => console.error('Bible seeding failed', error));
-      return;
-    }
-    const current = localStorage.getItem(BIBLE_VERSION_KEY) === String(BIBLE_VERSION);
-    if (current && bibles.length === 1) return;
+    const jobs = BUNDLED_BIBLES.map((bible) => ({
+      bible,
+      copies: libraryBooks.filter((b) => !b.deletedAt && b.title === bible.title),
+      current: localStorage.getItem(bible.versionKey) === String(bible.version),
+    })).filter(({ bible, copies, current }) =>
+      copies.length === 0
+        ? localStorage.getItem(bible.versionKey) === null
+        : !(current && copies.length === 1),
+    );
+    if (jobs.length === 0) return;
     bibleMigrationRunning.current = true;
     (async () => {
       try {
-        const keep = current
-          ? [...bibles].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0]
-          : null;
-        for (const book of bibles) {
-          if (book !== keep) await handleBookDelete('both')(book, false);
+        for (const { bible, copies, current } of jobs) {
+          const keep = current
+            ? [...copies].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0]
+            : null;
+          for (const book of copies) {
+            if (book !== keep) await handleBookDelete('both')(book, false);
+          }
+          if (!current) await importBundledBible(bible);
         }
-        if (!current) await handleImportBible();
         pushLibrary();
       } catch (error) {
-        console.error('Bible migration failed', error);
+        console.error('Bible seeding/migration failed', error);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps

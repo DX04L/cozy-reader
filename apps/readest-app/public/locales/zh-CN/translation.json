@@ -3032,5 +3032,15 @@
   "Refresh Cover": "刷新封面",
   "Remove Blank Lines": "移除空行",
   "Hide empty lines between paragraphs in this book.": "隐藏本书段落之间的空行。",
-  "Masonry": "瀑布流"
+  "Masonry": "瀑布流",
+  "Bible": "圣经",
+  "Text Layout": "显示方式",
+  "Verse by Verse": "经文模式（一节一行）",
+  "Paragraphs": "段落模式",
+  "Bible Version": "版本",
+  "Compare With": "版本对照",
+  "Needs a licence": "需取得授权",
+  "This translation is not in your library. Open the library to add it.": "书库里没有这个版本，请回书库让它自动加入。",
+  "Compare Translations": "版本对照",
+  "Unable to load this translation": "无法载入这个版本"
 }

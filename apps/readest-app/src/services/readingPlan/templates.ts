@@ -33,8 +33,35 @@ export const BIBLE_GROUP_NAME = '聖經';
  * holds an older copy is migrated once on load: old copies are removed and the
  * current EPUB is imported into the Bible shelf.
  */
-export const BIBLE_VERSION = 5;
+export const BIBLE_VERSION = 6;
 export const BIBLE_VERSION_KEY = 'cozy.bibleVersion';
+
+export interface BundledBible {
+  title: string;
+  url: string;
+  fileName: string;
+  /** Bump when the EPUB changes; libraries swap their copy once. */
+  version: number;
+  versionKey: string;
+}
+
+/** Bible EPUBs seeded into the Bible shelf (see src/services/bible/translations.ts). */
+export const BUNDLED_BIBLES: BundledBible[] = [
+  {
+    title: BIBLE_BOOK_TITLE,
+    url: BIBLE_EPUB_URL,
+    fileName: 'cuv-bible.epub',
+    version: BIBLE_VERSION,
+    versionKey: BIBLE_VERSION_KEY,
+  },
+  {
+    title: 'World English Bible',
+    url: '/bible/web-bible.epub',
+    fileName: 'web-bible.epub',
+    version: 1,
+    versionKey: 'cozy.bibleVersion.web',
+  },
+];
 
 let bibleTemplate: PlanTemplate | null = null;
 export const getBibleTemplate = (): PlanTemplate => {
