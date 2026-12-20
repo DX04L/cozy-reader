@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, fireEvent } from '@testing-library/react';
+import { act, cleanup, render, fireEvent } from '@testing-library/react';
 import { page } from 'vitest/browser';
 import { useState } from 'react';
+import { useThemeStore } from '@/store/themeStore';
 import { DropdownProvider } from '@/context/DropdownContext';
 import Menu from '@/components/Menu';
 import LibraryHeader from '@/app/library/components/LibraryHeader';
@@ -234,4 +235,21 @@ it.each([
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   }
   expect(gaps[0]).toBe(gaps[1]);
+});
+
+it('shows the Cozy Reader wordmark and swaps the logo with the active theme', async () => {
+  await page.viewport(1200, 900);
+  const previous = useThemeStore.getState().isDarkMode;
+  try {
+    act(() => useThemeStore.setState({ isDarkMode: false }));
+    const { container, getByText } = renderHeader();
+    expect(getByText('Cozy Reader').getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(container.querySelector('img[src="/icon.svg"]')).toBeTruthy();
+    act(() => useThemeStore.setState({ isDarkMode: true }));
+    expect(container.querySelector('img[src="/icon-dark.svg"]')).toBeTruthy();
+    expect(container.querySelector('img[src="/icon.svg"]')).toBeNull();
+  } finally {
+    cleanup();
+    useThemeStore.setState({ isDarkMode: previous });
+  }
 });
