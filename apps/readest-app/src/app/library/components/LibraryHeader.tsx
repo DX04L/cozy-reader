@@ -71,7 +71,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
 }) => {
   const _ = useTranslation();
   const { appService } = useEnv();
-  const { systemUIVisible, statusBarHeight } = useThemeStore();
+  const { systemUIVisible, statusBarHeight, isDarkMode } = useThemeStore();
   const { currentBookshelf } = useLibraryStore();
 
   const headerRef = useRef<HTMLDivElement>(null);
@@ -137,7 +137,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
     <div
       ref={headerRef}
       className={clsx(
-        'titlebar z-10 flex h-[52px] w-full items-center py-2 ps-0 pe-4 sm:h-[44px] sm:ps-2',
+        'titlebar z-10 flex h-[52px] w-full items-center py-2 ps-0 pe-4 sm:h-[44px] sm:ps-2 md:h-[76px]',
         windowButtonVisible ? 'sm:pe-4' : 'sm:pe-6',
         // The macOS traffic lights stay on the physical left in an RTL UI too.
         isTrafficLightVisible && 'pl-16!',
@@ -167,7 +167,16 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
           <MdOutlineMenu size={22} />
         </button>
       )}
-      <img src='/icon.svg' alt='Cozy Reader' className='ms-2 hidden h-7 w-7 shrink-0 sm:block' />
+      <div className='ms-2 hidden shrink-0 items-center gap-2 sm:flex md:w-[184px] md:gap-3'>
+        <img
+          src={isDarkMode ? '/icon-dark.svg' : '/icon.svg'}
+          alt=''
+          className='h-7 w-7 shrink-0 md:h-10 md:w-10'
+        />
+        <span className='sr-only whitespace-nowrap text-sm font-semibold md:not-sr-only md:text-[22px]'>
+          Cozy Reader
+        </span>
+      </div>
       <div className='flex w-full min-w-0 items-center justify-between space-x-6 max-[361px]:space-x-2 sm:space-x-12'>
         <div
           ref={searchRef}
@@ -184,7 +193,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
             }
           }}
         >
-          <div className='relative flex h-9 w-full items-center sm:h-7'>
+          <div className='relative flex h-9 w-full items-center sm:h-7 md:h-12'>
             {/* The icon doubles as the mode indicator and toggle: magnifier
                 for book search, full-text glyph for content search. */}
             <div className='absolute inset-y-0 start-0 z-10 flex items-center'>
@@ -196,7 +205,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                 className={clsx(
                   'text-base-content/55 hover:text-base-content',
                   'not-eink:transition-colors ms-1.5 flex h-7 min-h-7 items-center justify-center',
-                  'touch-target w-8 rounded-full bg-transparent duration-150',
+                  'touch-target w-8 rounded-full bg-transparent duration-150 md:ms-3 md:h-9 md:w-9',
                   'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
                 )}
                 onClick={() => onSearchTargetChange(searchTarget === 'text' ? 'books' : 'text')}
@@ -204,7 +213,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                 {searchTarget === 'text' ? (
                   <MdManageSearch className='h-5 w-5 -translate-y-[1px]' />
                 ) : (
-                  <FaSearch className='h-3.5 w-3.5' />
+                  <FaSearch className='h-3.5 w-3.5 md:h-[18px] md:w-[18px]' />
                 )}
               </button>
             </div>
@@ -245,14 +254,14 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
               onChange={handleSearchChange}
               spellCheck='false'
               className={clsx(
-                'window-drag-input search-input input h-9 w-full rounded-full ps-10 sm:h-7',
+                'window-drag-input search-input input h-9 w-full rounded-full ps-10 sm:h-7 md:h-12 md:ps-14',
                 searchTarget === 'text'
                   ? 'pe-20'
                   : searchQuery
                     ? 'pe-40 max-[361px]:pe-28'
                     : 'pe-32',
                 'bg-base-300/45 border-0',
-                'font-sans text-sm font-light',
+                'font-sans text-sm font-light md:text-base',
                 'placeholder:text-base-content/50 truncate',
                 'focus:outline-hidden focus:ring-0',
               )}

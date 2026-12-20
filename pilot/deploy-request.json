@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "bb12b918cbf7304783bc1888e9255717dac34c77",
-  "verification_run": 50623937301,
-  "previous_worker_version": "695bccb7-5139-4fec-8ccd-f3cce4471a9d",
-  "requested": "2026-12-20 Owner requested the merged library header and shared import update to be reflected in the existing Cozy Reader pilot. PR #3 merged; format, TypeScript, build and library header browser regression passed; pre-existing global CI failures remain and full E2E was not complete at merge."
+  "source": "e63aaa74cfbfacefb820a68d89c9dd67a4f1a38f",
+  "verification_run": null,
+  "previous_worker_version": "75fd5f2c-6e60-4f88-97b8-263feb895576",
+  "requested": "2026-12-20 Owner requested Cozy Reader wordmark, automatic original/inverted brand marks, and a more spacious desktop toolbar (76px) and search field (48px); release together to the existing pilot after approved merge."
 }

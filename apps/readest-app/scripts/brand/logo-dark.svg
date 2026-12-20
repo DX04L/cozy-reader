@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Cozy Reader inverted mark v4: yellow book and black bookmark, transparent background. -->
+  <g transform="translate(256 256) scale(1.08) translate(-247 -272)">
+  <defs><clipPath id="hx"><path d="M226.0 100.0 L390.5 195.0 L390.5 385.0 L226.0 480.0 L61.5 385.0 L61.5 195.0Z"/></clipPath></defs>
+  <path d="M226.0 122.0 L371.5 206.0 L371.5 374.0 L226.0 458.0 L80.5 374.0 L80.5 206.0Z" fill="#FFC20E" stroke="#FFC20E" stroke-width="44" stroke-linejoin="round"/>
+  <!-- bookmark ribbon on the right side of the big hexagon -->
+  <path clip-path="url(#hx)" fill="#141414" d="M288 40 H352 V322 L320 296 L288 322 Z"/>
+  <!-- small linked hexagon (the AI) at the top right -->
+  <path d="M404.0 78.0 L438.6 98.0 L438.6 138.0 L404.0 158.0 L369.4 138.0 L369.4 98.0Z" fill="#FFC20E" stroke="#FFC20E" stroke-width="16" stroke-linejoin="round"/>
+  <circle cx="404" cy="118" r="15" fill="#141414"/>
+  </g>
+</svg>
