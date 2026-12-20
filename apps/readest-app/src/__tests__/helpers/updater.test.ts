@@ -375,12 +375,23 @@ describe('updater', () => {
 
   // ── checkAppReleaseNotes ───────────────────────────────────────
   describe('checkAppReleaseNotes', () => {
+    beforeEach(() => {
+      mockIsTauriAppPlatform = true;
+    });
+
+    test('never fetches upstream release notes on the Cozy Reader web build', async () => {
+      mockIsTauriAppPlatform = false;
+      const mockFetchFn = vi.fn();
+      vi.stubGlobal('fetch', mockFetchFn);
+      expect(await checkAppReleaseNotes(false)).toBe(false);
+      expect(mockFetchFn).not.toHaveBeenCalled();
+      expect(mockSetUpdaterWindowVisible).not.toHaveBeenCalled();
+    });
     test('shows release notes when current version is newer than last shown', async () => {
       mockAppVersion = '2.0.0';
       setLastShownReleaseNotesVersion('1.0.0');
 
-      const mockFetchFn = vi.fn().mockResolvedValue({ ok: true });
-      vi.stubGlobal('fetch', mockFetchFn);
+      mockTauriFetch.mockResolvedValue({ ok: true });
 
       const result = await checkAppReleaseNotes(true);
 
@@ -410,8 +421,7 @@ describe('updater', () => {
       mockAppVersion = '1.0.0';
       setLastShownReleaseNotesVersion('1.0.0');
 
-      const mockFetchFn = vi.fn().mockResolvedValue({ ok: true });
-      vi.stubGlobal('fetch', mockFetchFn);
+      mockTauriFetch.mockResolvedValue({ ok: true });
 
       const result = await checkAppReleaseNotes(false);
 
@@ -423,8 +433,7 @@ describe('updater', () => {
       mockAppVersion = '2.0.0';
       setLastShownReleaseNotesVersion('1.0.0');
 
-      const mockFetchFn = vi.fn().mockRejectedValue(new Error('Network error'));
-      vi.stubGlobal('fetch', mockFetchFn);
+      mockTauriFetch.mockRejectedValue(new Error('Network error'));
 
       const result = await checkAppReleaseNotes(true);
 
@@ -435,8 +444,7 @@ describe('updater', () => {
       mockAppVersion = '2.0.0';
       setLastShownReleaseNotesVersion('1.0.0');
 
-      const mockFetchFn = vi.fn().mockResolvedValue({ ok: false });
-      vi.stubGlobal('fetch', mockFetchFn);
+      mockTauriFetch.mockResolvedValue({ ok: false });
 
       const result = await checkAppReleaseNotes(true);
 

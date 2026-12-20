@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
+import BrandLogo from '@/components/BrandLogo';
 
 interface BrandHeaderProps {
   title: string;
@@ -11,7 +11,7 @@ interface BrandHeaderProps {
 
 export const BrandHeader: React.FC<BrandHeaderProps> = ({ title, subtitle, alt }) => (
   <div className='flex flex-col items-center text-center'>
-    <Image src='/icon.png' alt={alt} width={64} height={64} priority className='mb-4 rounded-2xl' />
+    <BrandLogo alt={alt} width={64} height={64} priority className='mb-4 rounded-2xl' />
     <h1 className='text-base-content text-2xl font-semibold'>{title}</h1>
     {subtitle && <p className='text-base-content/70 mt-2 text-sm'>{subtitle}</p>}
   </div>
