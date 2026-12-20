@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "f98dfd4",
+  "source": "1e1a7e5",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-19 owner request: flat Play Books style Bible cover (28:41), larger library covers, Bible fetch bypasses the service-worker cache"
+  "requested": "2026-12-19 owner request: book-specific reader toolbar, Bible verse/paragraph mode, translation switch (和合本/WEB) and compare pane; owner approved push to main and deploy 2026-12-20"
 }
