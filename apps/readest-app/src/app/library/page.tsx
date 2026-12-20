@@ -2087,17 +2087,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           isSelectMode={isSelectMode}
           isSelectAll={isSelectAll}
           onPullLibrary={pullLibrary}
-          onImportBooksFromFiles={handleImportBooksFromFiles}
-          onImportPastedText={() => setShowImportPastedText(true)}
-          onImportBooksFromDirectory={
-            appService?.canReadExternalDir ? handleImportBooksFromDirectory : undefined
-          }
-          onImportFromWebBrowser={isTauriAppPlatform() ? () => setShowWebSources(true) : undefined}
-          onImportBookFromNovelUrl={
-            isTauriAppPlatform() ? () => setShowImportNovel(true) : undefined
-          }
-          onOpenCatalogManager={handleShowOPDSDialog}
-          onOpenFeeds={handleShowFeeds}
+          onImport={setImportMenuAnchor}
+          importMenuAnchor={importMenuAnchor}
           onToggleSelectMode={() => handleSetSelectMode(!isSelectMode)}
           onSelectAll={handleSelectAll}
           onDeselectAll={handleDeselectAll}
@@ -2173,10 +2164,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
               ? router.push('/bible')
               : navigateToReader(router, [book.hash])
           }
-          onImport={(anchor) => {
-            setSidePanelOpen(false);
-            setImportMenuAnchor(anchor);
-          }}
           className={clsx(
             libraryBgClass,
             sidePanelOpen ? 'fixed inset-y-0 start-0 z-50 flex shadow-xl' : 'hidden md:flex',

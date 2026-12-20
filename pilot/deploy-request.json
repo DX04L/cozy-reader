@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "1e1a7e5",
+  "source": "e63aaa74cfbfacefb820a68d89c9dd67a4f1a38f",
   "verification_run": null,
-  "previous_worker_version": null,
-  "requested": "2026-12-19 owner request: book-specific reader toolbar, Bible verse/paragraph mode, translation switch (和合本/WEB) and compare pane; owner approved push to main and deploy 2026-12-20"
+  "previous_worker_version": "75fd5f2c-6e60-4f88-97b8-263feb895576",
+  "requested": "2026-12-20 Owner requested Cozy Reader wordmark, automatic original/inverted brand marks, and a more spacious desktop toolbar (76px) and search field (48px); release together to the existing pilot after approved merge."
 }

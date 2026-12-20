@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, fireEvent } from '@testing-library/react';
+import { act, cleanup, render, fireEvent } from '@testing-library/react';
 import { page } from 'vitest/browser';
 import { useState } from 'react';
+import { useThemeStore } from '@/store/themeStore';
 import { DropdownProvider } from '@/context/DropdownContext';
 import Menu from '@/components/Menu';
 import LibraryHeader from '@/app/library/components/LibraryHeader';
@@ -24,7 +25,6 @@ vi.mock('@/hooks/useShortcuts', () => ({ default: () => {} }));
 vi.mock('@/app/library/components/SettingsMenu', () => ({
   default: () => <Menu className='settings-menu dropdown-content no-triangle mt-2'>Settings</Menu>,
 }));
-vi.mock('@/app/library/components/ImportMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/ViewMenu', () => ({
   default: () => (
     <Menu
@@ -54,6 +54,7 @@ const renderHeader = (
 ) => {
   const Header = () => {
     const [query, setQuery] = useState(searchQuery);
+    const [importMenuAnchor, setImportMenuAnchor] = useState<HTMLElement | null>(null);
     return (
       <DropdownProvider>
         <div className='relative w-full'>
@@ -64,9 +65,8 @@ const renderHeader = (
             searchTarget={searchTarget}
             searchConfig={DEFAULT_BOOK_SEARCH_CONFIG}
             onPullLibrary={noop}
-            onImportBooksFromFiles={noop}
-            onOpenCatalogManager={noop}
-            onOpenFeeds={noop}
+            onImport={setImportMenuAnchor}
+            importMenuAnchor={importMenuAnchor}
             onToggleSelectMode={onToggleSelectMode}
             onSelectAll={noop}
             onDeselectAll={noop}
@@ -235,4 +235,25 @@ it.each([
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   }
   expect(gaps[0]).toBe(gaps[1]);
+});
+
+it('shows the Cozy Reader wordmark and swaps the logo with the active theme', async () => {
+  await page.viewport(1200, 900);
+  const previous = useThemeStore.getState().isDarkMode;
+  try {
+    act(() => useThemeStore.setState({ isDarkMode: false }));
+    const { container, getByText } = renderHeader();
+    expect(getByText('Cozy Reader').getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(container.querySelector('.titlebar')?.getBoundingClientRect().height).toBe(76);
+    const logo = container.querySelector('img[src="/icon.svg"]');
+    expect(logo?.getBoundingClientRect().width).toBe(40);
+    expect(container.querySelector('.search-input')?.getBoundingClientRect().height).toBe(48);
+    expect(container.querySelector('img[src="/icon.svg"]')).toBeTruthy();
+    act(() => useThemeStore.setState({ isDarkMode: true }));
+    expect(container.querySelector('img[src="/icon-dark.svg"]')).toBeTruthy();
+    expect(container.querySelector('img[src="/icon.svg"]')).toBeNull();
+  } finally {
+    cleanup();
+    useThemeStore.setState({ isDarkMode: previous });
+  }
 });
