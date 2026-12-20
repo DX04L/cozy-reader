@@ -38,6 +38,7 @@ interface LibraryHeaderProps {
   isSelectAll: boolean;
   onPullLibrary: () => void;
   onImport: (anchor: HTMLElement) => void;
+  importMenuAnchor: HTMLElement | null;
   onToggleSelectMode: () => void;
   onSelectAll: () => void;
   onDeselectAll: () => void;
@@ -56,6 +57,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   isSelectAll,
   onPullLibrary,
   onImport,
+  importMenuAnchor,
   onToggleSelectMode,
   onSelectAll,
   onDeselectAll,
@@ -86,6 +88,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const historyRef = useRef<HTMLDivElement>(null);
   const historyId = useId();
+  const importButtonId = useId();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const matchingHistory = searchHistory.filter((term) =>
@@ -307,10 +310,13 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                 ></span>
                 <button
                   type='button'
+                  id={importButtonId}
                   aria-label={_('Import Books')}
+                  aria-haspopup='menu'
+                  aria-expanded={importMenuAnchor?.id === importButtonId}
                   title={_('Import Books')}
                   className={clsx(
-                    'exclude-title-bar-mousedown touch-target flex h-8 min-h-8 w-8 shrink-0 items-center justify-center rounded-full focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+                    'exclude-title-bar-mousedown touch-target flex h-6 min-h-6 w-6 shrink-0 items-center justify-center rounded-full p-0 bg-transparent! focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
                     searchQuery && 'max-[361px]:hidden',
                   )}
                   onClick={(event) => onImport(event.currentTarget)}
