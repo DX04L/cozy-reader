@@ -42,9 +42,8 @@ const Header = ({ target = 'books' }: { target?: LibrarySearchTarget }) => {
       isSelectMode={false}
       isSelectAll={false}
       onPullLibrary={noop}
-      onImportBooksFromFiles={noop}
-      onOpenCatalogManager={noop}
-      onOpenFeeds={noop}
+      onImport={noop}
+      importMenuAnchor={null}
       onToggleSelectMode={noop}
       onSelectAll={noop}
       onDeselectAll={noop}
