@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "1e1a7e5",
-  "verification_run": null,
-  "previous_worker_version": null,
-  "requested": "2026-12-19 owner request: book-specific reader toolbar, Bible verse/paragraph mode, translation switch (和合本/WEB) and compare pane; owner approved push to main and deploy 2026-12-20"
+  "source": "bb12b918cbf7304783bc1888e9255717dac34c77",
+  "verification_run": 50623937301,
+  "previous_worker_version": "695bccb7-5139-4fec-8ccd-f3cce4471a9d",
+  "requested": "2026-12-20 Owner requested the merged library header and shared import update to be reflected in the existing Cozy Reader pilot. PR #3 merged; format, TypeScript, build and library header browser regression passed; pre-existing global CI failures remain and full E2E was not complete at merge."
 }
