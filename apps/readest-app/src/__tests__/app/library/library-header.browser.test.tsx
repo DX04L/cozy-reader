@@ -244,6 +244,10 @@ it('shows the Cozy Reader wordmark and swaps the logo with the active theme', as
     act(() => useThemeStore.setState({ isDarkMode: false }));
     const { container, getByText } = renderHeader();
     expect(getByText('Cozy Reader').getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(container.querySelector('.titlebar')?.getBoundingClientRect().height).toBe(76);
+    const logo = container.querySelector('img[src="/icon.svg"]');
+    expect(logo?.getBoundingClientRect().width).toBe(40);
+    expect(container.querySelector('.search-input')?.getBoundingClientRect().height).toBe(48);
     expect(container.querySelector('img[src="/icon.svg"]')).toBeTruthy();
     act(() => useThemeStore.setState({ isDarkMode: true }));
     expect(container.querySelector('img[src="/icon-dark.svg"]')).toBeTruthy();
