@@ -184,3 +184,38 @@ The script already has parsers for all of them (`parseOsis`, `parseZefania`, `pa
 - Setup: `git submodule update --init` for `packages/foliate-js`, `packages/js-mdict`, `packages/simplecc-wasm`, `packages/qcms` and `apps/readest-app/src-tauri/plugins/tauri-plugin-turso`, then `pnpm install --frozen-lockfile` and `pnpm setup-vendors` in `apps/readest-app`.
 - Dev server `pnpm dev-web -p 3123`; checks: `pnpm exec tsc --noEmit -p .`, `pnpm exec biome lint <paths>`, `pnpm test --run src/__tests__/services/bible`.
 - Browser check: headless Chromium with Playwright. On a fresh origin the library seeds the Bible once; click the Bible card above its title (the title opens details) and it goes to `/bible`. Close the Pinky-L intro dialog first if it shows.
+
+
+## 2026-12-20｜Cozy Reader 接手交接（Titus；Owner 最新需求）
+
+**接手目標：先完成聖經閱讀器，再融合全平台標註工具，接著調整桌面/手機閱讀介面與書庫。** 不重建 Readest，不新建聖經書架，不變更現有品牌。不商業化、不大量公開散布書籍；「Knowledge Should Be Free／知識應該是自由的」，移除不必要的平台限制，尊重合法內容及授權，保障私人閱讀及個人知識資產可攜性。
+
+### 接手入口與現況
+- 初始化 Second Brain：`DX04L/core-AI` main 的 README，依其指引只讀取適用的治理及開發規範，遵守資源效率。
+- Repo：`DX04L/cozy-reader`；既有實作分支 `claude/project-thread-06iro6`。本次交接只寫文件，未改程式、未合併、未部署。原環境無完整 checkout、pnpm 不可用、gh 未登入且 Git HTTPS 連線失敗。新環境先確認 GitHub 授權、完整 checkout、submodules、Node/pnpm 與測試環境。
+- 交接前核對過 main 與分支，各有 2 個不同程式提交；兩邊都改過 `apps/readest-app/src/app/library/page.tsx`。交接文件提交後，分支 ahead 數會增加，請重新核對實際 SHA、分歧與 PR。依專案 CLAUDE.md 合併最新 main 至開發分支、解決重疊，保留主頁近期 logo/搜尋/表頭變更。先驗證再繼續。
+- 完整產品待辦與 Owner 已確認規格：[Ideas Incubator PR #4](https://github.com/DX04L/ideas-incubator/pull/4)；[待開發文件](https://github.com/DX04L/ideas-incubator/blob/docs/cozy-reader-adaptive-reading-20261220/apps/ai-ebook-reader/TODO.md)。該文件 PR 尚未合併，若之後已合併以最新正本為準。
+
+### 第一階段立即開工：一本聖經與兩種比較
+1. 移除系統產生的聖經 shelf，書庫只呈現一本 Holy Bible（既有封面）；所有譯本在 `/bible` 內切換。保留一般書架、使用者匯入的書籍、原有筆記、閱讀進度、計畫與備份，不以刪除全部同名書籍遷移。
+2. 修好前節的六譯本資料：KJV、ASV、BSB、WLC（OT）、Byzantine/SBLGNT（NT）；CUV、WEB 保留。校驗逐卷 JSON、章節/節數、來源授權、雜訊、譯本章節差異、希伯來文 RTL。NIV 與新普及譯本需依可用授權來源接入，尚無金鑰，勿承諾已支援或自行存入未獲准資料。
+3. 在 `/bible` 完成雙譯本同步比較（桌面左右、窄螢幕響應式）；EPUB 的版本選單導向聖經閱讀器，而非依賴獨立譯本書籍。
+4. 多譯本比較：選字工具列加入操作；只選半句或選到多節時，使用文字範圍與經節元素相交取得所有觸及經節，右側窗格按節分組列出選定各譯本的完整經文。處理合併節、缺卷節、原文章節編號差異及取消選取；未知對應不錯配。共用既有 `BibleComparePane` 與譯本服務。手機以響應式提供同等能力。
+5. 後續經節 ID 標註、書籤與閱讀計畫定位、可授權匯入與離線等仍依原 Next stages 推進。
+
+### 第二階段（聖經完成後）：共用註記工具融合
+- Readest 原始證據：`src/app/reader/components/annotator/AnnotationTools.tsx`（Copy、Highlight、Annotate、Search、Dictionary、Translate、Speak、Proofread、Context Dictionary 等）及 `HighlightOptions.tsx`（反白、底線、波浪線、五個預設色票）。
+- LF 參考：`DX04L/LinFamily` main 的 `QT/reader.js`、`sg-discussion/sg-reader.js`；四個色票 F9DB82、F7AE9C、BDE4A2、ADE4EE，筆記、複製、Pinky-L、手機拖曳控制點與小組教材刪除標記。
+- 推薦外觀沿用 QT/小組教材的簡潔樣式，保留 Readest 成熟原生定位、標註種類、自訂色彩及其他有用功能；次要功能是否隱藏/保留先與 Owner 核對。不另建重複的標註引擎；依能力偵測原生優先、缺少功能才使用允許的補充註記層。按需本機 OCR 只在無可用文字層、使用者需要且允許辨識時處理必要區域，避免預先全書 OCR 或不必要的 AI 成本；不得以此規避明確的授權限制。
+- 個人註記、書籍及閱讀成果分離，EPUB CFI/文字錨點、PDF 頁面與正規化座標、聖經 canonical verse ID；保留原有資料及可攜匯出。
+
+### 第三階段：書庫、搜尋及閱讀介面
+- 桌面書本右上角不用 X；保留 Cozy Reader logo＋搜尋列的 header；書內搜尋該書內容，書庫搜尋可選書名/內容。手機閱讀採全螢幕；顯示控制列時左側返回箭頭。
+- 書庫第一排最近常閱讀橫向清單、依閱讀紀錄更新；適度分隔後展示所有書籍與可用的最近/格式/進度/來源或所有權/閱讀資訊等篩選。功能參考 Google Play Books，但使用 Cozy Reader 自有設計。保留現有書庫、書架、匯入、主題及操作；不假造欄位資料或新增未要求功能。
+
+### 驗收及發布
+- 先讀 `apps/readest-app/CLAUDE.md` 與其要求的 LESSONS/規則；使用現有專案測試方式與 Git 工作流。
+- 必跑：`pnpm test --run src/__tests__/services/bible`、`pnpm exec tsc --noEmit -p .`、`pnpm exec biome lint <改動的路徑>`；Playwright 1280×800 及 390×844。既有 7 檔 25 項非聖經失敗與新增失敗分開回報。未測的實體手機、e-ink、深色、RTL 等明列，不聲稱完成。
+- 所有新介面文字透過 i18n（zh-TW/zh-CN）；每階段完成先給 Owner 看，繁體中文簡潔回覆「改了什麼／驗證／未驗證／需決策」。推 main、修改部署觸發 `pilot/deploy-request.json` 及部署均需當次明確同意，不自動上線。
+
+**新對話啟動指令：**「Initialize Second Brain。接手 DX04L/cozy-reader，讀取 `claude/project-thread-06iro6` 的 `docs/AI-EBOOK-PILOT.md` 最後這節與既有 handoff、專案 CLAUDE.md，以及 Ideas Incubator PR #4。先整合最新 main，再實作第一階段聖經閱讀器；完成驗證後回報，未經當次核准不得合併 main 或部署。」
