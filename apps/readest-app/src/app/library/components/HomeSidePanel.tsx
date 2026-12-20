@@ -1,10 +1,6 @@
 import clsx from 'clsx';
 import { useMemo, useState } from 'react';
-import {
-  MdOutlineCollectionsBookmark,
-  MdOutlineDoneAll,
-  MdOutlineEventNote,
-} from 'react-icons/md';
+import { MdOutlineCollectionsBookmark, MdOutlineDoneAll, MdOutlineEventNote } from 'react-icons/md';
 import { Book } from '@/types/book';
 import { useTranslation } from '@/hooks/useTranslation';
 import BookCover from '@/components/BookCover';
