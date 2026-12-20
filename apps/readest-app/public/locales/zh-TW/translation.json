@@ -3082,5 +3082,11 @@
   "Needs a licence": "需取得授權",
   "This translation is not in your library. Open the library to add it.": "書庫裡沒有這個版本，請回書庫讓它自動加入。",
   "Compare Translations": "版本對照",
-  "Unable to load this translation": "無法載入這個版本"
+  "Unable to load this translation": "無法載入這個版本",
+  "Choose a Chapter": "選擇章節",
+  "Choose a Book": "選擇書卷",
+  "Old Testament": "舊約",
+  "New Testament": "新約",
+  "Verses": "經文",
+  "Bible Books": "書卷"
 }

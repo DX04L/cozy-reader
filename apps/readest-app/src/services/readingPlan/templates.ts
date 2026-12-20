@@ -45,7 +45,10 @@ export interface BundledBible {
   versionKey: string;
 }
 
-/** Bible EPUBs seeded into the Bible shelf (see src/services/bible/translations.ts). */
+/**
+ * Bible EPUBs seeded into the Bible shelf. Only 和合本: other translations live
+ * inside the Bible view (/bible), not as separate books (owner, 2026-12-20).
+ */
 export const BUNDLED_BIBLES: BundledBible[] = [
   {
     title: BIBLE_BOOK_TITLE,
@@ -53,13 +56,6 @@ export const BUNDLED_BIBLES: BundledBible[] = [
     fileName: 'cuv-bible.epub',
     version: BIBLE_VERSION,
     versionKey: BIBLE_VERSION_KEY,
-  },
-  {
-    title: 'World English Bible',
-    url: '/bible/web-bible.epub',
-    fileName: 'web-bible.epub',
-    version: 1,
-    versionKey: 'cozy.bibleVersion.web',
   },
 ];
 

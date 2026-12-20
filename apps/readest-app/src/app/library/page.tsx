@@ -8,6 +8,7 @@ import {
   BUNDLED_BIBLES,
   type BundledBible,
 } from '@/services/readingPlan/templates';
+import { findTranslationOf } from '@/services/bible/translations';
 
 import clsx from 'clsx';
 import * as React from 'react';
@@ -2167,7 +2168,11 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
             setSidePanelOpen(false);
             handleNavigateToPath(shelf);
           }}
-          onOpenBook={(book) => navigateToReader(router, [book.hash])}
+          onOpenBook={(book) =>
+            findTranslationOf({ identifier: book.metadata?.identifier, title: book.title })
+              ? router.push('/bible')
+              : navigateToReader(router, [book.hash])
+          }
           onImport={(anchor) => {
             setSidePanelOpen(false);
             setImportMenuAnchor(anchor);

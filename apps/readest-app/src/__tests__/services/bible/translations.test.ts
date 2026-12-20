@@ -114,3 +114,14 @@ describe('bundled translation data', () => {
     );
   });
 });
+
+describe('stepChapter', () => {
+  it('moves within a book and across book boundaries', async () => {
+    const { stepChapter } = await import('@/services/bible/translations');
+    expect(stepChapter({ book: 0, chapter: 1 }, 1)).toEqual({ book: 0, chapter: 2 });
+    expect(stepChapter({ book: 0, chapter: 50 }, 1)).toEqual({ book: 1, chapter: 1 });
+    expect(stepChapter({ book: 1, chapter: 1 }, -1)).toEqual({ book: 0, chapter: 50 });
+    expect(stepChapter({ book: 0, chapter: 1 }, -1)).toBeNull();
+    expect(stepChapter({ book: 65, chapter: 22 }, 1)).toBeNull();
+  });
+});
