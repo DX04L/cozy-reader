@@ -28,7 +28,6 @@ import {
   removeLibrarySearchHistory,
 } from '../utils/searchHistory';
 import SettingsMenu from './SettingsMenu';
-import ImportMenu from './ImportMenu';
 import LibrarySearchOptionsMenu from './LibrarySearchOptionsMenu';
 import ViewMenu from './ViewMenu';
 
@@ -38,13 +37,8 @@ interface LibraryHeaderProps {
   isSelectMode: boolean;
   isSelectAll: boolean;
   onPullLibrary: () => void;
-  onImportBooksFromFiles: () => void;
-  onImportPastedText?: () => void;
-  onImportBooksFromDirectory?: () => void;
-  onImportFromWebBrowser?: () => void;
-  onImportBookFromNovelUrl?: () => void;
-  onOpenCatalogManager: () => void;
-  onOpenFeeds: () => void;
+  onImport: (anchor: HTMLElement) => void;
+  importMenuAnchor: HTMLElement | null;
   onToggleSelectMode: () => void;
   onSelectAll: () => void;
   onDeselectAll: () => void;
@@ -62,13 +56,8 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   isSelectMode,
   isSelectAll,
   onPullLibrary,
-  onImportBooksFromFiles,
-  onImportPastedText,
-  onImportBooksFromDirectory,
-  onImportFromWebBrowser,
-  onImportBookFromNovelUrl,
-  onOpenCatalogManager,
-  onOpenFeeds,
+  onImport,
+  importMenuAnchor,
   onToggleSelectMode,
   onSelectAll,
   onDeselectAll,
@@ -99,6 +88,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const historyRef = useRef<HTMLDivElement>(null);
   const historyId = useId();
+  const importButtonId = useId();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const matchingHistory = searchHistory.filter((term) =>
@@ -177,7 +167,8 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
           <MdOutlineMenu size={22} />
         </button>
       )}
-      <div className='flex w-full items-center justify-between space-x-6 max-[361px]:space-x-2 sm:space-x-12'>
+      <img src='/icon.svg' alt='Cozy Reader' className='ms-2 hidden h-7 w-7 shrink-0 sm:block' />
+      <div className='flex w-full min-w-0 items-center justify-between space-x-6 max-[361px]:space-x-2 sm:space-x-12'>
         <div
           ref={searchRef}
           className='exclude-title-bar-mousedown relative flex w-full items-center ps-4'
@@ -317,25 +308,21 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                     searchQuery && 'max-[361px]:hidden',
                   )}
                 ></span>
-                <Dropdown
-                  label={_('Import Books')}
-                  containerClassName={searchQuery ? 'max-[361px]:hidden' : undefined}
+                <button
+                  type='button'
+                  id={importButtonId}
+                  aria-label={_('Import Books')}
+                  aria-haspopup='menu'
+                  aria-expanded={importMenuAnchor?.id === importButtonId}
+                  title={_('Import Books')}
                   className={clsx(
-                    'exclude-title-bar-mousedown dropdown-bottom dropdown-center cursor-pointer',
+                    'exclude-title-bar-mousedown touch-target flex h-6 min-h-6 w-6 shrink-0 items-center justify-center rounded-full p-0 bg-transparent! focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+                    searchQuery && 'max-[361px]:hidden',
                   )}
-                  buttonClassName='p-0 h-6 min-h-6 w-6 flex touch-target items-center justify-center bg-transparent!'
-                  toggleButton={<PiPlus role='none' className='m-0.5 h-5 w-5' />}
+                  onClick={(event) => onImport(event.currentTarget)}
                 >
-                  <ImportMenu
-                    onImportBooksFromFiles={onImportBooksFromFiles}
-                    onImportPastedText={onImportPastedText}
-                    onImportBooksFromDirectory={onImportBooksFromDirectory}
-                    onImportFromWebBrowser={onImportFromWebBrowser}
-                    onImportBookFromNovelUrl={onImportBookFromNovelUrl}
-                    onOpenCatalogManager={onOpenCatalogManager}
-                    onOpenFeeds={onOpenFeeds}
-                  />
-                </Dropdown>
+                  <PiPlus role='none' className='m-0.5 h-5 w-5' />
+                </button>
                 <button
                   onClick={onToggleSelectMode}
                   aria-label={_('Select Books')}

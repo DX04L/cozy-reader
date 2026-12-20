@@ -24,7 +24,6 @@ vi.mock('@/hooks/useShortcuts', () => ({ default: () => {} }));
 vi.mock('@/app/library/components/SettingsMenu', () => ({
   default: () => <Menu className='settings-menu dropdown-content no-triangle mt-2'>Settings</Menu>,
 }));
-vi.mock('@/app/library/components/ImportMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/ViewMenu', () => ({
   default: () => (
     <Menu
@@ -54,6 +53,7 @@ const renderHeader = (
 ) => {
   const Header = () => {
     const [query, setQuery] = useState(searchQuery);
+    const [importMenuAnchor, setImportMenuAnchor] = useState<HTMLElement | null>(null);
     return (
       <DropdownProvider>
         <div className='relative w-full'>
@@ -64,9 +64,8 @@ const renderHeader = (
             searchTarget={searchTarget}
             searchConfig={DEFAULT_BOOK_SEARCH_CONFIG}
             onPullLibrary={noop}
-            onImportBooksFromFiles={noop}
-            onOpenCatalogManager={noop}
-            onOpenFeeds={noop}
+            onImport={setImportMenuAnchor}
+            importMenuAnchor={importMenuAnchor}
             onToggleSelectMode={onToggleSelectMode}
             onSelectAll={noop}
             onDeselectAll={noop}
