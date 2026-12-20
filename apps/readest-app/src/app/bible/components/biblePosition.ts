@@ -1,5 +1,6 @@
 import {
-  BIBLE_CHAPTER_COUNTS,
+  chapterCount,
+  BIBLE_BOOK_CODES,
   getTranslation,
   type BiblePosition,
 } from '@/services/bible/translations';
@@ -13,9 +14,10 @@ export const readPosition = (): BiblePosition => {
     if (
       Number.isInteger(p.book) &&
       p.book >= 0 &&
-      p.book < BIBLE_CHAPTER_COUNTS.length &&
+      p.book < BIBLE_BOOK_CODES.length &&
       p.chapter >= 1 &&
-      p.chapter <= BIBLE_CHAPTER_COUNTS[p.book]!
+      Number.isInteger(p.chapter) &&
+      p.chapter <= Math.max(chapterCount(p.book), chapterCount(p.book, getTranslation('wlc')))
     )
       return p;
   } catch {

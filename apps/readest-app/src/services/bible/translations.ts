@@ -2,18 +2,8 @@
  * Bible translations Cozy Reader knows about, and the shared translation
  * format they plug into.
  *
- * Every bundled translation is built by scripts/bible/build-bibles.mjs from a
- * public-domain source into the same shape:
- * - an EPUB with one file per book (OEBPS/text/bNN.xhtml in canonical order),
- *   chapter anchors `#c<ch>` and verse anchors `#c<ch>v<v>`, so one href
- *   points at the same verse in every translation;
- * - per-book JSON at `<dataBase>/<BOOK>.json` (see BibleBookData) for the
- *   compare pane.
- *
- * A licensed translation (NIV) cannot be bundled: it is listed with
- * `available: false` until a provider with a licence key is added. A provider
- * only has to return BibleBookData for a book, so the compare pane works with
- * it unchanged.
+ * Bundled texts share per-book JSON. The legacy CUV and WEB EPUBs also
+ * provide chapter and verse anchors for existing reader links.
  */
 
 export interface BibleTranslation {
@@ -22,6 +12,8 @@ export interface BibleTranslation {
   abbr: string;
   name: string;
   lang: string;
+  scope?: 'ot' | 'nt';
+  direction?: 'rtl';
   /** dc:identifier of the bundled EPUB. */
   identifier?: string;
   /** dc:title of the bundled EPUB, used when a library book lacks an identifier. */
@@ -73,6 +65,64 @@ export const BIBLE_TRANSLATIONS: BibleTranslation[] = [
     dataBase: '/bible/web',
     available: true,
     license: 'Public Domain',
+  },
+  {
+    id: 'kjv',
+    abbr: 'KJV',
+    name: 'King James Version',
+    lang: 'en',
+    dataBase: '/bible/kjv',
+    available: true,
+    license: 'Public Domain (outside the UK)',
+  },
+  {
+    id: 'asv',
+    abbr: 'ASV',
+    name: 'American Standard Version',
+    lang: 'en',
+    dataBase: '/bible/asv',
+    available: true,
+    license: 'Public Domain',
+  },
+  {
+    id: 'bsb',
+    abbr: 'BSB',
+    name: 'Berean Standard Bible',
+    lang: 'en',
+    dataBase: '/bible/bsb',
+    available: true,
+    license: 'Public Domain',
+  },
+  {
+    id: 'wlc',
+    abbr: 'WLC',
+    name: 'Westminster Leningrad Codex',
+    lang: 'he',
+    scope: 'ot',
+    direction: 'rtl',
+    dataBase: '/bible/wlc',
+    available: true,
+    license: 'Public Domain',
+  },
+  {
+    id: 'byz',
+    abbr: 'Byzantine',
+    name: 'Byzantine Textform 2013',
+    lang: 'grc',
+    scope: 'nt',
+    dataBase: '/bible/byz',
+    available: true,
+    license: 'CC BY-NC-SA 4.0',
+  },
+  {
+    id: 'sblgnt',
+    abbr: 'SBLGNT',
+    name: 'SBL Greek New Testament',
+    lang: 'grc',
+    scope: 'nt',
+    dataBase: '/bible/sblgnt',
+    available: true,
+    license: 'CC BY 4.0',
   },
   {
     id: 'niv',
@@ -212,7 +262,7 @@ const bookCache = new Map<string, Promise<BibleBookData>>();
 /** Loads one book of a translation (bundled JSON). */
 export const loadBibleBook = (translation: BibleTranslation, book: number) => {
   const code = BIBLE_BOOK_CODES[book];
-  if (!translation.dataBase || !code) {
+  if (!translation.dataBase || !code || !chapterCount(book, translation)) {
     return Promise.reject(new Error(`No data for ${translation.id} ${book}`));
   }
   const url = `${translation.dataBase}/${code}.json`;
@@ -368,7 +418,7 @@ export const BIBLE_BOOK_NAMES: Record<'zh' | 'en', string[]> = {
   ],
 };
 
-/** Chapters per book (KJV versification, shared by every bundled translation). */
+/** Chapters per book in the English versification. */
 export const BIBLE_CHAPTER_COUNTS = [
   50, 40, 27, 36, 34, 24, 21, 4, 31, 24, 22, 25, 29, 36, 10, 13, 10, 42, 150, 31, 12, 8, 66, 52, 5,
   48, 12, 14, 3, 9, 1, 4, 7, 3, 3, 3, 2, 14, 4, 28, 16, 24, 21, 28, 16, 16, 13, 6, 6, 4, 4, 5, 3, 6,
@@ -383,12 +433,45 @@ export interface BiblePosition {
   chapter: number;
 }
 
-/** The chapter after (+1) or before (-1) a position, across books; null at either end. */
-export const stepChapter = (pos: BiblePosition, delta: 1 | -1): BiblePosition | null => {
+/** Returns zero for books outside the translation's scope. */
+export const chapterCount = (book: number, translation?: BibleTranslation) => {
+  const count = BIBLE_CHAPTER_COUNTS[book] ?? 0;
+  if (translation?.scope === 'ot' && book >= BIBLE_NT_START) return 0;
+  if (translation?.scope === 'nt' && book < BIBLE_NT_START) return 0;
+  if (translation?.id === 'wlc') {
+    if (BIBLE_BOOK_CODES[book] === 'JOL') return 4;
+    if (BIBLE_BOOK_CODES[book] === 'MAL') return 3;
+  }
+  return count;
+};
+
+/** The chapter after (+1) or before (-1) a position, across available books. */
+export const stepChapter = (
+  pos: BiblePosition,
+  delta: 1 | -1,
+  translation?: BibleTranslation,
+): BiblePosition | null => {
   const chapter = pos.chapter + delta;
-  if (chapter >= 1 && chapter <= BIBLE_CHAPTER_COUNTS[pos.book]!)
-    return { book: pos.book, chapter };
+  const count = chapterCount(pos.book, translation);
+  if (!count) return null;
+  if (chapter >= 1 && chapter <= count) return { book: pos.book, chapter };
   const book = pos.book + delta;
-  if (book < 0 || book >= BIBLE_CHAPTER_COUNTS.length) return null;
-  return { book, chapter: delta === 1 ? 1 : BIBLE_CHAPTER_COUNTS[book]! };
+  const adjacentCount = chapterCount(book, translation);
+  return adjacentCount ? { book, chapter: delta === 1 ? 1 : adjacentCount } : null;
+};
+
+export const verseEnd = ([first, label]: BibleChapterData['v'][number]) =>
+  Number(label.split('-')[1] ?? first);
+
+export const verseNumbers = (row: BibleChapterData['v'][number]) =>
+  Array.from({ length: verseEnd(row) - row[0] + 1 }, (_, i) => row[0] + i);
+
+export const bibleReaderHref = (translation: string, ref: VerseRef | null) => {
+  const query = new URLSearchParams({ translation });
+  if (ref) {
+    query.set('book', String(ref.book));
+    query.set('chapter', String(ref.chapter));
+    query.set('verse', String(ref.verse));
+  }
+  return `/bible?${query}`;
 };

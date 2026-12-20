@@ -7,7 +7,7 @@ import { useAppRouter } from '@/hooks/useAppRouter';
 import { hasFileSyncMirror, useMakeBookAvailable } from '@/hooks/useMakeBookAvailable';
 import { eventDispatcher } from '@/utils/event';
 import { navigateToReader, showReaderWindow } from '@/utils/nav';
-import { findTranslationOf } from '@/services/bible/translations';
+import { isManagedBible } from '@/services/bible/libraryBible';
 import { isAbsEbook, isAudiobook } from '@/utils/audiobook';
 
 interface UseOpenBookOptions {
@@ -76,7 +76,7 @@ export const useOpenBook = ({ setLoading, handleBookDownload }: UseOpenBookOptio
       }
       // The bundled Bible opens in the Bible view, where every translation
       // lives in one book. A jump to a precise spot (search hit) still uses the reader.
-      if (!cfi && findTranslationOf({ identifier: book.metadata?.identifier, title: book.title })) {
+      if (!cfi && isManagedBible(book)) {
         router.push('/bible');
         return;
       }

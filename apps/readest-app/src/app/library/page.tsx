@@ -3,12 +3,14 @@
 import BookshelvesDialog from './components/BookshelvesDialog';
 import HomeSidePanel, { type HomeView } from './components/HomeSidePanel';
 import ReadingPlanView, { usePlanSummary } from './components/ReadingPlanView';
+import { BUNDLED_BIBLES } from '@/services/readingPlan/templates';
+import { getTranslation } from '@/services/bible/translations';
 import {
-  BIBLE_GROUP_NAME,
-  BUNDLED_BIBLES,
-  type BundledBible,
-} from '@/services/readingPlan/templates';
-import { findTranslationOf } from '@/services/bible/translations';
+  isBundledCuvFile,
+  isManagedBible,
+  readBibleSeedMarkers,
+  visibleBibleLibrary,
+} from '@/services/bible/libraryBible';
 
 import clsx from 'clsx';
 import * as React from 'react';
@@ -251,6 +253,12 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     setCheckLastOpenBooks,
   } = useLibraryStore();
   const _ = useTranslation();
+  const [bibleSeeds, setBibleSeeds] = useState({ cuv: false, web: false });
+  const displayBooks = React.useMemo(
+    () => visibleBibleLibrary(libraryBooks, bibleSeeds.cuv, bibleSeeds.web),
+    [libraryBooks, bibleSeeds],
+  );
+  useEffect(() => setBibleSeeds(readBibleSeedMarkers()), []);
   const { selectFiles } = useFileSelector(appService, _);
   const { safeAreaInsets: insets, isRoundedWindow } = useThemeStore();
   const { clearBookData } = useBookDataStore();
@@ -1385,59 +1393,36 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     return groupBy === LibraryGroupByType.Group ? searchParams?.get('group') || '' : '';
   };
 
-  // Imports a bundled public-domain Bible EPUB into the Bible shelf, where
-  // every translation sits together.
-  const importBundledBible = async (bible: BundledBible) => {
-    // `no-store` skips the service worker's runtime cache: its network-first
-    // rule falls back to the saved copy when the 1.4 MB file takes over 3 s,
-    // which would re-import an outdated EPUB. The version query busts HTTP caches.
+  const importBundledBible = async () => {
+    const bible = BUNDLED_BIBLES[0]!;
     const res = await fetch(`${bible.url}?v=${bible.version}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`Failed to fetch ${bible.url}: ${res.status}`);
-    const blob = await res.blob();
-    const file = new File([blob], bible.fileName, { type: 'application/epub+zip' });
-    const { id } = useLibraryStore.getState().addGroup(BIBLE_GROUP_NAME);
-    await importBooks([{ file }], id);
-    localStorage.setItem(bible.versionKey, String(bible.version));
+    const file = new File([await res.blob()], bible.fileName, { type: 'application/epub+zip' });
+    const result = await importBooks([{ file }], '', { silent: true });
+    if (result.importedCount) {
+      localStorage.setItem(bible.versionKey, String(bible.version));
+      setBibleSeeds(readBibleSeedMarkers());
+    }
   };
 
-  // One-click import of the bundled 和合本 for reading plans.
-  const handleImportBible = () => importBundledBible(BUNDLED_BIBLES[0]!);
+  const handleImportBible = () => importBundledBible();
 
-  // Seeds each bundled translation once per browser (and per origin), and
-  // swaps a copy imported by an older build for the current EPUB, collapsing
-  // duplicates. A translation the reader deletes on purpose stays deleted:
-  // its version key stays set. Reading position inside a swapped copy is not
-  // carried over; plan check-offs are stored separately and are kept.
-  const bibleMigrationRunning = useRef(false);
+  // A previously seeded book stays deleted if the reader removed it. Older
+  // EPUBs keep their original records, progress, notes and backup references.
+  const bibleSeedAttempted = useRef(false);
   useEffect(() => {
-    if (!libraryLoaded || bibleMigrationRunning.current) return;
-    const jobs = BUNDLED_BIBLES.map((bible) => ({
-      bible,
-      copies: libraryBooks.filter((b) => !b.deletedAt && b.title === bible.title),
-      current: localStorage.getItem(bible.versionKey) === String(bible.version),
-    })).filter(({ bible, copies, current }) =>
-      copies.length === 0
-        ? localStorage.getItem(bible.versionKey) === null
-        : !(current && copies.length === 1),
-    );
-    if (jobs.length === 0) return;
-    bibleMigrationRunning.current = true;
-    (async () => {
-      try {
-        for (const { bible, copies, current } of jobs) {
-          const keep = current
-            ? [...copies].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0]
-            : null;
-          for (const book of copies) {
-            if (book !== keep) await handleBookDelete('both')(book, false);
-          }
-          if (!current) await importBundledBible(bible);
-        }
-        pushLibrary();
-      } catch (error) {
-        console.error('Bible seeding/migration failed', error);
-      }
-    })();
+    if (!libraryLoaded || bibleSeedAttempted.current) return;
+    bibleSeedAttempted.current = true;
+    const identifier = getTranslation('cuv')?.identifier;
+    if (
+      readBibleSeedMarkers().cuv ||
+      libraryBooks.some(
+        (book) =>
+          isBundledCuvFile(book) || (identifier && book.metadata?.identifier === identifier),
+      )
+    )
+      return;
+    importBundledBible().catch((error) => console.error('Bible seeding failed', error));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [libraryLoaded, libraryBooks]);
 
@@ -2142,7 +2127,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           />
         )}
         <HomeSidePanel
-          books={libraryBooks}
+          books={displayBooks}
           onShowDetails={(book) => setShowDetailsBook(book)}
           view={homeView}
           activeShelf={homeView === 'books' ? (currentGroupPath?.split('/')[0] ?? null) : null}
@@ -2160,9 +2145,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
             handleNavigateToPath(shelf);
           }}
           onOpenBook={(book) =>
-            findTranslationOf({ identifier: book.metadata?.identifier, title: book.title })
-              ? router.push('/bible')
-              : navigateToReader(router, [book.hash])
+            isManagedBible(book) ? router.push('/bible') : navigateToReader(router, [book.hash])
           }
           className={clsx(
             libraryBgClass,
@@ -2246,8 +2229,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
                 <Bookshelf
                   libraryBooks={
                     homeView === 'finished'
-                      ? libraryBooks.filter((b) => b.readingStatus === 'finished')
-                      : libraryBooks
+                      ? displayBooks.filter((b) => b.readingStatus === 'finished')
+                      : displayBooks
                   }
                   isSelectMode={isSelectMode}
                   isSelectAll={isSelectAll}

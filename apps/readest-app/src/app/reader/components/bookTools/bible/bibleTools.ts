@@ -1,15 +1,15 @@
 import { useEffect } from 'react';
 import { LuBookOpenText } from 'react-icons/lu';
 import { useReaderStore } from '@/store/readerStore';
-import { useLibraryStore } from '@/store/libraryStore';
 import { useBookData } from '@/store/bookDataStore';
 import { useTranslation } from '@/hooks/useTranslation';
-import { eventDispatcher } from '@/utils/event';
+import { useAppRouter } from '@/hooks/useAppRouter';
+import { mapBibleVerse } from '@/services/bible/versification';
 import {
   BIBLE_TRANSLATIONS,
   findTranslationOf,
   getTranslation,
-  refToHref,
+  bibleReaderHref,
 } from '@/services/bible/translations';
 import type { BookToolProvider, BookToolSection } from '../registry';
 import { useBibleStore } from './bibleStore';
@@ -27,32 +27,16 @@ const useCurrentTranslation = (bookKey: string) => {
 const useSections = (bookKey: string): BookToolSection[] => {
   const _ = useTranslation();
   const current = useCurrentTranslation(bookKey);
+  const router = useAppRouter();
   const { layout, setLayout, compare, setCompare } = useBibleStore();
 
   const switchTo = (id: string) => {
     if (id === current?.id) return;
     const target = getTranslation(id);
-    const book = useLibraryStore
-      .getState()
-      .library.find(
-        (b) =>
-          !b.deletedAt &&
-          findTranslationOf({ identifier: b.metadata?.identifier, title: b.title })?.id === id,
-      );
-    if (!target || !book) {
-      eventDispatcher.dispatch('toast', {
-        type: 'info',
-        message: _('This translation is not in your library. Open the library to add it.'),
-      });
-      return;
-    }
-    const ref = getCurrentVerse(bookKey);
-    eventDispatcher.dispatch('open-book-in-reader', {
-      bookHash: book.hash,
-      cfi: ref ? refToHref(ref) : undefined,
-    });
-    // The pane compares against the book being read, never with itself.
-    if (compare === id) setCompare(current?.id ?? null);
+    if (!target?.available) return;
+    const position = getCurrentVerse(bookKey);
+    const mapped = position && current ? mapBibleVerse(position, current.id, id)[0] : undefined;
+    router.push(bibleReaderHref(id, mapped ?? (position ? { ...position, verse: 0 } : null)));
   };
 
   const optionOf = (t: (typeof BIBLE_TRANSLATIONS)[number]) => ({

@@ -3088,5 +3088,11 @@
   "Old Testament": "舊約",
   "New Testament": "新約",
   "Verses": "經文",
-  "Bible Books": "書卷"
+  "Bible Books": "書卷",
+  "Compare Selected Verses": "比較所選經節",
+  "Choose translations to compare": "選擇要比較的譯本",
+  "This book is not available in this translation": "這個譯本未收錄此卷",
+  "No corresponding verse in this translation": "這個譯本沒有可對應的經節",
+  "No corresponding chapter in this translation": "這個譯本沒有可對應的章節",
+  "Bible translation sources and licences": "譯本來源及授權"
 }

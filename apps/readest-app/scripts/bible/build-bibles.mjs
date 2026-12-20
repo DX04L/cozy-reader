@@ -18,7 +18,7 @@
 //   asv  seven1m/open-bibles eng-asv.zefania.xml (American Standard Version, 1901)
 //   bsb  seven1m/open-bibles eng-bsb.usfx.xml (Berean Standard Bible, Public Domain)
 //   wlc  scrollmapper/bible_databases WLC.json (Westminster Leningrad Codex, Old Testament)
-//   byz  scrollmapper/bible_databases Byz.json (Byzantine Textform 2013, New Testament; no accents)
+//   byz  scrollmapper/bible_databases sources/grc/Byz/Byz-osis.json (Byzantine Textform 2013, CC BY-NC-SA 4.0)
 //   sblgnt  LogosBible/SBLGNT data/sblgnt/text/*.txt (CC BY 4.0, text only, no apparatus)
 //
 // Usage:
@@ -28,6 +28,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
+import { HEBREW_RANGES } from '../../src/services/bible/hebrewVersification.ts';
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, cur, i, all) => {
@@ -69,6 +70,12 @@ const BOOKS = [
   ['3JN', '約翰三書', '3 John'], ['JUD', '猶大書', 'Jude'], ['REV', '啟示錄', 'Revelation'],
 ];
 const CODES = new Set(BOOKS.map((b) => b[0]));
+const OSIS_BOOKS = new Map(
+  ('Gen Exod Lev Num Deut Josh Judg Ruth 1Sam 2Sam 1Kgs 2Kgs 1Chr 2Chr Ezra Neh Esth Job Ps ' +
+    'Prov Eccl Song Isa Jer Lam Ezek Dan Hos Joel Amos Obad Jonah Mic Nah Hab Zeph Hag Zech Mal ' +
+    'Matt Mark Luke John Acts Rom 1Cor 2Cor Gal Eph Phil Col 1Thess 2Thess 1Tim 2Tim Titus Phlm ' +
+    'Heb Jas 1Pet 2Pet 1John 2John 3John Jude Rev').split(' ').map((name, i) => [name, BOOKS[i][0]]),
+);
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -191,21 +198,33 @@ const decode = (t) =>
     .replace(/&amp;/g, '&');
 const squash = (t) => decode(t.replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim();
 
+function byzantineVerses(text, n, code, chapter) {
+  const main = squash(text.replace(/<seg subType="x-2"[^>]*>[\s\S]*?<\/seg>/g, ''))
+    .replace(/\bOMIT:.*?\bOMIT\b/g, '').trim();
+  // The source puts these distinct verses in the previous record.
+  if (code === 'JHN' && chapter === 8 && n === 9) return main.split(/\s+v 10\s+/);
+  if (code === 'ROM' && chapter === 14 && n === 23) return main.split(/\s+\(16:2[5-7]\)\s+/);
+  return [main];
+}
+
 /** OSIS (KJV): verses between <verse sID/> and <verse eID/>, books in canonical order. */
 function parseOsis(file) {
   const xml = readFileSync(file, 'utf8');
   const books = [];
-  const codeOf = new Map();
+  const byCode = new Map();
   const re = /<verse osisID="([^"]+)"[^>]*sID="[^"]*"[^>]*\/>([\s\S]*?)<verse eID="[^"]*"\s*\/>/g;
   let m;
   let lastEnd = 0;
   while ((m = re.exec(xml))) {
     const [book, ch, v] = m[1].split('.');
-    if (!codeOf.has(book)) {
-      codeOf.set(book, BOOKS[codeOf.size]?.[0]);
-      books.push({ code: codeOf.get(book), chapters: [] });
+    const code = OSIS_BOOKS.get(book);
+    if (!code) continue;
+    let b = byCode.get(code);
+    if (!b) {
+      b = { code, chapters: [] };
+      byCode.set(code, b);
+      books.push(b);
     }
-    const b = books[codeOf.size - 1] && books.find((x) => x.code === codeOf.get(book));
     let c = b.chapters.find((x) => x.n === Number(ch));
     if (!c) b.chapters.push((c = { n: Number(ch), verses: [] }));
     // A <p> opened since the last verse ends makes this verse a paragraph start.
@@ -251,7 +270,7 @@ const SCROLLMAPPER_NAMES = {
   'Obadiah': 'OBA', 'Nahum': 'NAM', 'Zephaniah': 'ZEP', 'Zechariah': 'ZEC', 'Malachi': 'MAL',
   'Habakkuk': 'HAB', 'Haggai': 'HAG', 'Jonah': 'JON', 'Micah': 'MIC', 'Amos': 'AMO', 'Hosea': 'HOS',
 };
-function parseScrollmapper(file, { skipEmpty = false } = {}) {
+function parseScrollmapper(file, { byzantine = false } = {}) {
   const data = JSON.parse(readFileSync(file, 'utf8'));
   const byEnglish = new Map(BOOKS.map((b) => [b[2], b[0]]));
   const books = [];
@@ -262,9 +281,14 @@ function parseScrollmapper(file, { skipEmpty = false } = {}) {
       n: ch.chapter,
       verses: ch.verses
         .filter((v) => v.text.trim() !== '')
-        .map((v) => ({ n: v.verse, last: v.verse, text: v.text.replace(/\s+/g, ' ').trim(), p: false })),
+        .flatMap((v) => {
+          const texts = byzantine
+            ? byzantineVerses(v.text, v.verse, code, ch.chapter)
+            : [v.text.replace(/\s+/g, ' ').trim()];
+          return texts.map((text, i) => ({ n: v.verse + i, last: v.verse + i, text, p: false }));
+        }),
     }));
-    if (skipEmpty && chapters.every((c) => c.verses.length === 0)) continue;
+    if (byzantine && chapters.every((c) => c.verses.length === 0)) continue;
     books.push({ code, chapters: chapters.filter((c) => c.verses.length > 0) });
   }
   const order = (b) => BOOKS.findIndex((x) => x[0] === b.code);
@@ -287,17 +311,39 @@ function parseSblgnt(dir) {
       if (!m) continue; // the title line
       let c = chapters.find((x) => x.n === Number(m[1]));
       if (!c) chapters.push((c = { n: Number(m[1]), verses: [] }));
-      c.verses.push({ n: Number(m[2]), last: Number(m[2]), text: m[3].replace(/\s+/g, ' ').trim(), p: false });
+      c.verses.push({ n: Number(m[2]), last: Number(m[2]), text: m[3].replace(/[⸀⸁⸂⸃⸄⸅⸆⸇⸉⸊⸋]/g, '').replace(/\s+/g, ' ').trim(), p: false });
     }
     books.push({ code, chapters });
   }
   return books;
 }
 
-/** Copy paragraph starts from `from` onto `to` by verse reference. */
-function borrowParagraphs(to, from) {
+/** Copy paragraph starts by mapped references, leaving the text intact. */
+function borrowParagraphs(to, from, hebrew = false) {
   const starts = new Set();
-  for (const b of from) for (const c of b.chapters) for (const v of c.verses) if (v.p) for (let n = v.n; n <= v.last; n++) starts.add(`${b.code}.${c.n}.${n}`);
+  for (const book of from) {
+    for (const chapter of book.chapters) {
+      for (const verse of chapter.verses) {
+        if (!verse.p) continue;
+        for (let n = verse.n; n <= verse.last; n++) {
+          const ranges = hebrew ? HEBREW_RANGES.filter(([code, from, start, end]) =>
+            code === book.code && from === chapter.n && start <= n && n <= end,
+          ) : [];
+          if (ranges.length) {
+            for (const [, , start, , toChapter, targetStart] of ranges) {
+              starts.add(`${book.code}.${toChapter}.${targetStart + n - start}`);
+            }
+          } else {
+            const moved = hebrew && HEBREW_RANGES.some(([code, , start, end, toChapter, targetStart]) =>
+              code === book.code && toChapter === chapter.n &&
+              targetStart <= n && n <= targetStart + end - start,
+            );
+            if (!moved) starts.add(`${book.code}.${chapter.n}.${n}`);
+          }
+        }
+      }
+    }
+  }
   for (const b of to)
     for (const c of b.chapters)
       c.verses.forEach((v, i) => {
@@ -442,7 +488,9 @@ function writeBookJson(t, books, outDir) {
       chapters: book.chapters.map((c) => ({
         n: c.n,
         ...(c.d ? { d: c.d } : {}),
-        v: c.verses.map((v) => [v.n, label(v), v.text, v.p ? 1 : 0]),
+        v: c.verses
+          .filter((v) => v.text)
+          .map((v, i) => [v.n, label(v), v.text, i === 0 || v.p ? 1 : 0]),
       })),
     };
     writeFileSync(join(dir, `${book.code}.json`), JSON.stringify(json));
@@ -486,13 +534,14 @@ const extra = [
   ['asv', args.asv, () => parseZefania(args.asv), true],
   ['bsb', args.bsb, () => parseUsfx(args.bsb), false],
   ['wlc', args.wlc, () => parseScrollmapper(args.wlc), true],
-  ['byz', args.byz, () => parseScrollmapper(args.byz, { skipEmpty: true }), true],
+  ['byz', args.byz, () => parseScrollmapper(args.byz, { byzantine: true }), true],
   ['sblgnt', args.sblgnt, () => parseSblgnt(args.sblgnt), true],
 ];
 for (const [id, src, parse, borrow] of extra) {
   if (!src) continue;
   const books = parse();
-  if (borrow) borrowParagraphs(books, web);
+  if (borrow) borrowParagraphs(books, web, id === 'wlc');
+  for (const book of books) for (const chapter of book.chapters) chapter.verses[0].p = true;
   sources[id] = books;
   writeBookJson({ id, ...english }, books, args.out);
 }

@@ -26,13 +26,7 @@ export const expandCompactTemplate = (data: CompactBookPlan, bookTitle: string):
 
 export const BIBLE_BOOK_TITLE = '和合本聖經';
 export const BIBLE_EPUB_URL = '/bible/cuv-bible.epub';
-/** Library shelf that holds every Bible translation (和合本 first). */
-export const BIBLE_GROUP_NAME = '聖經';
-/**
- * Bump when public/bible/cuv-bible.epub changes (cover, text). A library that
- * holds an older copy is migrated once on load: old copies are removed and the
- * current EPUB is imported into the Bible shelf.
- */
+/** Cache revision of the bundled CUV EPUB. */
 export const BIBLE_VERSION = 7;
 export const BIBLE_VERSION_KEY = 'cozy.bibleVersion';
 
@@ -40,15 +34,12 @@ export interface BundledBible {
   title: string;
   url: string;
   fileName: string;
-  /** Bump when the EPUB changes; libraries swap their copy once. */
+  /** Cache revision of the EPUB. */
   version: number;
   versionKey: string;
 }
 
-/**
- * Bible EPUBs seeded into the Bible shelf. Only 和合本: other translations live
- * inside the Bible view (/bible), not as separate books (owner, 2026-12-20).
- */
+/** The EPUB used by the library card and existing reading plan links. */
 export const BUNDLED_BIBLES: BundledBible[] = [
   {
     title: BIBLE_BOOK_TITLE,

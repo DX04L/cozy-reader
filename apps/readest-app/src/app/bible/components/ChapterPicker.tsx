@@ -1,32 +1,43 @@
 import clsx from 'clsx';
 import React, { useState } from 'react';
 import { MdClose } from 'react-icons/md';
+import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
-  BIBLE_CHAPTER_COUNTS,
+  chapterCount,
+  type BibleTranslation,
   BIBLE_NT_START,
   type BiblePosition,
 } from '@/services/bible/translations';
 
 interface ChapterPickerProps {
   names: string[];
+  translation: BibleTranslation;
   current: BiblePosition;
   onPick: (pos: BiblePosition) => void;
   onClose: () => void;
 }
 
 /** Books (Old / New Testament), then the chapters of the chosen book. */
-const ChapterPicker: React.FC<ChapterPickerProps> = ({ names, current, onPick, onClose }) => {
+const ChapterPicker: React.FC<ChapterPickerProps> = ({
+  names,
+  translation,
+  current,
+  onPick,
+  onClose,
+}) => {
   const _ = useTranslation();
+  const insets = useThemeStore((state) => state.safeAreaInsets);
   const [book, setBook] = useState<number | null>(null);
 
   const bookButton = (i: number) => (
     <button
       key={i}
       className={clsx(
-        'eink-bordered rounded-lg px-2 py-2 text-start text-sm',
+        'eink-bordered rounded-lg px-2 py-2 text-start text-sm disabled:opacity-40',
         i === current.book ? 'bg-base-300 font-semibold' : 'hover:bg-base-200',
       )}
+      disabled={!chapterCount(i, translation)}
       onClick={() => setBook(i)}
     >
       {names[i]}
@@ -38,6 +49,7 @@ const ChapterPicker: React.FC<ChapterPickerProps> = ({ names, current, onPick, o
       role='dialog'
       aria-label={_('Choose a Chapter')}
       className='bg-base-100 fixed inset-0 z-50 flex flex-col'
+      style={{ paddingTop: insets?.top ?? 0, paddingBottom: insets?.bottom ?? 0 }}
     >
       <div className='border-base-300 flex h-12 shrink-0 items-center gap-2 border-b px-3'>
         {book !== null && (
@@ -74,7 +86,7 @@ const ChapterPicker: React.FC<ChapterPickerProps> = ({ names, current, onPick, o
           </>
         ) : (
           <div className='grid grid-cols-5 gap-2 sm:grid-cols-10'>
-            {Array.from({ length: BIBLE_CHAPTER_COUNTS[book]! }, (_n, i) => i + 1).map((ch) => (
+            {Array.from({ length: chapterCount(book, translation) }, (_n, i) => i + 1).map((ch) => (
               <button
                 key={ch}
                 className={clsx(
