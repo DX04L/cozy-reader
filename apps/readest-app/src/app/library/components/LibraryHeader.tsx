@@ -71,7 +71,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
 }) => {
   const _ = useTranslation();
   const { appService } = useEnv();
-  const { systemUIVisible, statusBarHeight } = useThemeStore();
+  const { systemUIVisible, statusBarHeight, isDarkMode } = useThemeStore();
   const { currentBookshelf } = useLibraryStore();
 
   const headerRef = useRef<HTMLDivElement>(null);
@@ -167,7 +167,16 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
           <MdOutlineMenu size={22} />
         </button>
       )}
-      <img src='/icon.svg' alt='Cozy Reader' className='ms-2 hidden h-7 w-7 shrink-0 sm:block' />
+      <div className='ms-2 hidden shrink-0 items-center gap-2 sm:flex'>
+        <img
+          src={isDarkMode ? '/icon-dark.svg' : '/icon.svg'}
+          alt=''
+          className='h-7 w-7 shrink-0'
+        />
+        <span className='sr-only whitespace-nowrap text-sm font-semibold md:not-sr-only'>
+          Cozy Reader
+        </span>
+      </div>
       <div className='flex w-full min-w-0 items-center justify-between space-x-6 max-[361px]:space-x-2 sm:space-x-12'>
         <div
           ref={searchRef}
