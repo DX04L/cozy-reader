@@ -3082,5 +3082,14 @@
   "Needs a licence": "需取得授權",
   "This translation is not in your library. Open the library to add it.": "書庫裡沒有這個版本，請回書庫讓它自動加入。",
   "Compare Translations": "版本對照",
-  "Unable to load this translation": "無法載入這個版本"
+  "Unable to load this translation": "無法載入這個版本",
+  "Recently Deleted": "最近刪除",
+  "Deleted books are kept here for 30 days, then removed permanently.": "刪除的書籍會在這裡保留 30 天，之後永久刪除。",
+  "No recently deleted books": "沒有最近刪除的書籍",
+  "{{count}} days left_other": "剩 {{count}} 天",
+  "Restore": "還原",
+  "Confirm Delete": "確定刪除",
+  "Moved to Recently Deleted: {{title}}": "已移到「最近刪除」：{{title}}",
+  "Book restored: {{title}}": "已還原書籍：{{title}}",
+  "Failed to restore book: {{title}}": "無法還原書籍：{{title}}"
 }

@@ -34,7 +34,13 @@ import { addLibrarySearchHistory } from './utils/searchHistory';
 import type { LibrarySearchTarget } from '@/types/book';
 import { navigateToLibrary, navigateToReader } from '@/utils/nav';
 import { splitLibraryOpenIds } from '@/utils/audiobook';
-import { listFormater, markBookDeleted } from '@/utils/book';
+import {
+  isTrashExpired,
+  listFormater,
+  markBookDeleted,
+  moveBookToTrash,
+  restoreBookFromTrash,
+} from '@/utils/book';
 import { getImportErrorMessage } from '@/services/errors';
 import { ingestFile } from '@/services/ingestService';
 import { saveBookMetadataEdit } from '@/services/bookMetadataEdit';
@@ -124,6 +130,7 @@ import { createFeedBook, ensureFeedBookCover } from '@/services/rss/feedBook';
 import { MigrateDataWindow } from './components/MigrateDataWindow';
 import { BackupWindow } from './components/BackupWindow';
 import { CacheManagerWindow } from './components/CacheManagerWindow';
+import { RecentlyDeletedWindow } from './components/RecentlyDeletedWindow';
 import { useDragDropImport } from './hooks/useDragDropImport';
 import { useTransferQueue } from '@/hooks/useTransferQueue';
 import { useAppRouter } from '@/hooks/useAppRouter';
@@ -1331,6 +1338,70 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     };
   };
 
+  // "Recently Deleted": the library's Delete only hides the book for
+  // TRASH_RETENTION_MS. Files and the cloud copy stay until it expires (or the
+  // reader deletes it permanently), when the old 'both' delete runs.
+  const handleBookTrash = async (book: Book, syncBooks = true) => {
+    try {
+      moveBookToTrash(book, Date.now());
+      await updateBook(envConfig, book);
+      clearBookData(book.hash);
+      if (syncBooks) pushLibrary();
+      eventDispatcher.dispatch('toast', {
+        type: 'info',
+        timeout: 2000,
+        message: _('Moved to Recently Deleted: {{title}}', { title: book.title }),
+      });
+      return true;
+    } catch {
+      eventDispatcher.dispatch('toast', {
+        type: 'error',
+        message: _('Failed to delete book: {{title}}', { title: book.title }),
+      });
+      return false;
+    }
+  };
+
+  const handleBookRestore = async (book: Book) => {
+    try {
+      restoreBookFromTrash(book, Date.now());
+      await updateBook(envConfig, book);
+      pushLibrary();
+      eventDispatcher.dispatch('toast', {
+        type: 'info',
+        timeout: 2000,
+        message: _('Book restored: {{title}}', { title: book.title }),
+      });
+      return true;
+    } catch {
+      eventDispatcher.dispatch('toast', {
+        type: 'error',
+        message: _('Failed to restore book: {{title}}', { title: book.title }),
+      });
+      return false;
+    }
+  };
+
+  const handleBookDeleteForever = async (book: Book, syncBooks = true) => {
+    book.trashedAt = null;
+    return handleBookDelete('both')(book, syncBooks);
+  };
+
+  // Empty the trash of books deleted more than 30 days ago, once per library load.
+  const trashSweepDone = useRef(false);
+  useEffect(() => {
+    if (!libraryLoaded || trashSweepDone.current) return;
+    trashSweepDone.current = true;
+    const now = Date.now();
+    const expired = useLibraryStore.getState().library.filter((b) => isTrashExpired(b, now));
+    if (expired.length === 0) return;
+    (async () => {
+      for (const book of expired) await handleBookDeleteForever(book, false);
+      pushLibrary();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [libraryLoaded]);
+
   // Audiobookshelf offline downloads (#6256): the shelf's context menu asks
   // through events so the handlers need not be threaded through every shelf.
   // Removing the copy is "Remove from Device Only".
@@ -2264,7 +2335,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
                   handleImportBooks={setImportMenuAnchor}
                   handleBookUpload={handleBookUpload}
                   handleBookDownload={handleBookDownload}
-                  handleBookDelete={handleBookDelete('both')}
+                  handleBookDelete={handleBookTrash}
                   handleBookPurge={handleBookDelete('purge')}
                   handleBookDeleteLocalCopy={handleBookDelete('local')}
                   handleSetSelectMode={handleSetSelectMode}
@@ -2310,7 +2381,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           onClose={() => setShowDetailsBook(null)}
           handleBookUpload={handleBookUpload}
           handleBookDownload={handleBookDownload}
-          handleBookDelete={handleBookDelete('both')}
+          handleBookDelete={handleBookTrash}
           // Readest storage only. A third-party provider mirrors the library, so
           // removing just its cloud copy is not expressible: the next sync would
           // upload the still-local book straight back (#5084).
@@ -2339,6 +2410,10 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       <MigrateDataWindow />
       <BackupWindow onPullLibrary={pullLibrary} />
       <CacheManagerWindow />
+      <RecentlyDeletedWindow
+        onRestore={handleBookRestore}
+        onDeleteForever={handleBookDeleteForever}
+      />
       {isSettingsDialogOpen && <SettingsDialog bookKey={''} />}
       {showCatalogManager && <CatalogDialog onClose={handleDismissOPDSDialog} />}
       {showFeeds && <FeedsView onClose={() => setShowFeeds(false)} />}

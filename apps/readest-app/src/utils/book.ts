@@ -411,6 +411,43 @@ export const markBookDeleted = (book: Book, deletedAt: number, purge: boolean) =
   if (purge) book.progress = null;
 };
 
+/** How long a deleted book stays in "Recently Deleted" before it is removed for good. */
+export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * A book in "Recently Deleted": hidden like any tombstone, but its files and
+ * cloud copy are still there. A re-import clears `deletedAt` and so takes the
+ * book out of the trash even though a stale `trashedAt` may remain.
+ */
+export const isBookInTrash = (book: Book): boolean =>
+  !!book.deletedAt && !!book.trashedAt && book.trashedAt === book.deletedAt;
+
+export const getTrashExpiresAt = (book: Book): number => (book.trashedAt ?? 0) + TRASH_RETENTION_MS;
+
+export const isTrashExpired = (book: Book, now: number): boolean =>
+  isBookInTrash(book) && now >= getTrashExpiresAt(book);
+
+/**
+ * Move a book to "Recently Deleted". Unlike markBookDeleted this gives no
+ * permission to delete bytes anywhere: the local file, cover and cloud copy
+ * stay, so restoreBookFromTrash can bring the book back as it was.
+ * `updatedAt` is bumped for the same whole-row LWW reason as markBookDeleted.
+ */
+export const moveBookToTrash = (book: Book, now: number) => {
+  book.deletedAt = now;
+  book.trashedAt = now;
+  book.fileSyncDeletionRequestedAt = null;
+  book.updatedAt = Math.max(now, (book.updatedAt ?? 0) + 1);
+};
+
+/** Bring a book back from "Recently Deleted". */
+export const restoreBookFromTrash = (book: Book, now: number) => {
+  book.deletedAt = null;
+  book.trashedAt = null;
+  book.fileSyncDeletionRequestedAt = null;
+  book.updatedAt = Math.max(now, (book.updatedAt ?? 0) + 1);
+};
+
 /**
  * The latest local edit on any of a book row's clocks. Group, metadata and
  * cover edits stamp only their own clock and leave `updatedAt` alone (#6414),
