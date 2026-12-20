@@ -1,7 +1,6 @@
 import clsx from 'clsx';
 import { useMemo, useState } from 'react';
 import {
-  MdAdd,
   MdOutlineCollectionsBookmark,
   MdOutlineDoneAll,
   MdOutlineEventNote,
@@ -21,7 +20,6 @@ interface HomeSidePanelProps {
   onSelectView: (view: HomeView) => void;
   onSelectShelf: (shelf: string) => void;
   onOpenBook: (book: Book) => void;
-  onImport: (anchor: HTMLElement) => void;
   onShowDetails?: (book: Book) => void;
   className?: string;
 }
@@ -78,7 +76,6 @@ const HomeSidePanel: React.FC<HomeSidePanelProps> = ({
   onSelectView,
   onSelectShelf,
   onOpenBook,
-  onImport,
   onShowDetails,
   className,
 }) => {
@@ -121,25 +118,6 @@ const HomeSidePanel: React.FC<HomeSidePanelProps> = ({
       aria-label={_('Home')}
       className={clsx('flex h-full w-64 shrink-0 flex-col overflow-y-auto pb-4 pt-2', className)}
     >
-      <div className='flex items-center gap-3 px-6 pb-3 pt-2'>
-        <img src='/icon.svg' alt='' className='h-8 w-8 shrink-0' />
-        <div className='min-w-0'>
-          <div className='truncate text-lg font-semibold leading-tight'>Cozy Reader</div>
-          <div className='text-base-content/60 truncate text-xs'>AI eBook Reader</div>
-        </div>
-      </div>
-
-      <div className='px-4 pb-3'>
-        <button
-          type='button'
-          className='btn btn-contrast h-11 min-h-11 w-full justify-start gap-3 rounded-2xl ps-4 shadow-sm'
-          onClick={(e) => onImport(e.currentTarget)}
-        >
-          <MdAdd size={22} />
-          {_('Import Books')}
-        </button>
-      </div>
-
       <NavItem
         icon={<MdOutlineCollectionsBookmark />}
         label={_('Books')}
