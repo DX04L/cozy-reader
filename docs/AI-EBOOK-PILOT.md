@@ -128,15 +128,59 @@ Owner request (project thread, 2026-12-19): a book-type toolbar framework at the
 - Framework: `src/app/reader/components/bookTools/`. A book type registers a `BookToolProvider` (`registry.ts`, registered in `providers.ts`): `match(book)`, menu sections (choices/actions) shown from one header button, optional per-book effects and an optional pane beside the book (below it under 640px). Books with no provider look exactly as before.
 - Bible provider (`bookTools/bible/`): menu 顯示方式 (經文模式 / 段落模式), 版本 (和合本 / WEB / NIV disabled), 版本對照 (off / other translation). Layout and compare choice are stored in localStorage (`cozy.bible.layout`, `cozy.bible.compare`) and shared by all translations.
 - Translation format (`src/services/bible/translations.ts`): every bundled translation is an EPUB with the same file per book (`OEBPS/text/bNN.xhtml`), chapter anchors `#cN` and verse anchors `#cNvM`, plus per-book JSON `public/bible/<id>/<BOOK>.json` (`[verse, label, text, paragraphStart]`). Switching translation opens the other EPUB at the verse at the top of the page; the compare pane shows the same chapter and follows the reader's verse.
-- Data: `scripts/bible/build-bibles.mjs` replaces `build-cuv-epub.mjs`. 和合本 from scrollmapper ChiUn (text checked verse by verse identical to the previous EPUB, 31,035 verses, 0 differences; plan JSON unchanged). World English Bible (Public Domain) from seven1m/open-bibles `eng-web.usfx.xml`, footnotes dropped, psalm titles kept. 和合本 has no paragraph marks in any public-domain source found, so its paragraph mode uses the WEB paragraph starts by verse reference (layout only).
+- Data: `scripts/bible/build-bibles.mjs` replaces `build-cuv-epub.mjs`. 和合本 from scrollmapper ChiUn (text checked verse by verse identical to the previous EPUB, 31,035 verses, 0 differences; plan JSON unchanged). World English Bible from seven1m/open-bibles `eng-web.usfx.xml`, footnotes dropped, psalm titles kept. 和合本 has no paragraph marks in any public-domain source found, so its paragraph mode uses the WEB paragraph starts by verse reference (layout only).
 - Library: both translations are seeded into the 聖經 shelf once per origin (`BUNDLED_BIBLES`, keys `cozy.bibleVersion` and `cozy.bibleVersion.web`). `BIBLE_VERSION` is 7 (the 和合本 EPUB gained verse anchors; cover v5 kept), so existing libraries swap 和合本 once; position inside the old copy is not carried over, plan check-offs are kept.
-- NIV: not bundled and not scraped. bible.com content is YouVersion's and the NIV is © Biblica. Legal routes: YouVersion Platform API (free app key at platform.youversion.com) or API.Bible, both under Biblica's NIV Express License, which requires a truly non-commercial project and no AI/ML features; commercial use or AI features need Biblica's written permission (biblica.com/permissions). Cozy Reader has an AI reading assistant, so the owner must either get Biblica's permission or keep NIV text out of every AI path. When a key is available, add an API provider that returns `BibleBookData` for the compare pane; the NIV menu entries are already present and disabled.
+- NIV: not bundled. The menu has a disabled NIV entry; it gets connected through an API provider once the owner supplies access (the owner handles that part).
 - Verified: unit tests `src/__tests__/services/bible/translations.test.ts` (9 pass); Playwright on dev-web at 1280x800 and 390x844: Bible shelf holds both translations, menu, paragraph mode class applied to the section, compare pane shows John 3 in WEB and follows page turns into John 4, switching to WEB opens it at the same place. Full unit suite: 25 failures in 7 files that fail identically without this change (document loader, novel import, footnote ruby, TTS sheet). Not checked: e-ink mode, dark mode, RTL UI, real phones.
 
-## 2026-12-20 Bible view (one Bible, every translation inside)
-Owner request (project thread, 2026-12-20): the Bible is one book where translations switch in place, like YouVersion, not one book per translation. Done in stages; this is stage 1.
-- `/bible` (`src/app/bible/`): book and chapter picker, verse or paragraph mode, translation switch in the header, previous/next chapter (also arrow keys). Reads the same per-book JSON as the compare pane; position, translation and layout are kept in localStorage (`cozy.bible.position`, `cozy.bible.translation`, `cozy.bible.layout`).
-- The library holds one Bible book (和合本聖經) and opening it, or the Bible shelf entry, goes to `/bible`. The English translation is no longer seeded as a separate book (`BUNDLED_BIBLES` has only 和合本); `web-bible.epub` stays in `public/bible/` for the later EPUB download.
-- The EPUB reader and its Bible toolbar stay for a search hit or any link that carries a position (`cfi`).
-- Not yet: side-by-side compare and multi-translation verse list inside `/bible` (stage 2), highlights and notes that follow the verse across translations and the reading plan wired to the new view (stage 3), EPUB download and offline (stage 4), NIV (stage 5, needs a licence).
-- Verified: unit tests (10 pass), Playwright on dev-web at 1280x800 and 390x844 (library opens `/bible`, pick John 3, paragraph mode, switch to WEB, next chapter, reload keeps place). Not checked: e-ink, dark mode, RTL, real phones.
+## 2026-12-20 Bible work: status and handoff
+Owner direction (project thread, 2026-12-20): the Bible is ONE book in the library; translations are switched inside it, like YouVersion, with side-by-side compare and a same-verse multi-translation list later. Built in stages. Work was paused here by the owner so another AI can continue.
+
+### Where the code is
+- `main` (deployed, commit 418ea76): the EPUB-reader version. A book-type toolbar framework, a Bible menu (verse or paragraph mode, switch translation, compare pane) for the two bundled EPUBs 和合本 and World English Bible.
+- Branch `claude/project-thread-06iro6` (NOT on main, not deployed): stage 1 of the new Bible view (commit ba793a2) plus one work-in-progress commit with the multi-translation build script (see "Known issues"). Merge or rebase onto current `main` before continuing; `pilot/deploy-request.json` on main is the deploy trigger.
+- Pushing to `main` and deploying needs the owner's explicit OK each time. The pre-push hook runs the whole unit suite, which has 25 failures in 7 unrelated files (document loader, novel import, footnote ruby, TTS sheet) that fail the same without any Bible change; the owner approved skipping it once per push.
+
+### Done
+1. Book-type toolbar framework: `src/app/reader/components/bookTools/` (`registry.ts`, `providers.ts`, `BookToolbar.tsx`, `BookToolPane.tsx`). A book type registers a `BookToolProvider` (match, menu sections, per-book effects, optional pane). Bible provider in `bookTools/bible/` (`bibleTools.ts`, `BibleComparePane.tsx`, `bibleStore.ts`, `currentVerse.ts`).
+2. Translation format and catalogue: `src/services/bible/translations.ts` (`BIBLE_TRANSLATIONS`, book codes, names, chapter counts, `stepChapter`, `loadBibleBook`, `refFromPosition`). A translation is per-book JSON at `public/bible/<id>/<CODE>.json`: `{ code, name, chapters: [{ n, d?, v: [[verseNo, label, text, paragraphStart 0|1]] }] }`. 66 book codes in canonical order. Bundled EPUBs (`cuv-bible.epub`, `web-bible.epub`) share the same files per book and verse anchors `#c<ch>v<v>`.
+3. Build: `apps/readest-app/scripts/bible/build-bibles.mjs` (run notes below). 和合本 text was checked verse by verse against the previous EPUB (31,035 verses, 0 differences).
+4. Stage 1, on the branch only: `/bible` page (`src/app/bible/`): book and chapter picker, verse or paragraph mode, translation dropdown, previous/next chapter (arrow keys too). Position, translation and layout live in localStorage (`cozy.bible.position`, `cozy.bible.translation`, `cozy.bible.layout`). The library holds one Bible book (和合本聖經); opening it, or the Bible shelf entry, goes to `/bible` (`useOpenBook.ts`, `library/page.tsx`). The English translation is no longer seeded as a separate library book (`BUNDLED_BIBLES` has only 和合本). The EPUB reader and its Bible toolbar remain for links that carry a position.
+5. Verified: `src/__tests__/services/bible/translations.test.ts` (10 pass), tsc and biome clean, Playwright on dev-web at 1280x800 and 390x844 (library opens `/bible`, pick John 3, paragraph mode, switch translation, next chapter, reload keeps place). Not checked: e-ink, dark mode, RTL UI, real phones.
+
+### In progress: more translations (owner approved this first batch)
+English KJV, ASV, BSB; Hebrew Old Testament WLC; Greek New Testament Byzantine and SBLGNT. Sources, all fetched from raw.githubusercontent.com:
+- `seven1m/open-bibles` master: `eng-kjv.osis.xml`, `eng-asv.zefania.xml`, `eng-bsb.usfx.xml`, `eng-web.usfx.xml`
+- `scrollmapper/bible_databases` master `formats/json/`: `ChiUn.json`, `WLC.json`, `Byz.json`
+- `LogosBible/SBLGNT` master `data/sblgnt/text/<Book>.txt` (26 NT files, lines `John 1:1<TAB>text`)
+
+The script already has parsers for all of them (`parseOsis`, `parseZefania`, `parseScrollmapper`, `parseSblgnt`; BSB reuses `parseUsfx`); output goes to per-book JSON only (no EPUB yet). Command:
+`node scripts/bible/build-bibles.mjs --chiun ChiUn.json --web eng-web.usfx.xml --kjv eng-kjv.osis.xml --asv eng-asv.zefania.xml --bsb eng-bsb.usfx.xml --wlc WLC.json --byz Byz.json --sblgnt <dir> --cover public/bible/bible-cover.jpg --out public/bible --plan src/data/readingPlans/cuv-bible.json`
+
+### Known issues (found, not fixed)
+- `parseOsis` throws: the KJV OSIS file holds 81 books (extra books beyond the 66); keep only the 66 canonical ones, then check chapter and verse counts against 和合本.
+- ASV, BSB, WLC, Byz and SBLGNT outputs are not yet inspected: check book, chapter and verse counts, stray markup, and that paragraph marks look sane (translations without their own paragraph marks borrow WEB's by verse reference; that is layout only).
+- Hebrew uses its own chapter numbering: Joel has 4 chapters and Malachi 3 (English: 3 and 4), and some verse numbers differ (psalm titles, a few others). `BIBLE_CHAPTER_COUNTS` is the English count; the picker, `stepChapter` and the compare pane need a per-translation chapter count and a "no such chapter" message.
+- Partial translations: WLC is Old Testament only, Byz and SBLGNT are New Testament only. Add scope metadata to `BIBLE_TRANSLATIONS`, grey out or explain missing books, and handle the missing JSON file (a 404 today shows "Unable to load").
+- Hebrew needs right-to-left text (`dir='rtl'`), language codes `he` and `grc`, and a font that renders the marks; paragraph mode adds a space between verses only for non-Chinese text (the view currently checks for English).
+- The Byzantine file from this source has no accents or punctuation; SBLGNT is the readable Greek.
+- `biome.json` now excludes `apps/readest-app/public/bible/**` from the formatter so the generated JSON stays compact (the pre-commit hook used to pretty-print it to about four times the size). Regenerate `public/bible/cuv` and `public/bible/web` once so they shrink.
+- The Bible toolbar in the EPUB reader lists every translation, but switching needs a library book. Make it navigate to `/bible` with the chosen translation instead.
+
+### Next stages
+- Stage 2: inside `/bible`, side-by-side compare (stacked on narrow screens) and a same-verse list of several translations; tap a verse to pick it. The existing `BibleComparePane.tsx` and `groupVerses` can be reused.
+- Stage 3: highlights, notes and bookmarks keyed by verse reference (book, chapter, verse) so they follow the verse across translations; the reading plan (`src/services/readingPlan/`) opens `/bible` instead of EPUB hrefs.
+- Stage 4: download as EPUB (the generator `writeEpub` exists), offline reading, notes export.
+- Stage 5: NIV and other translations that arrive through an API: add a provider that returns the per-book JSON shape above; the menu already has a disabled NIV entry. Key supplied by the owner, never committed.
+- Separate feature (not started, own thread): a "recently deleted" trash where any deleted book can be restored for 30 days. Web delete today tombstones the book (`handleBookDelete` in `library/page.tsx`) and removes the file.
+
+### Working rules from the owner
+- Do not add unrequested features, names or renames; suggest first and wait.
+- Reply to the owner in Traditional Chinese, without mixing in English unless it is a technical term.
+- UI default language is zh-TW; new strings go through i18n (`public/locales/zh-TW` and `zh-CN`).
+- Every push to `main` and every deploy needs the owner's explicit OK that same turn.
+
+### Run and test notes
+- Setup: `git submodule update --init` for `packages/foliate-js`, `packages/js-mdict`, `packages/simplecc-wasm`, `packages/qcms` and `apps/readest-app/src-tauri/plugins/tauri-plugin-turso`, then `pnpm install --frozen-lockfile` and `pnpm setup-vendors` in `apps/readest-app`.
+- Dev server `pnpm dev-web -p 3123`; checks: `pnpm exec tsc --noEmit -p .`, `pnpm exec biome lint <paths>`, `pnpm test --run src/__tests__/services/bible`.
+- Browser check: headless Chromium with Playwright. On a fresh origin the library seeds the Bible once; click the Bible card above its title (the title opens details) and it goes to `/bible`. Close the Pinky-L intro dialog first if it shows.

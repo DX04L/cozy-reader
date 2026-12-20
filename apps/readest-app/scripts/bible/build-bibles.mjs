@@ -13,8 +13,17 @@
 // paragraph mode borrows the WEB paragraph starts by verse reference (both use
 // the KJV versification). That is layout only; no WEB text is copied.
 //
+// Further public-domain / CC BY translations are built to per-book JSON only (no EPUB yet):
+//   kjv  seven1m/open-bibles eng-kjv.osis.xml (King James Version, 1769)
+//   asv  seven1m/open-bibles eng-asv.zefania.xml (American Standard Version, 1901)
+//   bsb  seven1m/open-bibles eng-bsb.usfx.xml (Berean Standard Bible, Public Domain)
+//   wlc  scrollmapper/bible_databases WLC.json (Westminster Leningrad Codex, Old Testament)
+//   byz  scrollmapper/bible_databases Byz.json (Byzantine Textform 2013, New Testament; no accents)
+//   sblgnt  LogosBible/SBLGNT data/sblgnt/text/*.txt (CC BY 4.0, text only, no apparatus)
+//
 // Usage:
 //   node scripts/bible/build-bibles.mjs --chiun ChiUn.json --web eng-web.usfx.xml \
+//     [--kjv f --asv f --bsb f --wlc f --byz f --sblgnt dir] \
 //     --cover public/bible/bible-cover.jpg --out public/bible --plan src/data/readingPlans/cuv-bible.json
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -173,6 +182,118 @@ function parseUsfx(file) {
   return books;
 }
 
+const decode = (t) =>
+  t
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+const squash = (t) => decode(t.replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim();
+
+/** OSIS (KJV): verses between <verse sID/> and <verse eID/>, books in canonical order. */
+function parseOsis(file) {
+  const xml = readFileSync(file, 'utf8');
+  const books = [];
+  const codeOf = new Map();
+  const re = /<verse osisID="([^"]+)"[^>]*sID="[^"]*"[^>]*\/>([\s\S]*?)<verse eID="[^"]*"\s*\/>/g;
+  let m;
+  let lastEnd = 0;
+  while ((m = re.exec(xml))) {
+    const [book, ch, v] = m[1].split('.');
+    if (!codeOf.has(book)) {
+      codeOf.set(book, BOOKS[codeOf.size]?.[0]);
+      books.push({ code: codeOf.get(book), chapters: [] });
+    }
+    const b = books[codeOf.size - 1] && books.find((x) => x.code === codeOf.get(book));
+    let c = b.chapters.find((x) => x.n === Number(ch));
+    if (!c) b.chapters.push((c = { n: Number(ch), verses: [] }));
+    // A <p> opened since the last verse ends makes this verse a paragraph start.
+    const gap = xml.slice(lastEnd, m.index);
+    c.verses.push({ n: Number(v), last: Number(v), text: squash(m[2]), p: /<p[\s>]/.test(gap) });
+    lastEnd = m.index + m[0].length;
+  }
+  if (books.length !== 66) throw new Error(`OSIS: expected 66 books, got ${books.length}`);
+  return books;
+}
+
+/** Zefania XML (ASV). */
+function parseZefania(file) {
+  const xml = readFileSync(file, 'utf8');
+  const books = [];
+  const re = /<BIBLEBOOK bnumber="(\d+)"[^>]*>|<CHAPTER cnumber="(\d+)"[^>]*>|<VERS vnumber="(\d+)"[^>]*>([\s\S]*?)<\/VERS>/g;
+  let m;
+  let book = null;
+  let chapter = null;
+  while ((m = re.exec(xml))) {
+    if (m[1]) {
+      book = { code: BOOKS[Number(m[1]) - 1][0], chapters: [] };
+      books.push(book);
+    } else if (m[2]) {
+      chapter = { n: Number(m[2]), verses: [] };
+      book.chapters.push(chapter);
+    } else {
+      chapter.verses.push({ n: Number(m[3]), last: Number(m[3]), text: squash(m[4]), p: false });
+    }
+  }
+  if (books.length !== 66) throw new Error(`Zefania: expected 66 books, got ${books.length}`);
+  return books;
+}
+
+/** scrollmapper JSON, books matched by name -> code (names differ from ours). */
+const SCROLLMAPPER_NAMES = {
+  'I Samuel': '1SA', 'II Samuel': '2SA', 'I Kings': '1KI', 'II Kings': '2KI', 'I Chronicles': '1CH',
+  'II Chronicles': '2CH', 'Song of Solomon': 'SNG', 'Ezekiel': 'EZK', 'Joel': 'JOL', 'Revelation of John': 'REV',
+  'Revelation': 'REV', 'Psalms': 'PSA', 'Philippians': 'PHP', 'Philemon': 'PHM', 'Mark': 'MRK',
+  'John': 'JHN', 'I John': '1JN', 'II John': '2JN', 'III John': '3JN', 'Jude': 'JUD', 'James': 'JAS',
+  'I Peter': '1PE', 'II Peter': '2PE', 'I Corinthians': '1CO', 'II Corinthians': '2CO',
+  'I Thessalonians': '1TH', 'II Thessalonians': '2TH', 'I Timothy': '1TI', 'II Timothy': '2TI',
+  'Obadiah': 'OBA', 'Nahum': 'NAM', 'Zephaniah': 'ZEP', 'Zechariah': 'ZEC', 'Malachi': 'MAL',
+  'Habakkuk': 'HAB', 'Haggai': 'HAG', 'Jonah': 'JON', 'Micah': 'MIC', 'Amos': 'AMO', 'Hosea': 'HOS',
+};
+function parseScrollmapper(file, { skipEmpty = false } = {}) {
+  const data = JSON.parse(readFileSync(file, 'utf8'));
+  const byEnglish = new Map(BOOKS.map((b) => [b[2], b[0]]));
+  const books = [];
+  for (const book of data.books) {
+    const code = SCROLLMAPPER_NAMES[book.name] ?? byEnglish.get(book.name);
+    if (!code) throw new Error(`${file}: unknown book name ${book.name}`);
+    const chapters = book.chapters.map((ch) => ({
+      n: ch.chapter,
+      verses: ch.verses
+        .filter((v) => v.text.trim() !== '')
+        .map((v) => ({ n: v.verse, last: v.verse, text: v.text.replace(/\s+/g, ' ').trim(), p: false })),
+    }));
+    if (skipEmpty && chapters.every((c) => c.verses.length === 0)) continue;
+    books.push({ code, chapters: chapters.filter((c) => c.verses.length > 0) });
+  }
+  const order = (b) => BOOKS.findIndex((x) => x[0] === b.code);
+  return books.sort((a, b) => order(a) - order(b));
+}
+
+/** SBLGNT text files: "John 1:1<TAB>text" per verse, one file per book. */
+const SBLGNT_FILES = {
+  MAT: 'Matt', MRK: 'Mark', LUK: 'Luke', JHN: 'John', ACT: 'Acts', ROM: 'Rom', '1CO': '1Cor', '2CO': '2Cor',
+  GAL: 'Gal', EPH: 'Eph', PHP: 'Phil', COL: 'Col', '1TH': '1Thess', '2TH': '2Thess', '1TI': '1Tim',
+  '2TI': '2Tim', TIT: 'Titus', PHM: 'Phlm', HEB: 'Heb', JAS: 'Jas', '1PE': '1Pet', '2PE': '2Pet',
+  '1JN': '1John', '2JN': '2John', '3JN': '3John', JUD: 'Jude', REV: 'Rev',
+};
+function parseSblgnt(dir) {
+  const books = [];
+  for (const [code, file] of Object.entries(SBLGNT_FILES)) {
+    const chapters = [];
+    for (const line of readFileSync(join(dir, `${file}.txt`), 'utf8').split('\n')) {
+      const m = line.match(/^.+? (\d+):(\d+)\t(.*)$/);
+      if (!m) continue; // the title line
+      let c = chapters.find((x) => x.n === Number(m[1]));
+      if (!c) chapters.push((c = { n: Number(m[1]), verses: [] }));
+      c.verses.push({ n: Number(m[2]), last: Number(m[2]), text: m[3].replace(/\s+/g, ' ').trim(), p: false });
+    }
+    books.push({ code, chapters });
+  }
+  return books;
+}
+
 /** Copy paragraph starts from `from` onto `to` by verse reference. */
 function borrowParagraphs(to, from) {
   const starts = new Set();
@@ -309,14 +430,15 @@ ${spine.join('\n')}
   writeFileSync(join(outDir, t.epubName), zipSync(ordered, { mtime: new Date('2026-12-19T00:00:00Z') }));
 }
 
-/** public/bible/<id>/<BOOK>.json: { code, name, chapters: [{ n, d?, v: [[n, label, text, p]] }] } */
+/** public/bible/<id>/<BOOK>.json: { code, name, chapters: [{ n, d?, v: [[n, label, text, paragraphStart]] }] } */
 function writeBookJson(t, books, outDir) {
   const dir = join(outDir, t.id);
   mkdirSync(dir, { recursive: true });
-  books.forEach((book, bi) => {
+  for (const book of books) {
+    const meta = BOOKS.find((b) => b[0] === book.code);
     const json = {
       code: book.code,
-      name: t.bookName(BOOKS[bi]),
+      name: t.bookName(meta),
       chapters: book.chapters.map((c) => ({
         n: c.n,
         ...(c.d ? { d: c.d } : {}),
@@ -324,7 +446,7 @@ function writeBookJson(t, books, outDir) {
       })),
     };
     writeFileSync(join(dir, `${book.code}.json`), JSON.stringify(json));
-  });
+  }
 }
 
 function writePlan(books, file) {
@@ -355,8 +477,29 @@ const sources = { cuv, web };
 for (const t of TRANSLATIONS) {
   writeEpub(t, sources[t.id], args.out, args.cover);
   writeBookJson(t, sources[t.id], args.out);
-  const verses = sources[t.id].reduce((s, b) => s + b.chapters.reduce((x, c) => x + c.verses.length, 0), 0);
-  const paras = sources[t.id].reduce((s, b) => s + b.chapters.reduce((x, c) => x + c.verses.filter((v) => v.p).length, 0), 0);
-  console.log(`${t.id}: books=66 chapters=${sources[t.id].reduce((s, b) => s + b.chapters.length, 0)} verses=${verses} paragraphs=${paras}`);
+}
+
+// JSON-only translations. English names for the originals and English versions.
+const english = { bookName: (b) => b[2] };
+const extra = [
+  ['kjv', args.kjv, () => parseOsis(args.kjv), true],
+  ['asv', args.asv, () => parseZefania(args.asv), true],
+  ['bsb', args.bsb, () => parseUsfx(args.bsb), false],
+  ['wlc', args.wlc, () => parseScrollmapper(args.wlc), true],
+  ['byz', args.byz, () => parseScrollmapper(args.byz, { skipEmpty: true }), true],
+  ['sblgnt', args.sblgnt, () => parseSblgnt(args.sblgnt), true],
+];
+for (const [id, src, parse, borrow] of extra) {
+  if (!src) continue;
+  const books = parse();
+  if (borrow) borrowParagraphs(books, web);
+  sources[id] = books;
+  writeBookJson({ id, ...english }, books, args.out);
+}
+
+for (const [id, books] of Object.entries(sources)) {
+  const verses = books.reduce((s, b) => s + b.chapters.reduce((x, c) => x + c.verses.length, 0), 0);
+  const paras = books.reduce((s, b) => s + b.chapters.reduce((x, c) => x + c.verses.filter((v) => v.p).length, 0), 0);
+  console.log(`${id}: books=${books.length} chapters=${books.reduce((s, b) => s + b.chapters.length, 0)} verses=${verses} paragraphs=${paras}`);
 }
 writePlan(cuv, args.plan);
