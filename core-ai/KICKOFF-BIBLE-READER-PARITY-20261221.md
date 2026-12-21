@@ -71,3 +71,6 @@ The native Reader must also provide a Bible-specific navigation surface for book
 - [ ] Bible Reader parity integration designed and implemented (architecture investigation confirms `/bible` is a standalone JSON view; the normal Reader already has an EPUB Bible tool provider, but the dedicated route does not mount Reader/annotator/notebook).
 - [ ] Regression suites run and independently reviewed (not run in this GitHub-only execution environment).
 - [ ] PR preview / deployed behavior / device acceptance.
+
+## Approved implementation decision — 2026-12-21
+Owner approved build-time JSON-to-EPUB generation instead of a custom document adapter. This supersedes adapter alternatives above. Keep JSON canonical for comparison; generate deterministic translation-specific EPUBs with stable chapter and verse anchors, preserve existing EPUB identities and annotations, verify redistribution rights per translation, and reuse the native Reader. Keep one Holy Bible entry and hide managed translation books from the general shelf. Do not change the imported test EPUB. Implementation and regression testing remain pending; do not merge before validation.
