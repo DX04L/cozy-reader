@@ -1281,7 +1281,7 @@
   "Enter your PIN": "請輸入 PIN 碼",
   "Readest is locked. Enter your 4-digit PIN to continue.": "Readest 已鎖定。請輸入 4 位 PIN 碼以繼續。",
   "PIN code": "PIN 碼",
-  "Forgetting your PIN locks you out of this device. You'll need to clear the app's data to reset it.": "忘記 PIN 碼將使您無法在此裝置上使用 Readest。您需要清除應用程式資料才能重設。",
+  "Forgetting your PIN locks you out of this device. You'll need to clear the app's data to reset it.": "忘記 PIN 碼將使您無法在此裝置上使用 Cozy Reader。您需要清除應用程式資料才能重設。",
   "Passphrase must be at least 8 characters": "密語至少需要 8 個字元",
   "Passphrases do not match": "兩次輸入的密語不一致",
   "Set sync passphrase": "設定同步密語",
@@ -3094,5 +3094,9 @@
   "This book is not available in this translation": "這個譯本未收錄此卷",
   "No corresponding verse in this translation": "這個譯本沒有可對應的經節",
   "No corresponding chapter in this translation": "這個譯本沒有可對應的章節",
-  "Bible translation sources and licences": "譯本來源及授權"
+  "Bible translation sources and licences": "譯本來源及授權",
+  "Open-source license and source code": "開源授權與原始碼",
+  "Modified from Readest by the Cozy Reader project (2026-12-21).": "Cozy Reader 專案基於 Readest 修改（2026-12-21）。",
+  "This software is provided without warranty. You may use, modify and redistribute it under the AGPL-3.0 license.": "本軟體不提供擔保。您得依 AGPL-3.0 授權使用、修改及再散布。",
+  "Source code": "原始碼"
 }

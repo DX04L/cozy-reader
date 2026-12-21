@@ -802,8 +802,8 @@ const actionItems = [
   },
   {
     id: 'action.about',
-    labelKey: _('About Readest'),
-    keywords: ['about', 'readest', 'version', 'info'],
+    labelKey: _('About Cozy Reader'),
+    keywords: ['about', 'cozy reader', 'version', 'info'],
   },
   {
     id: 'action.telemetry',

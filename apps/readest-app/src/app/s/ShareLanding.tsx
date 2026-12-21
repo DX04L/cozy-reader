@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
+import BrandLogo from '@/components/BrandLogo';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   IoAlertCircleOutline,
@@ -9,7 +9,6 @@ import {
   IoLibraryOutline,
   IoOpenOutline,
 } from 'react-icons/io5';
-import { DOWNLOAD_READEST_URL } from '@/services/constants';
 import { useTranslation, type TranslationFunc } from '@/hooks/useTranslation';
 import { useAuth } from '@/context/AuthContext';
 import { useEnv } from '@/context/EnvContext';
@@ -144,12 +143,12 @@ const ShareLanding = () => {
             <h1 className='text-base-content text-2xl font-semibold'>{heading}</h1>
             <p className='text-base-content/70 mt-2 text-sm'>{body}</p>
             <a
-              href={DOWNLOAD_READEST_URL}
+              href='/library'
               target='_blank'
               rel='noopener'
               className='btn btn-ghost btn-block mt-6'
             >
-              {_('Get Readest')}
+              {_('Go to Library')}
             </a>
           </div>
         </Card>
@@ -190,8 +189,7 @@ const ShareLanding = () => {
             the card still fits on common viewports without scroll, but
             gives the page identity at a glance. */}
         <div className='flex flex-col items-center gap-2 px-5 pb-2 pt-5 sm:px-7 sm:pb-3 sm:pt-7'>
-          <Image
-            src='/icon.png'
+          <BrandLogo
             alt={_('Readest logo')}
             width={40}
             height={40}
@@ -300,17 +298,6 @@ const ShareLanding = () => {
                     <IoOpenOutline className='h-5 w-5' aria-hidden='true' />
                     {_('Open in app')}
                   </a>
-                  <p className='text-base-content/60 mt-1 text-center text-xs sm:text-left'>
-                    {_("Don't have Readest?")}{' '}
-                    <a
-                      href={DOWNLOAD_READEST_URL}
-                      target='_blank'
-                      rel='noopener'
-                      className='text-primary font-medium hover:underline'
-                    >
-                      {_('Download Readest')}
-                    </a>
-                  </p>
                 </>
               )}
             </div>

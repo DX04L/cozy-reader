@@ -4,7 +4,7 @@
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "description": "Cozy Reader, an AI eBook Reader: an eBook reader with reading plans, based on the open-source Readest.",
+  "description": "Cozy Reader, an AI eBook Reader: an eBook reader with reading plans.",
   "icons": [
     {
       "src": "/icon-192.png",
