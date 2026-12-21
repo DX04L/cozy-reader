@@ -55,7 +55,7 @@ Preserve the dedicated Holy Bible experience while restoring the complete existi
 ## Status
 - [x] Baseline source inspection and feature inventory.
 - [x] Dedicated development branch created.
-- [ ] Translation-grouped passage comparison implemented and tested.
-- [ ] Bible Reader parity integration designed and implemented.
-- [ ] Regression suites run and independently reviewed.
+- [x] Translation-grouped passage comparison implemented (tests still pending).
+- [ ] Bible Reader parity integration designed and implemented (architecture investigation confirms `/bible` is a standalone JSON view; the normal Reader already has an EPUB Bible tool provider, but the dedicated route does not mount Reader/annotator/notebook).
+- [ ] Regression suites run and independently reviewed (not run in this GitHub-only execution environment).
 - [ ] PR preview / deployed behavior / device acceptance.
