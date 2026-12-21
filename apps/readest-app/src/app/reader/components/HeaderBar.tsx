@@ -164,7 +164,6 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   }, [appService, hoveredBookKey]);
 
   useEffect(() => {
-    if (isWeb) return;
     const header = headerRef.current;
     if (!header) return;
     const observer = new ResizeObserver(([entry]) => {
@@ -172,7 +171,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
     });
     observer.observe(header);
     return () => observer.disconnect();
-  }, [isWeb]);
+  }, []);
 
   // Check if mouse is outside header area to avoid false positive event of MouseLeave when clicking inside header on Windows
   // The top edge itself counts as inside: a pointer pushed against the top of a
