@@ -113,7 +113,9 @@ const withCoverCard = (cover: string, title: string, author: string | null) => (
       )}
       <div style={{ flex: 1 }} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <div style={{ fontSize: 22, color: '#0066cc', fontWeight: 500 }}>Shared via Cozy Reader</div>
+        <div style={{ fontSize: 22, color: '#0066cc', fontWeight: 500 }}>
+          Shared via Cozy Reader
+        </div>
         <div style={{ fontSize: 18, color: '#a3a3a3' }}>Cozy Reader</div>
       </div>
     </div>

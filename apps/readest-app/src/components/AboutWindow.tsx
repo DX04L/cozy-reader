@@ -157,12 +157,7 @@ export const AboutWindow = () => {
         <div className='about-content flex flex-col items-center justify-center gap-4 pb-10 sm:pb-0'>
           <div className='flex flex-1 flex-col items-center justify-end gap-2 px-8 py-2'>
             <div className='mb-2 mt-6'>
-              <BrandLogo
-                alt='Cozy Reader'
-                className='h-20 w-20'
-                width={64}
-                height={64}
-              />
+              <BrandLogo alt='Cozy Reader' className='h-20 w-20' width={64} height={64} />
             </div>
             <div className='flex select-text flex-col items-center'>
               <h2 className='text-2xl font-bold'>Cozy Reader</h2>
@@ -191,7 +186,9 @@ export const AboutWindow = () => {
                   </p>
                 )}
                 {updateStatus === 'checking' && (
-                  <p className='text-neutral-content mt-2 text-xs'>{_('Checking for updates...')}</p>
+                  <p className='text-neutral-content mt-2 text-xs'>
+                    {_('Checking for updates...')}
+                  </p>
                 )}
                 {updateStatus === 'error' && (
                   <p className='text-error mt-2 text-xs'>{_('Error checking for updates')}</p>
@@ -220,7 +217,9 @@ export const AboutWindow = () => {
                   AGPL-3.0
                 </Link>
                 <Link
-                  href={process.env['NEXT_PUBLIC_SOURCE_URL'] ?? 'https://github.com/DX04L/cozy-reader'}
+                  href={
+                    process.env['NEXT_PUBLIC_SOURCE_URL'] ?? 'https://github.com/DX04L/cozy-reader'
+                  }
                   className='text-primary underline'
                 >
                   {_('Source code')}
