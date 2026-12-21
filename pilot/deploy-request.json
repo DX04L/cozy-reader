@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "b25035cfdc19e4d6283c1085387ccf5fc3f89e75",
+  "source": "af1cb1f4001035e37454d50214ff04aee0cfccad",
   "verification_run": null,
-  "previous_worker_version": "9b279384-7c4b-4e90-9ef9-86482d8a0190",
-  "requested": "2026-12-21 Owner approved directly merging and deploying the completed first-stage Bible reader to the existing Cozy Reader pilot."
+  "previous_worker_version": "3f5f2ba1-a071-4f6d-865a-ece0aa9627c4",
+  "requested": "2026-12-21 Complete the owner-approved first-stage Bible reader rollout with the production verse-link history fix."
 }
