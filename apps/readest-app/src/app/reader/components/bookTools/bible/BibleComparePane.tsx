@@ -139,22 +139,20 @@ export function BibleComparison({
           </div>
           <div className='min-h-0 flex-1 overflow-y-auto p-3'>
             {multiple.length === 0 && <p>{_('Choose translations to compare')}</p>}
-            {selection.map((row) => (
-              <section key={row[0]} className='border-base-300 mb-3 border-b pb-3'>
-                <h3 className='mb-2 text-sm font-semibold' dir='ltr'>
-                  {position.chapter}:{row[1]}
-                </h3>
-                {translations
-                  .filter((t) => multiple.includes(t.id))
-                  .map((t) => (
-                    <SelectedTranslation
-                      key={t.id}
-                      {...{ source, target: t, position, row }}
-                      result={loaded?.book === book ? loaded.texts[t.id] : undefined}
-                    />
-                  ))}
-              </section>
-            ))}
+            {translations
+              .filter((t) => multiple.includes(t.id))
+              .map((t) => (
+                <section key={t.id} className='border-base-300 mb-4 border-b pb-3'>
+                  <h3 className='mb-2 text-sm font-semibold'>{t.abbr}</h3>
+                  <SelectedTranslation
+                    source={source}
+                    target={t}
+                    position={position}
+                    rows={selection}
+                    result={loaded?.book === book ? loaded.texts[t.id] : undefined}
+                  />
+                </section>
+              ))}
           </div>
         </>
       ) : (
@@ -189,46 +187,50 @@ function SelectedTranslation({
   source,
   target,
   position,
-  row,
+  rows,
   result,
 }: {
   source: BibleTranslation;
   target: BibleTranslation;
   position: Passage;
-  row: VerseRow;
+  rows: VerseRow[];
   result?: ComparisonBook;
 }) {
   const _ = useTranslation();
   const { data, error = false } = result ?? {};
-  const refs = verseNumbers(row).map((verse) =>
-    mapBibleVerse({ ...position, verse }, source.id, target.id),
+  const refs = rows.flatMap((row) =>
+    verseNumbers(row).flatMap((verse) =>
+      mapBibleVerse({ ...position, verse }, source.id, target.id),
+    ),
   );
-  const verses = versesAt(data, refs.flat());
-  const missing = data && refs.some((group) => !versesAt(data, group).length);
+  const verses = versesAt(data, refs);
+  const found = new Set(
+    verses.flatMap(({ chapter, row }) =>
+      verseNumbers(row).map((verse) => `${chapter}:${verse}`),
+    ),
+  );
+  const missing = !!data && refs.some((ref) => !found.has(`${ref.chapter}:${ref.verse}`));
   return (
-    <div className='mb-2'>
-      <span className='text-sm font-semibold'>{target.abbr}</span>
-      <ComparisonStatus available={chapterCount(position.book, target)} error={error}>
-        {verses.map(({ chapter, row: verse }) => (
-          <p
-            key={`${chapter}:${verse[0]}`}
-            lang={target.lang}
-            dir={target.direction ?? 'ltr'}
-            className={bibleTextClass(target)}
-          >
-            <bdi className='me-2 text-xs'>
-              {chapter}:{verse[1]}
-            </bdi>
-            {verse[2]}
-          </p>
-        ))}
-        {missing && (
-          <p className='text-base-content/70 text-sm'>
-            {_('No corresponding verse in this translation')}
-          </p>
-        )}
-      </ComparisonStatus>
-    </div>
+    <ComparisonStatus available={chapterCount(position.book, target)} error={error}>
+      {verses.map(({ chapter, row }) => (
+        <p
+          key={`${chapter}:${row[0]}`}
+          lang={target.lang}
+          dir={target.direction ?? 'ltr'}
+          className={bibleTextClass(target)}
+        >
+          <bdi className='me-2 text-xs'>
+            {chapter}:{row[1]}
+          </bdi>
+          {row[2]}
+        </p>
+      ))}
+      {missing && (
+        <p className='text-base-content/70 text-sm'>
+          {_('No corresponding verse in this translation')}
+        </p>
+      )}
+    </ComparisonStatus>
   );
 }
 
