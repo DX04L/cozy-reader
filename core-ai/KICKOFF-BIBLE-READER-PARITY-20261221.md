@@ -39,11 +39,20 @@ Preserve the dedicated Holy Bible experience while restoring the complete existi
 - Add: translation-grouped passage output; full Reader interaction parity for the dedicated Holy Bible entry.
 - Do not: change the already imported general EPUB test book; remove Bible navigation; replace or duplicate the general annotation engine; delete or migrate existing user annotations without a compatibility plan.
 
+## Reader parity architecture finding (2026-12-21)
+The dedicated Bible route is currently a custom JSON renderer (`/bible` → `BibleView`). The native Reader's full annotation stack is coupled to the Foliate document/view lifecycle and EPUB CFI locations; simply mounting the existing annotation toolbar or notebook around `BibleView` would not preserve correct selection anchors, persistence, page navigation or sync.
+
+The normal Reader's Bible provider identifies EPUBs by metadata. In the current translation registry, CUV and WEB have EPUB URLs; KJV, ASV, BSB, WLC, Byzantine and SBLGNT are JSON-backed only. The Bible library seed currently imports the bundled CUV EPUB; this means redirecting every Bible translation to the same CUV EPUB would display the wrong text and is not acceptable.
+
+**Required direction:** create a Bible document adapter that presents the Bible translation data as a normal Reader-compatible document with stable book/chapter/verse locations (or generate and manage valid translation-specific EPUB documents from the JSON source at build/runtime). It must use the existing Reader/Foliate/Annotator/BookData contracts and keep Bible verse IDs stable for annotations, bookmarks, notes, progress and sync. Do not create a second annotation store. The chosen adapter must be validated against EPUB CFI / selection / cross-chapter navigation before replacing the dedicated view.
+
+The native Reader must also provide a Bible-specific navigation surface for book/chapter selection; its existing TOC can be reused only if the adapter exposes correct hierarchical navigation and chapter anchors. Translation comparison stays a Bible provider pane and should remain available on phone/tablet/desktop.
+
 ## Planned implementation
 1. Change selected-range comparison to render one continuous passage block per selected translation, preserving verse labels and versification mapping.
 2. Reconcile the dedicated Bible route with the normal Reader stack so annotations, highlights, bookmarks, notes, search and Reader settings use existing implementations. Prefer opening the existing Bible EPUB through the Reader and keeping Bible-specific tools as a provider/adapter; do not create a parallel annotation database or a second reader engine.
-3. Keep JSON-backed Bible data only where it is needed for translation mapping/comparison, not as a replacement for Reader rendering/interaction.
-4. Add characterization and regression tests for the comparison grouping and Reader/Bible tool integration.
+3. Implement and test the Reader-compatible Bible document adapter / translation-specific document packaging. Keep JSON as the source for translation mapping/comparison; it must render through the Reader's document lifecycle.
+4. Add characterization and regression tests for the comparison grouping, stable Bible locations, annotation persistence, Reader/Bible tool integration, and translation switching.
 
 ## Validation matrix
 - Bible selected range: one block per translation, correct range order, verse numbers, chapter crossings, alternate versification, unavailable/missing verse handling.
@@ -51,6 +60,9 @@ Preserve the dedicated Holy Bible experience while restoring the complete existi
 - Existing EPUB regression: normal EPUB selection toolbar, annotations, notebook, bookmarks, search and Reader settings remain unchanged.
 - Responsive: phone portrait/landscape, tablet, desktop narrow/wide; keyboard and touch.
 - Run targeted unit/component tests, TypeScript, Biome, and browser E2E where available. Record actual results; do not claim unrun tests pass.
+
+## Related icon review
+- Full current Reader icon/function inventory: [READER-ICON-INVENTORY-20261221.md](READER-ICON-INVENTORY-20261221.md). It is a review-only catalogue; no icon or layout changes are authorized until Owner selects the changes.
 
 ## Status
 - [x] Baseline source inspection and feature inventory.
