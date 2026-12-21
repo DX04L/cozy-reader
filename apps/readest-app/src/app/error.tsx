@@ -117,7 +117,6 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
               </button>
             </div>
           </div>
-
         </div>
       </div>
     </div>

@@ -38,7 +38,8 @@ vi.mock('@/store/settingsStore', () => ({
 }));
 
 vi.mock('@/store/themeStore', () => ({
-  useThemeStore: (select: (state: { isDarkMode: boolean }) => unknown) => select({ isDarkMode: false }),
+  useThemeStore: (select: (state: { isDarkMode: boolean }) => unknown) =>
+    select({ isDarkMode: false }),
 }));
 
 vi.mock('@/helpers/updater', () => ({
@@ -80,7 +81,9 @@ vi.mock('next/image', () => ({
 }));
 
 vi.mock('@/components/Link', () => ({
-  default: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a>,
+  default: ({ children, href }: { children: ReactNode; href: string }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
 vi.mock('@/components/Dialog', () => ({
   default: ({ children, onClose }: { children: ReactNode; onClose: () => void }) => (
@@ -128,8 +131,12 @@ describe('AboutWindow version label', () => {
     expect(disclosure?.hasAttribute('open')).toBe(false);
     disclosure?.setAttribute('open', '');
     expect(screen.getByText(/Bilingify LLC/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'AGPL-3.0' }).getAttribute('href')).toContain('gnu.org');
-    expect(screen.getByRole('link', { name: 'Source code' }).getAttribute('href')).toContain('cozy-reader');
+    expect(screen.getByRole('link', { name: 'AGPL-3.0' }).getAttribute('href')).toContain(
+      'gnu.org',
+    );
+    expect(screen.getByRole('link', { name: 'Source code' }).getAttribute('href')).toContain(
+      'cozy-reader',
+    );
   });
 
   it('copies the version and webview info when clicked', async () => {

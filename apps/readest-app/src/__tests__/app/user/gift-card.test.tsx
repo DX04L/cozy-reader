@@ -48,12 +48,12 @@ describe('GiftCard', () => {
   });
 
   // Owner: "Can we use the Readest icon on the card".
-  it('stamps the Readest icon on the cover', () => {
+  it('stamps the Cozy Reader icon on the cover', () => {
     render(<GiftCard face={face()} year={2026} />);
 
     const icon = card().querySelector("[data-face='front'] img") as HTMLImageElement | null;
     // next/image routes it through /_next/image here; the app serves it as is.
-    expect(decodeURIComponent(icon?.getAttribute('src') ?? '')).toContain('/icon.png');
+    expect(decodeURIComponent(icon?.getAttribute('src') ?? '')).toContain('/icon.svg');
     // The cover's text already names it; the picture is decoration.
     expect(icon?.getAttribute('alt')).toBe('');
   });
