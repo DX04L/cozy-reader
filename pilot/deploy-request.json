@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "dccbb0226014169bd214e5669085222e65f40fd9",
+  "source": "b25035cfdc19e4d6283c1085387ccf5fc3f89e75",
   "verification_run": null,
-  "previous_worker_version": "8f8c2e9c-a6fb-4d14-975f-786727fe8067",
-  "requested": "2026-12-21 Owner requested direct merge and reported the live Cozy Reader still showing old branding; publish the already merged PR #7 and formatting/test expectation corrections to the existing isolated pilot Worker."
+  "previous_worker_version": "9b279384-7c4b-4e90-9ef9-86482d8a0190",
+  "requested": "2026-12-21 Owner approved directly merging and deploying the completed first-stage Bible reader to the existing Cozy Reader pilot."
 }
