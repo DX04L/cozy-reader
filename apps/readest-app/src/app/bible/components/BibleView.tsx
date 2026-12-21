@@ -64,7 +64,7 @@ const BibleView = () => {
     if (requested?.available) {
       const url = new URL(window.location.href);
       for (const key of ['translation', 'book', 'chapter', 'verse']) url.searchParams.delete(key);
-      window.history.replaceState(null, '', url);
+      window.history.replaceState(null, '', url.href);
     }
   }, [params]);
 
