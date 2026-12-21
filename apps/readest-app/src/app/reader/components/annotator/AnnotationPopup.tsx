@@ -18,8 +18,10 @@ export interface AnnotationNoteEditorTarget {
 interface AnnotationPopupProps {
   bookKey: string;
   isVertical: boolean;
+  cozyMenu?: boolean;
   buttons: Array<{
     tooltipText: string;
+    displayLabel?: string;
     Icon: React.ElementType;
     onClick: () => void;
     disabled?: boolean;
@@ -55,6 +57,7 @@ interface AnnotationPopupProps {
 const AnnotationPopup: React.FC<AnnotationPopupProps> = ({
   bookKey,
   isVertical,
+  cozyMenu = false,
   buttons,
   notes,
   noteEditor,
@@ -113,83 +116,116 @@ const AnnotationPopup: React.FC<AnnotationPopupProps> = ({
         )}
         onDismiss={onDismiss}
       >
-        <div className={clsx('flex h-full gap-4', isVertical ? 'flex-row' : 'flex-col')}>
-          <div
-            className={clsx(
-              'selection-buttons h-full w-full p-2',
-              toolbarColumns
-                ? 'grid place-content-evenly place-items-center'
-                : [
-                    'flex items-center justify-between',
-                    isVertical
-                      ? 'flex-col overflow-y-auto'
-                      : 'flex-row overflow-x-auto overflow-y-hidden',
-                  ],
-              (notes.length > 0 || noteEditor) && 'hidden',
-            )}
-            style={
-              toolbarColumns
-                ? isVertical
-                  ? {
-                      gridAutoFlow: 'column',
-                      gridTemplateRows: `repeat(${toolbarColumns}, minmax(0, 1fr))`,
-                    }
-                  : { gridTemplateColumns: `repeat(${toolbarColumns}, minmax(0, 1fr))` }
-                : { scrollbarWidth: 'none', msOverflowStyle: 'none' }
-            }
-          >
-            {buttons
-              .filter((button) => button.visible !== false)
-              .map((button, index) => {
-                const tool = (
-                  <AnnotationToolButton
+        <div
+          className={clsx(
+            'flex h-full',
+            cozyMenu ? 'gap-0' : 'gap-4',
+            isVertical ? 'flex-row' : 'flex-col',
+          )}
+        >
+          {cozyMenu ? (
+            <div
+              className={clsx(
+                'selection-buttons grid min-h-0 flex-1 grid-cols-2 content-start gap-1 overflow-y-auto p-2',
+                (notes.length > 0 || noteEditor) && 'hidden',
+              )}
+            >
+              {buttons
+                .filter((button) => button.visible !== false)
+                .map((button, index) => (
+                  <button
+                    type='button'
                     key={index}
-                    showTooltip={!highlightOptionsVisible}
-                    tooltipText={button.tooltipText}
-                    Icon={button.Icon}
-                    onClick={button.onClick}
+                    title={button.tooltipText}
+                    aria-label={button.tooltipText}
                     disabled={button.disabled}
-                  />
-                );
-                if (!button.separatorBefore) return tool;
-                // In one row the separator is a flex item of no size, which
-                // justify-between sets midway between its two tools.
-                if (!toolbarColumns) {
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={button.onClick}
+                    className='flex min-h-10 min-w-0 items-center gap-2 rounded-md px-2 text-start text-sm hover:bg-base-200 disabled:opacity-40'
+                  >
+                    <button.Icon className='shrink-0' size={18} />
+                    <span className='min-w-0 truncate'>{button.displayLabel ?? button.tooltipText}</span>
+                  </button>
+                ))}
+            </div>
+          ) : (
+            <div
+              className={clsx(
+                'selection-buttons h-full w-full p-2',
+                toolbarColumns
+                  ? 'grid place-content-evenly place-items-center'
+                  : [
+                      'flex items-center justify-between',
+                      isVertical
+                        ? 'flex-col overflow-y-auto'
+                        : 'flex-row overflow-x-auto overflow-y-hidden',
+                    ],
+                (notes.length > 0 || noteEditor) && 'hidden',
+              )}
+              style={
+                toolbarColumns
+                  ? isVertical
+                    ? {
+                        gridAutoFlow: 'column',
+                        gridTemplateRows: `repeat(${toolbarColumns}, minmax(0, 1fr))`,
+                      }
+                    : { gridTemplateColumns: `repeat(${toolbarColumns}, minmax(0, 1fr))` }
+                  : { scrollbarWidth: 'none', msOverflowStyle: 'none' }
+              }
+            >
+              {buttons
+                .filter((button) => button.visible !== false)
+                .map((button, index) => {
+                  const tool = (
+                    <AnnotationToolButton
+                      key={index}
+                      showTooltip={!highlightOptionsVisible}
+                      tooltipText={button.tooltipText}
+                      Icon={button.Icon}
+                      onClick={button.onClick}
+                      disabled={button.disabled}
+                    />
+                  );
+                  if (!button.separatorBefore) return tool;
+                  // In one row the separator is a flex item of no size, which
+                  // justify-between sets midway between its two tools.
+                  if (!toolbarColumns) {
+                    return (
+                      <React.Fragment key={index}>
+                        <span
+                          aria-hidden='true'
+                          className={clsx(
+                            'toolbar-separator bg-base-content/25 shrink-0',
+                            isVertical ? '-mb-px h-px w-5' : '-me-px h-5 w-px',
+                          )}
+                        />
+                        {tool}
+                      </React.Fragment>
+                    );
+                  }
+                  // In wrapped rows it draws on the grid line before its tool,
+                  // which sits centred in its cell; a row's first tool has none.
+                  if (index % toolbarColumns === 0) return tool;
                   return (
-                    <React.Fragment key={index}>
+                    <div
+                      key={index}
+                      className='relative flex items-center justify-center place-self-stretch'
+                    >
                       <span
                         aria-hidden='true'
                         className={clsx(
-                          'toolbar-separator bg-base-content/25 shrink-0',
-                          isVertical ? '-mb-px h-px w-5' : '-me-px h-5 w-px',
+                          'toolbar-separator bg-base-content/25 absolute',
+                          isVertical
+                            ? 'left-1/2 top-0 h-px w-5 -translate-x-1/2'
+                            : 'start-0 top-1/2 h-5 w-px -translate-y-1/2',
                         )}
                       />
                       {tool}
-                    </React.Fragment>
+                    </div>
                   );
-                }
-                // In wrapped rows it draws on the grid line before its tool,
-                // which sits centred in its cell; a row's first tool has none.
-                if (index % toolbarColumns === 0) return tool;
-                return (
-                  <div
-                    key={index}
-                    className='relative flex items-center justify-center place-self-stretch'
-                  >
-                    <span
-                      aria-hidden='true'
-                      className={clsx(
-                        'toolbar-separator bg-base-content/25 absolute',
-                        isVertical
-                          ? 'left-1/2 top-0 h-px w-5 -translate-x-1/2'
-                          : 'start-0 top-1/2 h-5 w-px -translate-y-1/2',
-                      )}
-                    />
-                    {tool}
-                  </div>
-                );
-              })}
-          </div>
+                })}
+            </div>
+          )}
           {noteEditor ? (
             <AnnotationNoteEditor
               value={noteEditor.value}
@@ -241,6 +277,7 @@ const AnnotationPopup: React.FC<AnnotationPopupProps> = ({
           ) : (
             highlightOptionsVisible && (
               <HighlightOptions
+                inline={cozyMenu}
                 compact={buttons.filter((button) => button.visible !== false).length <= 4}
                 isVertical={isVertical}
                 triangleDir={trianglePosition.dir!}

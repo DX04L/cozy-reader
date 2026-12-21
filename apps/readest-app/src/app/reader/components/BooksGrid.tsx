@@ -210,7 +210,8 @@ const BookCellInner: React.FC<BookCellProps> = ({
     document.addEventListener('fullscreenchange', updateFullscreen);
     return () => document.removeEventListener('fullscreenchange', updateFullscreen);
   }, []);
-  const readerChromePinned = isWebAppPlatform() && !fullscreen;
+  // On phones a page tap reveals the reader chrome; the page itself is full-screen.
+  const readerChromePinned = isWebAppPlatform() && !fullscreen && windowWidth >= 640;
 
   if (!book || !config || !bookDoc || !viewSettings || !viewState) return null;
 

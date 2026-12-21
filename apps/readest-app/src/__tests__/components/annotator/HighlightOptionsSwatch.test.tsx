@@ -77,6 +77,7 @@ vi.mock('@/app/reader/utils/annotatorUtil', () => ({
 }));
 
 import HighlightOptions from '@/app/reader/components/annotator/HighlightOptions';
+import { saveSysSettings } from '@/helpers/settings';
 
 const renderOptions = (
   selectedColor: HighlightColor,
@@ -309,5 +310,37 @@ describe('highlight options at page edges (#6162)', () => {
     );
     const options = container.querySelector<HTMLElement>('.highlight-options')!;
     expect(vertical ? options.style.left : options.style.top).toBe(`${offset}px`);
+  });
+});
+
+describe('Cozy EPUB inline selection palette', () => {
+  it('offers all six colors and all three marker styles, persisting orange on selection', () => {
+    const onHandleHighlight = vi.fn();
+    const onDismiss = vi.fn();
+    const { getByRole, getAllByRole } = render(
+      <HighlightOptions
+        inline
+        isVertical={false}
+        popupWidth={300}
+        popupHeight={240}
+        triangleDir='up'
+        selectedStyle='highlight'
+        selectedColor='yellow'
+        onHandleHighlight={onHandleHighlight}
+        onDismiss={onDismiss}
+      />,
+    );
+    expect(getAllByRole('button', { name: /^Select .* color$/ })).toHaveLength(6);
+    for (const style of ['highlight', 'underline', 'squiggly']) {
+      expect(getByRole('button', { name: `Select ${style} style` })).toBeTruthy();
+    }
+    fireEvent.click(getByRole('button', { name: 'Select orange color' }));
+    expect(saveSysSettings).toHaveBeenCalledWith(
+      {},
+      'globalReadSettings',
+      expect.objectContaining({ highlightStyles: expect.objectContaining({ highlight: '#fb923c' }) }),
+    );
+    expect(onHandleHighlight).toHaveBeenCalledWith(true);
+    expect(onDismiss).toHaveBeenCalledOnce();
   });
 });

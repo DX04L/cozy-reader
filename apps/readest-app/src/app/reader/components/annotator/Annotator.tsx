@@ -413,14 +413,22 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     !!selection?.text &&
     selection.text.trim().length > 0;
   const globalToggleActive = !!currentAnnotation?.global;
-  const annotPopupMaxWidth = Math.min(useResponsiveSize(300), maxWidth);
+  // Horizontal EPUBs use the Cozy/QT-style labeled selection menu. The
+  // existing vertical-writing/other-format toolbars retain their geometry.
+  const cozySelectionMenu =
+    isWebAppPlatform() && bookData.book?.format === 'EPUB' && !viewSettings.vertical;
+  const annotPopupMaxWidth = Math.min(useResponsiveSize(cozySelectionMenu ? 320 : 300), maxWidth);
   const annotPopupToolSize = useResponsiveSize(44);
   const annotPopupSeparatorSize = useResponsiveSize(12);
-  const toolbarToolTypes = getToolbarToolTypes(
+  const configuredToolbarToolTypes = getToolbarToolTypes(
     viewSettings.annotationToolbarItems,
     canShare,
     isSystemDictionarySupported(),
   );
+  const coreSelectionTools: AnnotationToolType[] = ['annotate', 'copy', 'tts', 'highlight'];
+  const toolbarToolTypes = cozySelectionMenu
+    ? [...new Set([...coreSelectionTools, ...configuredToolbarToolTypes])]
+    : configuredToolbarToolTypes;
   const toolbarGroupStarts = getToolbarGroupStarts(
     viewSettings.annotationToolbarItems,
     canShare,
@@ -442,12 +450,17 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const assistantSelection = isWebAppPlatform() && selection?.text.trim() ? selection : null;
   const toolbarGrid = showsNotes
     ? { rows: 1, columns: 0 }
-    : getToolbarGrid(toolbarToolTypes.length + Number(!!assistantSelection), annotPopupMaxWidth);
+    : cozySelectionMenu
+      ? {
+          rows: Math.min(4, Math.ceil((toolbarToolTypes.length + Number(!!assistantSelection)) / 2)),
+          columns: 2,
+        }
+      : getToolbarGrid(toolbarToolTypes.length + Number(!!assistantSelection), annotPopupMaxWidth);
   // One row gives each separator a slot of its own; wrapped rows draw it on
   // the grid line between two tools.
   const toolbarSeparatorsWidth =
     toolbarGrid.rows > 1 ? 0 : toolbarGroupStarts.size * annotPopupSeparatorSize;
-  const annotPopupWidth = showsNotes
+  const annotPopupWidth = showsNotes || cozySelectionMenu
     ? annotPopupMaxWidth
     : Math.min(
         Math.max(
@@ -456,9 +469,12 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         ),
         annotPopupMaxWidth,
       );
-  const annotPopupHeight = useResponsiveSize(44) * toolbarGrid.rows;
-  // The style/color strip that rides on the toolbar's far side, with its gap.
-  const highlightOptionsBlock = useResponsiveSize(28 + 16);
+  const inlineOptionsHeight = useResponsiveSize(90);
+  const annotPopupHeight =
+    useResponsiveSize(44) * toolbarGrid.rows +
+    (cozySelectionMenu && highlightOptionsAvailable && !showsNotes ? inlineOptionsHeight : 0);
+  // Other formats keep the floating style/color strip outside their toolbar.
+  const highlightOptionsBlock = useResponsiveSize(cozySelectionMenu ? 0 : 28 + 16);
   // Set while the toolbar shares its side with the footnote popup because the
   // other side has no room for it; the popup then opens beyond it (#6390).
   const [toolbarBlock, setToolbarBlock] = useState<{ dir: Position['dir']; size: number } | null>(
@@ -3016,6 +3032,9 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
       case 'annotate':
         return {
           tooltipText: _(label),
+          displayLabel: cozySelectionMenu
+            ? currentAnnotation?.note ? _('Edit Note') : _('Add Note')
+            : undefined,
           Icon,
           onClick: handleAnnotate,
           disabled: popupSelectionNoCfi,
@@ -3048,6 +3067,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
       case 'tts':
         return {
           tooltipText: _(label),
+          displayLabel: cozySelectionMenu ? _('Read Aloud') : undefined,
           Icon,
           onClick: () => handleSpeakText(true),
           disabled: !!selection?.popup,
@@ -3078,7 +3098,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     .filter((button): button is NonNullable<typeof button> => button !== null);
 
   if (assistantSelection) {
-    toolButtons.push({
+    const assistantButton = {
       tooltipText: 'Pinky-L 閱讀助手',
       Icon: LuSparkles,
       separatorBefore: false,
@@ -3092,7 +3112,9 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         handleDismissPopupAndSelection();
         void eventDispatcher.dispatch(READER_ASSISTANT_SELECTION, { bookKey, location, text });
       },
-    });
+    };
+    if (cozySelectionMenu) toolButtons.splice(3, 0, assistantButton);
+    else toolButtons.push(assistantButton);
   }
 
   // The lookup popups never deselect (handleDictionary / handleTranslation /
@@ -3236,6 +3258,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
           <AnnotationPopup
             bookKey={bookKey}
             isVertical={viewSettings.vertical}
+            cozyMenu={cozySelectionMenu}
             buttons={toolButtons}
             notes={annotationNotes}
             onEditNote={handleEditNote}

@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PiScribbleLoop } from 'react-icons/pi';
 import { VscLibrary } from 'react-icons/vsc';
-import { LuMaximize, LuSearch, LuType } from 'react-icons/lu';
+import { LuArrowLeft, LuMaximize, LuSearch, LuType } from 'react-icons/lu';
 import { isWebAppPlatform } from '@/services/environment';
 import { canToggleFullScreen, toggleFullScreen } from '@/utils/window';
 import { MdOutlineMenu } from 'react-icons/md';
@@ -32,6 +32,7 @@ import { getDirFromUILanguage } from '@/utils/rtl';
 import { isForcedMobileLayout } from '../utils/mobileLayout';
 import { HighlighterIcon } from '@/components/HighlighterIcon';
 import Button from '@/components/Button';
+import BrandLogo from '@/components/BrandLogo';
 import Dropdown from '@/components/Dropdown';
 import BookToolbar from './bookTools/BookToolbar';
 import ModalPortal from '@/components/ModalPortal';
@@ -163,6 +164,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   }, [appService, hoveredBookKey]);
 
   useEffect(() => {
+    if (isWeb) return;
     const header = headerRef.current;
     if (!header) return;
     const observer = new ResizeObserver(([entry]) => {
@@ -170,7 +172,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
     });
     observer.observe(header);
     return () => observer.disconnect();
-  }, []);
+  }, [isWeb]);
 
   // Check if mouse is outside header area to avoid false positive event of MouseLeave when clicking inside header on Windows
   // The top edge itself counts as inside: a pointer pushed against the top of a
@@ -188,6 +190,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const insets = window.innerWidth < 640 ? screenInsets : gridInsets;
   const isHeaderVisible = !!pinned || hoveredBookKey === bookKey || isDropdownOpen;
   const isMobile = appService?.isMobile || window.innerWidth < 640;
+  const phoneHeader = isWeb && window.innerWidth < 640;
   const forceMobileLayout = isForcedMobileLayout(appService?.isMobile, isIPhoneDuo);
   const triggerHeight = viewSettings ? getHeaderTriggerHeight(gridInsets.top, viewSettings) : 0;
 
@@ -257,7 +260,8 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
         role='banner'
         aria-label={_('Header Bar')}
         className={clsx(
-          `header-bar bg-base-100 absolute top-0 flex h-11 w-full items-center`,
+          'header-bar bg-base-100 absolute top-0 flex w-full items-center',
+          phoneHeader ? 'h-[88px] flex-wrap content-start' : 'h-11',
           // The desktop wrapper has no z-index, so at z-10 the open menu ties
           // with the page chrome rendered later (the footer's tap strip) and
           // loses where they overlap (#7966).
@@ -294,7 +298,40 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           }
         }}
       >
-        <div className='header-tools-start bg-base-100 sidebar-bookmark-toggler z-20 flex h-full min-w-0 items-center gap-x-4 pe-2 max-[350px]:gap-x-2'>
+        {isWeb && (
+          <div
+            className={clsx('flex h-11 min-w-0 items-center gap-2', phoneHeader ? 'w-full' : 'flex-1')}
+          >
+            <button
+              type='button'
+              title={_('Go to Library')}
+              aria-label={_('Go to Library')}
+              className='btn btn-ghost exclude-title-bar-mousedown h-10 min-h-10 w-10 shrink-0 p-0'
+              onClick={onGoToLibrary}
+            >
+              {phoneHeader ? (
+                <LuArrowLeft size={22} />
+              ) : (
+                <BrandLogo alt='Cozy Reader' width={30} height={30} unoptimized />
+              )}
+            </button>
+            <div
+              role='contentinfo'
+              aria-label={_('Title') + ' - ' + bookTitle}
+              title={bookTitle}
+              className='header-title min-w-0 truncate text-start text-sm font-semibold'
+              {...getBookDataAttributes(bookTitle, bookData?.book?.metadata)}
+            >
+              {bookTitle}
+            </div>
+          </div>
+        )}
+        <div
+          className={clsx(
+            'header-tools-start bg-base-100 sidebar-bookmark-toggler z-20 flex h-11 min-w-0 items-center gap-x-4 pe-2 max-[350px]:gap-x-2',
+            phoneHeader && 'flex-1 gap-x-1 pe-1',
+          )}
+        >
           {/* h-full so this scroller spans the whole bar: `overflow-x-auto`
               also clips vertically, and shrink-wrapped to the 32px icons it
               cut the buttons' touch halos back down to 32px (#5401). */}
@@ -314,13 +351,15 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
                 <SidebarToggler bookKey={bookKey} />
               </div>
             )}
-            <button
-              title={_('Go to Library')}
-              className={clsx('btn btn-ghost h-8 min-h-8 w-8 p-0', !isWeb && 'hidden sm:flex')}
-              onClick={onGoToLibrary}
-            >
-              <VscLibrary size={iconSize18} className='fill-base-content' />
-            </button>
+            {!isWeb && (
+              <button
+                title={_('Go to Library')}
+                className='btn btn-ghost hidden h-8 min-h-8 w-8 p-0 sm:flex'
+                onClick={onGoToLibrary}
+              >
+                <VscLibrary size={iconSize18} className='fill-base-content' />
+              </button>
+            )}
             <BookmarkToggler bookKey={bookKey} />
             <DuoBookModeToggler bookKey={bookKey} />
             {/* Last in the scroller, so it sits beside the Quick Action
@@ -375,28 +414,29 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           )}
         </div>
 
-        <div
-          role='contentinfo'
-          aria-label={_('Title') + ' - ' + bookTitle}
-          className={clsx(
-            'header-title z-15 bg-base-100 pointer-events-none hidden flex-1 items-center justify-center sm:flex',
-            !windowButtonVisible && 'absolute inset-0',
-            isHeaderCompact && 'hidden!',
-          )}
-          {...getBookDataAttributes(bookTitle, bookData?.book?.metadata)}
-        >
+        {!isWeb && (
           <div
-            aria-hidden='true'
+            role='contentinfo'
+            aria-label={_('Title') + ' - ' + bookTitle}
             className={clsx(
-              'line-clamp-1 text-center text-xs font-semibold',
-              !windowButtonVisible && 'max-w-[50%]',
+              'header-title z-15 bg-base-100 pointer-events-none hidden flex-1 items-center justify-center sm:flex',
+              !windowButtonVisible && 'absolute inset-0',
+              isHeaderCompact && 'hidden!',
             )}
+            {...getBookDataAttributes(bookTitle, bookData?.book?.metadata)}
           >
-            {bookTitle}
+            <div
+              aria-hidden='true'
+              className={clsx(
+                'line-clamp-1 text-center text-xs font-semibold',
+                !windowButtonVisible && 'max-w-[50%]',
+              )}
+            >
+              {bookTitle}
+            </div>
           </div>
-        </div>
-
-        <div className='header-tools-end bg-base-100 z-20 ms-auto flex h-full min-w-max items-center gap-x-2 ps-2 sm:gap-x-3 max-[350px]:gap-x-1'>
+        )}
+        <div className='header-tools-end bg-base-100 z-20 ms-auto flex h-11 shrink-0 min-w-max items-center gap-x-2 ps-2 sm:gap-x-3 max-[350px]:gap-x-1'>
           {isWeb ? (
             <>
               <Button
@@ -465,6 +505,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
             headerRef={headerRef}
             showMinimize={bookKeys.length == 1 && windowButtonVisible}
             showMaximize={bookKeys.length == 1 && windowButtonVisible}
+            showClose={!isWeb || bookKeys.length > 1}
             closeButtonLabel={_('Close Book')}
             onClose={() => {
               setHoveredBookKey(null);
