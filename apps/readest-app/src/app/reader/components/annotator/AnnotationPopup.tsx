@@ -144,7 +144,9 @@ const AnnotationPopup: React.FC<AnnotationPopupProps> = ({
                     className='flex min-h-10 min-w-0 items-center gap-2 rounded-md px-2 text-start text-sm hover:bg-base-200 disabled:opacity-40'
                   >
                     <button.Icon className='shrink-0' size={18} />
-                    <span className='min-w-0 truncate'>{button.displayLabel ?? button.tooltipText}</span>
+                    <span className='min-w-0 truncate'>
+                      {button.displayLabel ?? button.tooltipText}
+                    </span>
                   </button>
                 ))}
             </div>

@@ -1,3 +1,4 @@
+import { TEXT_MARKER_COLOR_HEX } from '@/vendor/shared-engines/text-annotation/engine.mjs';
 import {
   AnnotatorConfig,
   BookFont,
@@ -336,13 +337,7 @@ export const DEFAULT_MOBILE_SYSTEM_SETTINGS: Partial<SystemSettings> = {
   autoImportBooksOnOpen: true,
 };
 
-export const HIGHLIGHT_COLOR_HEX: Record<HighlightColor, string> = {
-  red: '#f87171', // red-400
-  yellow: '#facc15', // yellow-400
-  green: '#4ade80', // green-400
-  blue: '#60a5fa', // blue-400
-  violet: '#a78bfa', // violet-400
-};
+export const HIGHLIGHT_COLOR_HEX: Record<HighlightColor, string> = { ...TEXT_MARKER_COLOR_HEX };
 
 export const READING_RULER_COLORS: Record<ReadingRulerColor, string> = {
   transparent: '#00000000',

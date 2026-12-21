@@ -2,7 +2,13 @@ import clsx from 'clsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FaCheck } from 'react-icons/fa';
 import { MdLibraryAddCheck } from 'react-icons/md';
-import { DEFAULT_HIGHLIGHT_COLORS, HighlightColor, HighlightStyle } from '@/types/book';
+import { HighlightColor, HighlightStyle } from '@/types/book';
+import {
+  TEXT_MARKER_STYLES,
+  TEXT_MARKER_EXTRA_COLOR,
+  TEXT_SELECTION_MENU,
+  getTextMarkerColors,
+} from '@/vendor/shared-engines/text-annotation/engine.mjs';
 import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -16,7 +22,8 @@ import { stubTranslation as _ } from '@/utils/misc';
 
 // Register strings for the i18next extractor. These keys are translated by the
 // component via `useTranslation` below.
-const styles = [_('highlight'), _('underline'), _('squiggly')] as HighlightStyle[];
+const styles = TEXT_MARKER_STYLES;
+void [_('highlight'), _('underline'), _('squiggly')];
 void [_('red'), _('yellow'), _('green'), _('blue'), _('violet'), _('orange')];
 
 interface HighlightOptionsProps {
@@ -38,9 +45,6 @@ interface HighlightOptionsProps {
 const OPTIONS_HEIGHT_PIX = 28;
 const OPTIONS_PADDING_PIX = 16;
 const LABEL_PREVIEW_MS = 2200;
-// The sixth Cozy Reader swatch is a normal persisted custom hex color.
-// Keeping it a hex value preserves compatibility with old palettes and notes.
-const COZY_ORANGE = '#fb923c';
 
 const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   compact = false,
@@ -69,13 +73,13 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   const einkFgColor = isDarkMode ? '#ffffff' : '#000000';
   const customColors = globalReadSettings.customHighlightColors;
   const userColors = globalReadSettings.userHighlightColors ?? [];
-  const allColors: HighlightColor[] = [
-    ...new Set([
-      ...DEFAULT_HIGHLIGHT_COLORS,
-      ...(inline || _selectedColor === COZY_ORANGE ? [COZY_ORANGE] : []),
-      ...userColors.map((c) => c.hex),
-    ]),
-  ];
+  const allColors = getTextMarkerColors(
+    userColors.map((c) => c.hex),
+    {
+      sixColors: inline,
+      selectedColor: _selectedColor,
+    },
+  );
   const [selectedStyle, setSelectedStyle] = useState<HighlightStyle>(_selectedStyle);
   const [selectedColor, setSelectedColor] = useState<HighlightColor>(_selectedColor);
   useEffect(() => {
@@ -169,7 +173,7 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   const resolveHighlightLabel = (color: HighlightColor): string => {
     const userLabel = getHighlightColorLabel(settings, color);
     if (userLabel) return userLabel;
-    if (color === COZY_ORANGE) return _('orange');
+    if (color === TEXT_MARKER_EXTRA_COLOR) return _('orange');
     if (!color.startsWith('#')) return _(color);
     return color;
   };
@@ -412,8 +416,8 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
                   onPointerLeave={handleColorPointerEnd}
                   onPointerCancel={handleColorPointerEnd}
                   style={{
-                    width: inline ? 32 : size16,
-                    height: inline ? 32 : size16,
+                    width: inline ? TEXT_SELECTION_MENU.swatchSize : size16,
+                    height: inline ? TEXT_SELECTION_MENU.swatchSize : size16,
                     backgroundColor: isBwEink ? einkFgColor : swatchColor,
                   }}
                   className='flex items-center justify-center rounded-full p-0'

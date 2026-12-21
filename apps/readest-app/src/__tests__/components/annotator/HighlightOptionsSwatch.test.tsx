@@ -338,7 +338,9 @@ describe('Cozy EPUB inline selection palette', () => {
     expect(saveSysSettings).toHaveBeenCalledWith(
       {},
       'globalReadSettings',
-      expect.objectContaining({ highlightStyles: expect.objectContaining({ highlight: '#fb923c' }) }),
+      expect.objectContaining({
+        highlightStyles: expect.objectContaining({ highlight: '#fb923c' }),
+      }),
     );
     expect(onHandleHighlight).toHaveBeenCalledWith(true);
     expect(onDismiss).toHaveBeenCalledOnce();

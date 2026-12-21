@@ -1,3 +1,7 @@
+import {
+  TEXT_MARKER_DEFAULT_COLORS,
+  TEXT_MARKER_STYLES,
+} from '@/vendor/shared-engines/text-annotation/engine.mjs';
 import type { TTSPacks } from '@/utils/ttsPacks';
 import type { InkStroke } from '@/services/handwriting/model';
 import { BookMetadata } from '@/libs/document';
@@ -28,10 +32,10 @@ export type BookFormat =
   | 'BOOKORBIT';
 export type BookNoteType = 'bookmark' | 'annotation' | 'excerpt' | 'notebook' | 'ink';
 export type ReadingStatus = 'unread' | 'reading' | 'finished' | 'abandoned';
-export type HighlightStyle = 'highlight' | 'underline' | 'squiggly';
+export type HighlightStyle = (typeof TEXT_MARKER_STYLES)[number];
 // Predefined highlight colors, can be extended with custom hex colors
 export type HighlightColor = 'red' | 'yellow' | 'green' | 'blue' | 'violet' | string;
-export const DEFAULT_HIGHLIGHT_COLORS = ['red', 'yellow', 'green', 'blue', 'violet'] as const;
+export const DEFAULT_HIGHLIGHT_COLORS = TEXT_MARKER_DEFAULT_COLORS;
 export type DefaultHighlightColor = (typeof DEFAULT_HIGHLIGHT_COLORS)[number];
 // A user-added highlight color with optional label
 export interface UserHighlightColor {

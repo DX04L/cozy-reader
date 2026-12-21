@@ -299,7 +299,10 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
       >
         {isWeb && (
           <div
-            className={clsx('flex h-11 min-w-0 items-center gap-2', phoneHeader ? 'w-full' : 'flex-1')}
+            className={clsx(
+              'flex h-11 min-w-0 items-center gap-2',
+              phoneHeader ? 'w-full' : 'flex-1',
+            )}
           >
             <button
               type='button'

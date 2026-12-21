@@ -93,6 +93,12 @@ import {
   supportsProofread,
 } from '@/utils/annotationToolbar';
 import { AnnotationToolType } from '@/types/annotator';
+import {
+  TEXT_SELECTION_MENU,
+  getTextSelectionMenuOrder,
+  getTextSelectionMenuGrid,
+  planTextAnnotationChanges,
+} from '@/vendor/shared-engines/text-annotation/engine.mjs';
 import { TransformContext } from '@/services/transformers/types';
 import { transformContent } from '@/services/transformService';
 import {
@@ -417,7 +423,10 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   // existing vertical-writing/other-format toolbars retain their geometry.
   const cozySelectionMenu =
     isWebAppPlatform() && bookData.book?.format === 'EPUB' && !viewSettings.vertical;
-  const annotPopupMaxWidth = Math.min(useResponsiveSize(cozySelectionMenu ? 320 : 300), maxWidth);
+  const annotPopupMaxWidth = Math.min(
+    useResponsiveSize(cozySelectionMenu ? TEXT_SELECTION_MENU.maxWidth : 300),
+    maxWidth,
+  );
   const annotPopupToolSize = useResponsiveSize(44);
   const annotPopupSeparatorSize = useResponsiveSize(12);
   const configuredToolbarToolTypes = getToolbarToolTypes(
@@ -425,9 +434,12 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     canShare,
     isSystemDictionarySupported(),
   );
-  const coreSelectionTools: AnnotationToolType[] = ['annotate', 'copy', 'tts', 'highlight'];
+  const assistantSelection = isWebAppPlatform() && selection?.text.trim() ? selection : null;
+  const selectionMenuOrder = getTextSelectionMenuOrder(configuredToolbarToolTypes, {
+    assistant: !!assistantSelection,
+  });
   const toolbarToolTypes = cozySelectionMenu
-    ? [...new Set([...coreSelectionTools, ...configuredToolbarToolTypes])]
+    ? selectionMenuOrder.filter((type): type is AnnotationToolType => type !== 'assistant')
     : configuredToolbarToolTypes;
   const toolbarGroupStarts = getToolbarGroupStarts(
     viewSettings.annotationToolbarItems,
@@ -447,31 +459,28 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const highlightOptionsAvailable = shouldShowHighlightOptions(toolbarToolTypes, selection ?? null);
   const showsNotes = annotationNotes.length > 0 || !!noteEditorTarget;
   // The tools that don't fit wrap onto more rows (#8013).
-  const assistantSelection = isWebAppPlatform() && selection?.text.trim() ? selection : null;
   const toolbarGrid = showsNotes
     ? { rows: 1, columns: 0 }
     : cozySelectionMenu
-      ? {
-          rows: Math.min(4, Math.ceil((toolbarToolTypes.length + Number(!!assistantSelection)) / 2)),
-          columns: 2,
-        }
+      ? getTextSelectionMenuGrid(selectionMenuOrder.length)
       : getToolbarGrid(toolbarToolTypes.length + Number(!!assistantSelection), annotPopupMaxWidth);
   // One row gives each separator a slot of its own; wrapped rows draw it on
   // the grid line between two tools.
   const toolbarSeparatorsWidth =
     toolbarGrid.rows > 1 ? 0 : toolbarGroupStarts.size * annotPopupSeparatorSize;
-  const annotPopupWidth = showsNotes || cozySelectionMenu
-    ? annotPopupMaxWidth
-    : Math.min(
-        Math.max(
-          Math.max(toolbarGrid.columns, 1) * annotPopupToolSize + toolbarSeparatorsWidth,
-          highlightOptionsAvailable ? highlightOptionsMinWidth : 0,
-        ),
-        annotPopupMaxWidth,
-      );
-  const inlineOptionsHeight = useResponsiveSize(90);
+  const annotPopupWidth =
+    showsNotes || cozySelectionMenu
+      ? annotPopupMaxWidth
+      : Math.min(
+          Math.max(
+            Math.max(toolbarGrid.columns, 1) * annotPopupToolSize + toolbarSeparatorsWidth,
+            highlightOptionsAvailable ? highlightOptionsMinWidth : 0,
+          ),
+          annotPopupMaxWidth,
+        );
+  const inlineOptionsHeight = useResponsiveSize(TEXT_SELECTION_MENU.paletteHeight);
   const annotPopupHeight =
-    useResponsiveSize(44) * toolbarGrid.rows +
+    useResponsiveSize(TEXT_SELECTION_MENU.rowHeight) * toolbarGrid.rows +
     (cozySelectionMenu && highlightOptionsAvailable && !showsNotes ? inlineOptionsHeight : 0);
   // Other formats keep the floating style/color strip outside their toolbar.
   const highlightOptionsBlock = useResponsiveSize(cozySelectionMenu ? 0 : 28 + 16);
@@ -1958,13 +1967,19 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
           annotation.style &&
           !annotation.deletedAt,
       );
-    // Toggling off only once every part is highlighted; otherwise the missing
-    // parts are added and the already highlighted ones left alone.
-    const allExist = cfis.every((cfi) => cfi && findExisting(cfi) !== -1);
-    for (const [i, part] of parts.entries()) {
-      const cfi = cfis[i];
-      if (!cfi) continue;
+    // Canonical transition policy; CFI records and overlays remain host-owned.
+    const existingAnchors = new Set(
+      cfis.filter((cfi): cfi is string => !!cfi && findExisting(cfi) !== -1),
+    );
+    const operations = planTextAnnotationChanges(
+      cfis,
+      existingAnchors,
+      keepExisting ? 'ensure' : update ? 'restyle' : 'toggle',
+    );
+    for (const { index, anchor: cfi, action } of operations) {
       firstCfi ??= cfi;
+      if (action === 'keep') continue;
+      const part = parts[index]!;
       const annotation: BookNote = {
         id: uniqueId(),
         type: 'annotation',
@@ -1979,9 +1994,8 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
       };
       const existingIndex = findExisting(cfi);
       if (existingIndex !== -1) {
-        if (keepExisting || (!update && !allExist)) continue;
         const existing = annotations[existingIndex]!;
-        if (update) {
+        if (action === 'update') {
           // Tear down the original highlight and its global fan-outs before
           // redrawing the new style/color. Keep the note bubble at its anchor.
           views.forEach((view) => view?.addAnnotation(existing, true));
@@ -2004,12 +2018,12 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
               if (view) expandAllRenderedSections(view, merged);
             });
           }
-        } else {
+        } else if (action === 'remove') {
           views.forEach((view) => removeBookNoteOverlays(view, existing));
           existing.deletedAt = nextBooknoteStamp(existing);
           deleted = true;
         }
-      } else {
+      } else if (action === 'create') {
         annotations.push(annotation);
         views.forEach((view) => view?.addAnnotation(annotation));
         created.push(annotation);
@@ -3033,7 +3047,9 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         return {
           tooltipText: _(label),
           displayLabel: cozySelectionMenu
-            ? currentAnnotation?.note ? _('Edit Note') : _('Add Note')
+            ? currentAnnotation?.note
+              ? _('Edit Note')
+              : _('Add Note')
             : undefined,
           Icon,
           onClick: handleAnnotate,
@@ -3113,7 +3129,8 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         void eventDispatcher.dispatch(READER_ASSISTANT_SELECTION, { bookKey, location, text });
       },
     };
-    if (cozySelectionMenu) toolButtons.splice(3, 0, assistantButton);
+    if (cozySelectionMenu)
+      toolButtons.splice(selectionMenuOrder.indexOf('assistant'), 0, assistantButton);
     else toolButtons.push(assistantButton);
   }
 
