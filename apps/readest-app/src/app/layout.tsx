@@ -7,16 +7,15 @@ import Providers from '@/components/Providers';
 
 import '../styles/globals.css';
 
-const url = 'https://web.readest.com/';
-// What search results show for web.readest.com, so it names what people search
-// for. The installed apps set their own window titles, and the reader replaces
-// this with the book's title.
+const url = 'https://cozy-reader.darren710404.workers.dev/';
+// Public metadata for the Cozy Reader pilot. The reader replaces the window title
+// with the current book title.
 // Cozy Reader (AI eBook Reader) is a fork of Readest (AGPL-3.0); the About window credits it.
 const title = 'Cozy Reader';
 const description =
   'Cozy Reader, an AI eBook Reader: read EPUB, PDF and other ebooks in your browser, with reading plans, ' +
-  'highlights, notes and read aloud. Based on Readest.';
-const previewImage = 'https://cdn.readest.com/images/open_graph_preview_read_now.png';
+  'highlights, notes and read aloud.';
+const previewImage = '/icon-512.png';
 
 export const metadata: Metadata = {
   metadataBase: new URL(url),
@@ -27,13 +26,7 @@ export const metadata: Metadata = {
   description,
   generator: 'Next.js',
   manifest: '/manifest.json',
-  keywords: ['epub', 'pdf', 'ebook', 'reader', 'readest', 'pwa'],
-  authors: [
-    {
-      name: 'readest',
-      url: 'https://github.com/readest/readest',
-    },
-  ],
+  keywords: ['epub', 'pdf', 'ebook', 'reader', 'pwa'],
   icons: {
     icon: [
       { url: '/icon.svg', type: 'image/svg+xml' },
@@ -62,7 +55,7 @@ export const metadata: Metadata = {
   },
   other: {
     'apple-mobile-web-app-capable': 'yes',
-    'twitter:domain': 'web.readest.com',
+    'twitter:domain': 'cozy-reader.darren710404.workers.dev',
     'twitter:url': url,
   },
 };

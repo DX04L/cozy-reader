@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import Image from 'next/image';
+import BrandLogo from '@/components/BrandLogo';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { SyncDevice } from '@/utils/syncDevices';
 import SyncDeviceList from '@/components/SyncDeviceList';
@@ -40,7 +40,7 @@ export default function DeviceLimitPanel({
   return (
     <div className='flex w-full max-w-sm flex-col items-center gap-6'>
       <div className='flex flex-col items-center gap-3 text-center'>
-        <Image src='/icon.png' alt='' width={56} height={56} className='eink-bordered rounded-xl' />
+        <BrandLogo alt='' width={56} height={56} className='eink-bordered rounded-xl' />
         <div>
           <h1 className='text-xl font-semibold tracking-tight'>{_('Device limit reached')}</h1>
           <p className='text-base-content/70 mt-1.5 text-sm leading-relaxed'>

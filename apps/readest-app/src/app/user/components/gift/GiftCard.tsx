@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import Image from 'next/image';
+import BrandLogo from '@/components/BrandLogo';
 import { type TranslationFunc, useTranslation } from '@/hooks/useTranslation';
 import type { GiftCardFace, GiftTier } from '@/types/gift';
 
@@ -345,8 +345,7 @@ const GiftCard: React.FC<GiftCardProps> = ({
           <div className='absolute inset-0 flex flex-col items-center justify-center ps-[6.5%] text-center'>
             {/* The Readest icon, set on the cloth like a pasted cover picture. Its
                 transparent margin is taken back so the cover keeps its height. */}
-            <Image
-              src='/icon.png'
+            <BrandLogo
               alt=''
               width={64}
               height={64}

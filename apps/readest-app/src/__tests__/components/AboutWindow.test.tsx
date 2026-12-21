@@ -37,6 +37,10 @@ vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({ settings: { updateChannel: 'stable' } }),
 }));
 
+vi.mock('@/store/themeStore', () => ({
+  useThemeStore: (select: (state: { isDarkMode: boolean }) => unknown) => select({ isDarkMode: false }),
+}));
+
 vi.mock('@/helpers/updater', () => ({
   checkForAppUpdates: mockCheckForAppUpdates,
   checkAppReleaseNotes: vi.fn(),
@@ -75,10 +79,8 @@ vi.mock('next/image', () => ({
   default: ({ alt }: { alt: string }) => <span>{alt}</span>,
 }));
 
-vi.mock('@/components/SupportLinks', () => ({ default: () => null }));
-vi.mock('@/components/LegalLinks', () => ({ default: () => null }));
 vi.mock('@/components/Link', () => ({
-  default: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  default: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a>,
 }));
 vi.mock('@/components/Dialog', () => ({
   default: ({ children, onClose }: { children: ReactNode; onClose: () => void }) => (
@@ -116,13 +118,27 @@ describe('AboutWindow version label', () => {
     cleanup();
   });
 
+  it('keeps the default web About view branded and legal notices available on demand', async () => {
+    await openDialog();
+    expect(screen.getByRole('heading', { name: 'Cozy Reader' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Check Update' })).toBeNull();
+    expect(screen.queryByText('Get Help from the Readest Community')).toBeNull();
+    const disclosure = screen.getByText('Open-source license and source code').closest('details');
+    expect(disclosure).not.toBeNull();
+    expect(disclosure?.hasAttribute('open')).toBe(false);
+    disclosure?.setAttribute('open', '');
+    expect(screen.getByText(/Bilingify LLC/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'AGPL-3.0' }).getAttribute('href')).toContain('gnu.org');
+    expect(screen.getByRole('link', { name: 'Source code' }).getAttribute('href')).toContain('cozy-reader');
+  });
+
   it('copies the version and webview info when clicked', async () => {
     const label = await openDialog();
 
     fireEvent.click(label);
 
     await waitFor(() => expect(mockWriteTextToClipboard).toHaveBeenCalledTimes(1));
-    expect(mockWriteTextToClipboard).toHaveBeenCalledWith('Readest 0.11.20 (Chrome 148)');
+    expect(mockWriteTextToClipboard).toHaveBeenCalledWith('Cozy Reader 0.11.20 (Chrome 148)');
   });
 
   it('upgrades the label with the native webview version when available', async () => {
@@ -135,7 +151,7 @@ describe('AboutWindow version label', () => {
 
     await waitFor(() => expect(mockWriteTextToClipboard).toHaveBeenCalledTimes(1));
     expect(mockWriteTextToClipboard).toHaveBeenCalledWith(
-      'Readest 0.11.20 (WebView2 152.0.4191.66)',
+      'Cozy Reader 0.11.20 (WebView2 152.0.4191.66)',
     );
   });
 
@@ -148,7 +164,7 @@ describe('AboutWindow version label', () => {
     fireEvent.click(label);
 
     await waitFor(() => expect(mockWriteTextToClipboard).toHaveBeenCalledTimes(1));
-    expect(mockWriteTextToClipboard).toHaveBeenCalledWith('Readest 0.11.20 (Chrome 148)');
+    expect(mockWriteTextToClipboard).toHaveBeenCalledWith('Cozy Reader 0.11.20 (Chrome 148)');
   });
 
   it('shows a toast confirming the copy', async () => {
@@ -185,6 +201,8 @@ describe('AboutWindow version label', () => {
 
 describe('AboutWindow check update error auto-revert', () => {
   beforeEach(() => {
+    mockIsTauriAppPlatform.mockReturnValue(true);
+    mockInvoke.mockResolvedValue(null);
     mockCheckForAppUpdates.mockReset();
     mockCheckForAppUpdates.mockResolvedValue(false);
   });

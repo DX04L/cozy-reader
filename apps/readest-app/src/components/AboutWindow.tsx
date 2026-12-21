@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
+import BrandLogo from '@/components/BrandLogo';
 import { invoke } from '@tauri-apps/api/core';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -11,8 +11,6 @@ import { parseWebViewInfo } from '@/utils/ua';
 import { getAppVersion } from '@/utils/version';
 import { writeTextToClipboard } from '@/utils/clipboard';
 import { eventDispatcher } from '@/utils/event';
-import SupportLinks from './SupportLinks';
-import LegalLinks from './LegalLinks';
 import Dialog from './Dialog';
 import Link from './Link';
 
@@ -137,7 +135,7 @@ export const AboutWindow = () => {
   // report (#5285), so tapping the label copies it. The label itself stays
   // localized; the copied string is locale-neutral and names the app first.
   const handleCopyVersion = async () => {
-    const copied = await writeTextToClipboard(`Readest ${getAppVersion()} (${browserInfo})`);
+    const copied = await writeTextToClipboard(`Cozy Reader ${getAppVersion()} (${browserInfo})`);
     if (!copied) return;
     eventDispatcher.dispatch('toast', {
       type: 'info',
@@ -151,7 +149,7 @@ export const AboutWindow = () => {
     <Dialog
       id='about_window'
       isOpen={isOpen}
-      title={_('About Readest')}
+      title={_('About Cozy Reader')}
       onClose={handleClose}
       boxClassName='sm:w-[480px]! sm:max-w-(--breakpoint-sm)! sm:h-auto'
     >
@@ -159,13 +157,15 @@ export const AboutWindow = () => {
         <div className='about-content flex flex-col items-center justify-center gap-4 pb-10 sm:pb-0'>
           <div className='flex flex-1 flex-col items-center justify-end gap-2 px-8 py-2'>
             <div className='mb-2 mt-6'>
-              <Image src='/icon.png' alt='App Logo' className='h-20 w-20' width={64} height={64} />
+              <BrandLogo
+                alt='Cozy Reader'
+                className='h-20 w-20'
+                width={64}
+                height={64}
+              />
             </div>
             <div className='flex select-text flex-col items-center'>
               <h2 className='text-2xl font-bold'>Cozy Reader</h2>
-              <p className='text-neutral-content mb-2 text-xs'>
-                {_('Based on Readest (AGPL-3.0)')}
-              </p>
               <button
                 type='button'
                 title={_('Copy')}
@@ -175,64 +175,59 @@ export const AboutWindow = () => {
                 {versionInfo}
               </button>
             </div>
-            <div className='my-1 h-5'>
-              {!updateStatus && (
-                <button
-                  className='btn btn-sm btn-primary cursor-pointer p-1 text-xs'
-                  onClick={appService?.hasUpdater ? handleCheckUpdate : handleShowRecentUpdates}
+            {isTauriAppPlatform() && (
+              <div className='my-1 h-5'>
+                {!updateStatus && (
+                  <button
+                    className='btn btn-sm btn-primary cursor-pointer p-1 text-xs'
+                    onClick={appService?.hasUpdater ? handleCheckUpdate : handleShowRecentUpdates}
+                  >
+                    {_('Check Update')}
+                  </button>
+                )}
+                {updateStatus === 'updated' && (
+                  <p className='text-neutral-content mt-2 text-xs'>
+                    {_('Already the latest version')}
+                  </p>
+                )}
+                {updateStatus === 'checking' && (
+                  <p className='text-neutral-content mt-2 text-xs'>{_('Checking for updates...')}</p>
+                )}
+                {updateStatus === 'error' && (
+                  <p className='text-error mt-2 text-xs'>{_('Error checking for updates')}</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <details className='border-base-300 w-full border-t px-4 pt-3 text-center text-sm'>
+            <summary className='text-primary cursor-pointer py-2 font-medium'>
+              {_('Open-source license and source code')}
+            </summary>
+            <div className='text-base-content/80 mx-auto mt-2 flex max-w-md flex-col gap-2 text-xs'>
+              <p>© 2026 Bilingify LLC. All rights reserved.</p>
+              <p>{_('Modified from Readest by the Cozy Reader project (2026-12-21).')}</p>
+              <p>
+                {_(
+                  'This software is provided without warranty. You may use, modify and redistribute it under the AGPL-3.0 license.',
+                )}
+              </p>
+              <p className='flex flex-wrap justify-center gap-4'>
+                <Link
+                  href='https://www.gnu.org/licenses/agpl-3.0.html'
+                  className='text-primary underline'
                 >
-                  {_('Check Update')}
-                </button>
-              )}
-              {updateStatus === 'updated' && (
-                <p className='text-neutral-content mt-2 text-xs'>
-                  {_('Already the latest version')}
-                </p>
-              )}
-              {updateStatus === 'checking' && (
-                <p className='text-neutral-content mt-2 text-xs'>{_('Checking for updates...')}</p>
-              )}
-              {updateStatus === 'error' && (
-                <p className='text-error mt-2 text-xs'>{_('Error checking for updates')}</p>
-              )}
+                  AGPL-3.0
+                </Link>
+                <Link
+                  href={process.env['NEXT_PUBLIC_SOURCE_URL'] ?? 'https://github.com/DX04L/cozy-reader'}
+                  className='text-primary underline'
+                >
+                  {_('Source code')}
+                </Link>
+              </p>
             </div>
-          </div>
-
-          <hr aria-hidden='true' className='border-base-300 my-12 w-full sm:my-4' />
-
-          <div
-            className='flex flex-1 flex-col items-center justify-start gap-2 px-4 text-center'
-            dir='ltr'
-          >
-            <p className='text-neutral-content text-sm'>
-              © {new Date().getFullYear()} Bilingify LLC. All rights reserved.
-            </p>
-
-            <p className='text-neutral-content text-xs'>
-              This software is licensed under the{' '}
-              <Link
-                href='https://www.gnu.org/licenses/agpl-3.0.html'
-                className='text-blue-500 underline'
-              >
-                GNU Affero General Public License v3.0
-              </Link>
-              . You are free to use, modify, and distribute this software under the terms of the
-              AGPL v3 license. Please see the license for more details.
-            </p>
-            <p className='text-neutral-content text-xs'>
-              Source code is available at{' '}
-              <Link
-                href={process.env['NEXT_PUBLIC_SOURCE_URL'] ?? 'https://github.com/readest/readest'}
-                className='text-blue-500 underline'
-              >
-                GitHub
-              </Link>
-              .
-            </p>
-
-            <LegalLinks />
-          </div>
-          <SupportLinks />
+          </details>
         </div>
       )}
     </Dialog>
