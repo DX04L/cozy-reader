@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "a56b39013098fa37be005916a1f85148622380fd",
+  "source": "c323de2b8e28d1ac18a856f76d939d4c0b1a2a6f",
   "verification_run": null,
-  "previous_worker_version": "754bca83-d376-414a-bea7-0b2adb629228",
-  "requested": "2026-12-22 Owner-authorized deployment of merged PR #10: ordinary EPUB reader interface and shared text annotation engine. Local tests and type/lint passed; browser/device acceptance pending. Bible migration deferred."
+  "previous_worker_version": "11f12c2d-323a-4361-b598-d4aa5ecd9cc6",
+  "requested": "2026-12-22 Owner-authorized deployment of merged PR #11. Local 52 Chromium component tests, 32 targeted reader tests, TypeScript and Biome passed. Full-site device acceptance pending; PR #9 Bible adapter remains draft."
 }
