@@ -198,18 +198,18 @@ function SelectedTranslation({
 }) {
   const _ = useTranslation();
   const { data, error = false } = result ?? {};
-  const refs = rows.flatMap((row) =>
-    verseNumbers(row).flatMap((verse) =>
-      mapBibleVerse({ ...position, verse }, source.id, target.id),
-    ),
+  const mappedGroups = rows.flatMap((row) =>
+    verseNumbers(row).map((verse) => mapBibleVerse({ ...position, verse }, source.id, target.id)),
   );
+  const refs = mappedGroups.flat();
   const verses = versesAt(data, refs);
   const found = new Set(
-    verses.flatMap(({ chapter, row }) =>
-      verseNumbers(row).map((verse) => `${chapter}:${verse}`),
-    ),
+    verses.flatMap(({ chapter, row }) => verseNumbers(row).map((verse) => `${chapter}:${verse}`)),
   );
-  const missing = !!data && refs.some((ref) => !found.has(`${ref.chapter}:${ref.verse}`));
+  const missing =
+    !!data &&
+    (mappedGroups.some((group) => group.length === 0) ||
+      refs.some((ref) => !found.has(`${ref.chapter}:${ref.verse}`)));
   return (
     <ComparisonStatus available={chapterCount(position.book, target)} error={error}>
       {verses.map(({ chapter, row }) => (

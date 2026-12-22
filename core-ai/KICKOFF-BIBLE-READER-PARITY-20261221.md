@@ -74,3 +74,8 @@ The native Reader must also provide a Bible-specific navigation surface for book
 
 ## Approved implementation decision — 2026-12-21
 Owner approved build-time JSON-to-EPUB generation instead of a custom document adapter. This supersedes adapter alternatives above. Keep JSON canonical for comparison; generate deterministic translation-specific EPUBs with stable chapter and verse anchors, preserve existing EPUB identities and annotations, verify redistribution rights per translation, and reuse the native Reader. Keep one Holy Bible entry and hide managed translation books from the general shelf. Do not change the imported test EPUB. Implementation and regression testing remain pending; do not merge before validation.
+
+## Local verification — 2026-12-22
+- Reconstructed the PR #9 changed files from its verified head (`2106958884ff1bdf4f3d5f26c768e1632e8c10e2`) over the current main source (`df4c79699bc16a4cd3a7c793a86d76ecd5da1119`) using the available local checkout and dependencies.
+- Added automated range grouping and missing mapping cases using bundled translation JSON. Before the fix: 21 passed, 1 failed (KJV Romans 16:24 has no counterpart in CUV; empty mapping lost the missing-reference notice).
+- Preserve empty mapping groups; report missing references even when the target list is empty. After the fix, Bible tests 22/22 passed. No change to the document adapter, Bible route, cross-chapter selection, or existing annotations. PR remains draft pending the approved EPUB adapter work and full acceptance.
