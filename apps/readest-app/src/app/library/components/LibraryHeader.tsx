@@ -7,6 +7,8 @@ import { PiSelectionAll, PiSelectionAllFill } from 'react-icons/pi';
 import { PiDotsThreeCircle } from 'react-icons/pi';
 import { MdOutlineMenu } from 'react-icons/md';
 import { IoMdCloseCircle } from 'react-icons/io';
+import { useMediaQuery } from 'react-responsive';
+import SidePanelIcon from '@/components/SidePanelIcon';
 
 import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
@@ -34,6 +36,7 @@ import ViewMenu from './ViewMenu';
 interface LibraryHeaderProps {
   /** Opens the home side panel on narrow screens, where it is hidden. */
   onToggleSidePanel?: () => void;
+  sidePanelOpen?: boolean;
   isSelectMode: boolean;
   isSelectAll: boolean;
   onPullLibrary: () => void;
@@ -53,6 +56,7 @@ interface LibraryHeaderProps {
 
 const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   onToggleSidePanel,
+  sidePanelOpen = false,
   isSelectMode,
   isSelectAll,
   onPullLibrary,
@@ -84,6 +88,18 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
     onToggleSelectMode,
   });
 
+  const compact = useMediaQuery({ maxWidth: 767 });
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchToggleRef = useRef<HTMLButtonElement>(null);
+  const sidePanelToggleRef = useRef<HTMLButtonElement>(null);
+  const panelWasOpen = useRef(sidePanelOpen);
+  useEffect(() => {
+    if (compact && panelWasOpen.current && !sidePanelOpen) {
+      sidePanelToggleRef.current?.focus();
+    }
+    panelWasOpen.current = sidePanelOpen;
+  }, [compact, sidePanelOpen]);
+  const searchRowId = useId();
   const searchRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const historyRef = useRef<HTMLDivElement>(null);
@@ -116,6 +132,33 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
     return () => document.removeEventListener('pointerdown', dismiss);
   }, [historyOpen]);
 
+  useEffect(() => {
+    if (!compact || !searchOpen) return;
+    searchInputRef.current?.focus();
+    const dismiss = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !searchRef.current?.contains(event.target) &&
+        !searchToggleRef.current?.contains(event.target)
+      ) {
+        setSearchOpen(false);
+        setHistoryOpen(false);
+      }
+    };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      setSearchOpen(false);
+      setHistoryOpen(false);
+      searchToggleRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', onEscape);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', onEscape);
+    };
+  }, [compact, searchOpen]);
+
   const applySearch = (query: string) => {
     if (searchTarget === 'books') addLibrarySearchHistory(query, searchTarget);
     searchInputRef.current?.focus();
@@ -131,14 +174,51 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   const windowButtonVisible = appService?.hasWindowBar && !isTrafficLightVisible;
   const currentBooksCount = currentBookshelf.length;
 
+  const bookActions = (
+    <>
+      <button
+        type='button'
+        id={importButtonId}
+        aria-label={_('Import Books')}
+        aria-haspopup='menu'
+        aria-expanded={importMenuAnchor?.id === importButtonId}
+        title={_('Import Books')}
+        className={clsx(
+          'exclude-title-bar-mousedown touch-target flex h-6 min-h-6 w-6 shrink-0 items-center justify-center rounded-full p-0 bg-transparent! focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+          compact ? 'h-11 min-h-11 w-11' : searchQuery && 'max-[361px]:hidden',
+        )}
+        onClick={(event) => onImport(event.currentTarget)}
+      >
+        <PiPlus role='none' className='m-0.5 h-5 w-5' />
+      </button>
+      <button
+        onClick={onToggleSelectMode}
+        aria-label={_('Select Books')}
+        title={_('Select Books')}
+        className={clsx(
+          'touch-target focus-visible:ring-base-content/15 flex items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2',
+          compact ? 'h-11 min-h-11 w-11' : 'ms-3 h-8 min-h-8 w-8',
+        )}
+      >
+        {isSelectMode ? (
+          <PiSelectionAllFill role='none' className='text-base-content/60 h-6 w-6' />
+        ) : (
+          <PiSelectionAll role='none' className='text-base-content/60 h-6 w-6' />
+        )}
+      </button>
+    </>
+  );
+
   if (!insets) return null;
 
   return (
     <div
       ref={headerRef}
       className={clsx(
-        'titlebar z-10 flex h-[52px] w-full items-center py-2 ps-0 pe-4 sm:h-[44px] sm:ps-2 md:h-[76px]',
-        windowButtonVisible ? 'sm:pe-4' : 'sm:pe-6',
+        compact
+          ? 'titlebar z-10 flex w-full flex-wrap items-center gap-y-1 px-1 py-1'
+          : 'titlebar z-10 flex h-[52px] w-full items-center py-2 ps-0 pe-4 sm:h-[44px] sm:ps-2 md:h-[76px]',
+        !compact && (windowButtonVisible ? 'sm:pe-4' : 'sm:pe-6'),
         // The macOS traffic lights stay on the physical left in an RTL UI too.
         isTrafficLightVisible && 'pl-16!',
       )}
@@ -157,30 +237,67 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
           : {}),
       }}
     >
-      {onToggleSidePanel && (
-        <button
-          type='button'
-          aria-label={_('Menu')}
-          onClick={onToggleSidePanel}
-          className='exclude-title-bar-mousedown btn btn-ghost h-11 min-h-11 w-11 shrink-0 p-0 ms-2 md:hidden'
-        >
-          <MdOutlineMenu size={22} />
-        </button>
-      )}
-      <div className='ms-2 hidden shrink-0 items-center gap-2 sm:flex md:w-[184px] md:gap-3'>
+      <div
+        className={clsx(
+          'flex shrink-0 items-center',
+          compact ? 'ms-1 gap-1.5' : 'ms-2 gap-2 md:w-[184px] md:gap-3',
+        )}
+      >
         <img
           src={isDarkMode ? '/icon-dark.svg' : '/icon.svg'}
           alt=''
           className='h-7 w-7 shrink-0 md:h-10 md:w-10'
         />
-        <span className='sr-only whitespace-nowrap text-sm font-semibold md:not-sr-only md:text-[22px]'>
-          Cozy Reader
-        </span>
+        <span className='whitespace-nowrap text-sm font-semibold md:text-[22px]'>Cozy Reader</span>
       </div>
-      <div className='flex w-full min-w-0 items-center justify-between space-x-6 max-[361px]:space-x-2 sm:space-x-12'>
+      {compact && (
+        <>
+          <button
+            ref={searchToggleRef}
+            type='button'
+            aria-label={_('Search')}
+            title={_('Search')}
+            aria-expanded={searchOpen}
+            aria-controls={searchRowId}
+            onClick={() => {
+              if (searchOpen) setHistoryOpen(false);
+              setSearchOpen((open) => !open);
+            }}
+            className='exclude-title-bar-mousedown btn btn-ghost ms-auto h-11 min-h-11 w-11 shrink-0 p-0'
+          >
+            <FaSearch size={18} />
+          </button>
+          {onToggleSidePanel && (
+            <button
+              type='button'
+              ref={sidePanelToggleRef}
+              aria-label={_('Toggle Sidebar')}
+              title={_('Toggle Sidebar')}
+              aria-expanded={sidePanelOpen}
+              aria-controls='library-home-panel'
+              onClick={onToggleSidePanel}
+              className='exclude-title-bar-mousedown btn btn-ghost h-11 min-h-11 w-11 shrink-0 p-0'
+            >
+              <SidePanelIcon side={isRtl ? 'right' : 'left'} />
+            </button>
+          )}
+        </>
+      )}
+      <div
+        className={
+          compact
+            ? 'contents'
+            : 'flex w-full min-w-0 items-center justify-between space-x-6 max-[361px]:space-x-2 sm:space-x-12'
+        }
+      >
         <div
           ref={searchRef}
-          className='exclude-title-bar-mousedown relative flex w-full items-center ps-4'
+          id={searchRowId}
+          className={clsx(
+            'exclude-title-bar-mousedown relative w-full items-center',
+            compact ? 'order-last px-2 pb-1' : 'ps-4',
+            compact && !searchOpen ? 'hidden' : 'flex',
+          )}
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) setHistoryOpen(false);
           }}
@@ -257,9 +374,11 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                 'window-drag-input search-input input h-9 w-full rounded-full ps-10 sm:h-7 md:h-12 md:ps-14',
                 searchTarget === 'text'
                   ? 'pe-20'
-                  : searchQuery
-                    ? 'pe-40 max-[361px]:pe-28'
-                    : 'pe-32',
+                  : compact
+                    ? 'pe-10'
+                    : searchQuery
+                      ? 'pe-40 max-[361px]:pe-28'
+                      : 'pe-32',
                 'bg-base-300/45 border-0',
                 'font-sans text-sm font-light md:text-base',
                 'placeholder:text-base-content/50 truncate',
@@ -296,7 +415,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
           <div
             className={clsx(
               'text-base-content/50 absolute flex items-center gap-1',
-              searchTarget === 'text' ? 'end-14' : 'end-7',
+              searchTarget === 'text' ? 'end-14' : compact ? 'end-5' : 'end-7',
             )}
           >
             {searchQuery && (
@@ -309,7 +428,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                 <IoMdCloseCircle className='h-4 w-4' />
               </button>
             )}
-            {searchTarget !== 'text' && (
+            {!compact && searchTarget !== 'text' && (
               <>
                 <span
                   className={clsx(
@@ -317,33 +436,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                     searchQuery && 'max-[361px]:hidden',
                   )}
                 ></span>
-                <button
-                  type='button'
-                  id={importButtonId}
-                  aria-label={_('Import Books')}
-                  aria-haspopup='menu'
-                  aria-expanded={importMenuAnchor?.id === importButtonId}
-                  title={_('Import Books')}
-                  className={clsx(
-                    'exclude-title-bar-mousedown touch-target flex h-6 min-h-6 w-6 shrink-0 items-center justify-center rounded-full p-0 bg-transparent! focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
-                    searchQuery && 'max-[361px]:hidden',
-                  )}
-                  onClick={(event) => onImport(event.currentTarget)}
-                >
-                  <PiPlus role='none' className='m-0.5 h-5 w-5' />
-                </button>
-                <button
-                  onClick={onToggleSelectMode}
-                  aria-label={_('Select Books')}
-                  title={_('Select Books')}
-                  className='touch-target focus-visible:ring-base-content/15 ms-3 flex h-8 min-h-8 w-8 items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2'
-                >
-                  {isSelectMode ? (
-                    <PiSelectionAllFill role='none' className='text-base-content/60 h-6 w-6' />
-                  ) : (
-                    <PiSelectionAll role='none' className='text-base-content/60 h-6 w-6' />
-                  )}
-                </button>
+                {bookActions}
               </>
             )}
           </div>
@@ -353,7 +446,10 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
               id={historyId}
               role='region'
               aria-label={_('Search history')}
-              className='settings-content absolute start-4 end-0 top-full z-20 mt-2'
+              className={clsx(
+                'settings-content absolute top-full z-20 mt-2',
+                compact ? 'start-2 end-2' : 'start-4 end-0',
+              )}
             >
               <BoxedList cardClassName='rounded-lg' innerClassName='ps-0!'>
                 <div className='flex min-h-11 items-center justify-between gap-2 px-3'>
@@ -416,6 +512,11 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
             </div>
           )}
         </div>
+        {compact && searchTarget !== 'text' && (
+          <div className='exclude-title-bar-mousedown flex shrink-0 items-center'>
+            {bookActions}
+          </div>
+        )}
         {isSelectMode ? (
           <div
             className={clsx(
@@ -443,11 +544,20 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
             )}
           </div>
         ) : (
-          <div className='flex h-full items-center gap-x-2 sm:gap-x-4'>
+          <div
+            className={clsx(
+              'flex items-center',
+              compact ? 'shrink-0' : 'h-full gap-x-2 sm:gap-x-4',
+            )}
+          >
             <Dropdown
               label={_('View Menu')}
               className='exclude-title-bar-mousedown dropdown-bottom dropdown-end'
-              buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0'
+              buttonClassName={
+                compact
+                  ? 'btn btn-ghost h-11 min-h-11 w-11 p-0'
+                  : 'btn btn-ghost h-8 min-h-8 w-8 p-0'
+              }
               toggleButton={<PiDotsThreeCircle role='none' size={iconSize18} />}
             >
               <ViewMenu />
@@ -455,7 +565,11 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
             <Dropdown
               label={_('Settings Menu')}
               className='exclude-title-bar-mousedown dropdown-bottom dropdown-end'
-              buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0'
+              buttonClassName={
+                compact
+                  ? 'btn btn-ghost h-11 min-h-11 w-11 p-0'
+                  : 'btn btn-ghost h-8 min-h-8 w-8 p-0'
+              }
               toggleButton={<MdOutlineMenu role='none' size={iconSize18} />}
             >
               <SettingsMenu onPullLibrary={onPullLibrary} />

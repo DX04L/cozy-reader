@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import React, { useRef } from 'react';
 import { FiSearch } from 'react-icons/fi';
 import { MdOutlineMenu, MdOutlinePushPin, MdPushPin } from 'react-icons/md';
-import { MdArrowBackIosNew } from 'react-icons/md';
+import SidePanelIcon from '@/components/SidePanelIcon';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useTrafficLight } from '@/hooks/useTrafficLight';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
@@ -25,7 +25,6 @@ const SidebarHeader: React.FC<{
   const { isTrafficLightVisible } = useTrafficLight(headerRef);
   const iconSize15 = useResponsiveSize(15);
   const iconSize18 = useResponsiveSize(18);
-  const iconSize22 = useResponsiveSize(22);
 
   return (
     <div
@@ -41,10 +40,11 @@ const SidebarHeader: React.FC<{
       <div className='flex items-center gap-x-8'>
         <button
           title={_('Close')}
+          aria-label={_('Close')}
           onClick={onClose}
-          className={'btn btn-ghost btn-circle flex h-6 min-h-6 w-6 hover:bg-transparent sm:hidden'}
+          className='btn btn-ghost flex h-11 min-h-11 w-11 p-0 hover:bg-transparent sm:hidden'
         >
-          <MdArrowBackIosNew size={iconSize22} className={uiRtl ? 'rotate-180' : undefined} />
+          <SidePanelIcon side={uiRtl ? 'right' : 'left'} />
         </button>
         {/* ms-1.5 matches the px-1.5 of the header bar's tool scroller, so the
             toggler does not shift when the sidebar opens over it. */}
