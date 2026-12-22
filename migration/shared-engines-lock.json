@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "repository": "DX04L/shared-engines",
+  "revision": "cab2d61d0b5351503a15902a84bb78fb927b2519",
+  "files": [
+    {
+      "path": "apps/readest-app/src/vendor/shared-engines/text-annotation/engine.mjs",
+      "sourcePath": "engines/markup/text-annotation/engine.mjs",
+      "sha": "cdbb015a1316c1aeaa61caaba3fb1bd0f742847f",
+      "version": "0.1.0-candidate"
+    },
+    {
+      "path": "apps/readest-app/src/vendor/shared-engines/text-annotation/engine.d.mts",
+      "sourcePath": "engines/markup/text-annotation/engine.d.mts",
+      "sha": "933fdcad6bbeee3b3fbabef369cf30159ac7e230",
+      "version": "0.1.0-candidate"
+    }
+  ]
+}

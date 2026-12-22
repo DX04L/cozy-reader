@@ -2,7 +2,13 @@ import clsx from 'clsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FaCheck } from 'react-icons/fa';
 import { MdLibraryAddCheck } from 'react-icons/md';
-import { DEFAULT_HIGHLIGHT_COLORS, HighlightColor, HighlightStyle } from '@/types/book';
+import { HighlightColor, HighlightStyle } from '@/types/book';
+import {
+  TEXT_MARKER_STYLES,
+  TEXT_MARKER_EXTRA_COLOR,
+  TEXT_SELECTION_MENU,
+  getTextMarkerColors,
+} from '@/vendor/shared-engines/text-annotation/engine.mjs';
 import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -16,11 +22,13 @@ import { stubTranslation as _ } from '@/utils/misc';
 
 // Register strings for the i18next extractor. These keys are translated by the
 // component via `useTranslation` below.
-const styles = [_('highlight'), _('underline'), _('squiggly')] as HighlightStyle[];
-void [_('red'), _('yellow'), _('green'), _('blue'), _('violet')];
+const styles = TEXT_MARKER_STYLES;
+void [_('highlight'), _('underline'), _('squiggly')];
+void [_('red'), _('yellow'), _('green'), _('blue'), _('violet'), _('orange')];
 
 interface HighlightOptionsProps {
   compact?: boolean;
+  inline?: boolean;
   isVertical: boolean;
   popupWidth: number;
   popupHeight: number;
@@ -40,6 +48,7 @@ const LABEL_PREVIEW_MS = 2200;
 
 const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   compact = false,
+  inline = false,
   isVertical,
   popupWidth,
   popupHeight,
@@ -64,12 +73,19 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   const einkFgColor = isDarkMode ? '#ffffff' : '#000000';
   const customColors = globalReadSettings.customHighlightColors;
   const userColors = globalReadSettings.userHighlightColors ?? [];
-  const allColors: HighlightColor[] = [
-    ...DEFAULT_HIGHLIGHT_COLORS,
-    ...userColors.map((c) => c.hex),
-  ];
+  const allColors = getTextMarkerColors(
+    userColors.map((c) => c.hex),
+    {
+      sixColors: inline,
+      selectedColor: _selectedColor,
+    },
+  );
   const [selectedStyle, setSelectedStyle] = useState<HighlightStyle>(_selectedStyle);
   const [selectedColor, setSelectedColor] = useState<HighlightColor>(_selectedColor);
+  useEffect(() => {
+    setSelectedStyle(_selectedStyle);
+    setSelectedColor(_selectedColor);
+  }, [_selectedStyle, _selectedColor]);
   const [previewColor, setPreviewColor] = useState<HighlightColor | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -82,7 +98,7 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   const size16 = useResponsiveSize(16);
   const size30 = useResponsiveSize(30);
   // Keep four colors visible for compact toolbars and five for larger toolbars.
-  const minColors = compact ? 4 : 5;
+  const minColors = inline ? 6 : compact ? 4 : 5;
   const colorStripMinLength = minColors * size16 + (minColors - 1) * size6 + 2 * size8 + 2;
   const highlightOptionsHeightPx = useResponsiveSize(OPTIONS_HEIGHT_PIX);
   const highlightOptionsPaddingPx = useResponsiveSize(OPTIONS_PADDING_PIX);
@@ -92,6 +108,7 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   const optionsOffset = highlightOptionsHeightPx + highlightOptionsPaddingPx;
 
   useLayoutEffect(() => {
+    if (inline) return;
     const popup = optionsRef.current?.offsetParent;
     const frame = popup instanceof HTMLElement ? popup.offsetParent : null;
     if (!popup || !frame) return;
@@ -125,7 +142,7 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
       resizeObserver.disconnect();
       window.removeEventListener('resize', updatePlacement);
     };
-  }, [isVertical, preferBefore, optionsOffset]);
+  }, [inline, isVertical, preferBefore, optionsOffset]);
 
   const {
     isDragging: isDraggingColorStrip,
@@ -156,6 +173,7 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   const resolveHighlightLabel = (color: HighlightColor): string => {
     const userLabel = getHighlightColorLabel(settings, color);
     if (userLabel) return userLabel;
+    if (color === TEXT_MARKER_EXTRA_COLOR) return _('orange');
     if (!color.startsWith('#')) return _(color);
     return color;
   };
@@ -237,19 +255,24 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
     <div
       ref={optionsRef}
       className={clsx(
-        'highlight-options absolute flex items-center justify-between',
-        isVertical ? 'flex-col' : 'flex-row',
+        'highlight-options flex items-center justify-between',
+        inline ? 'shrink-0 flex-wrap px-2 pb-2 pt-1' : 'absolute',
+        !inline && (isVertical ? 'flex-col' : 'flex-row'),
       )}
       // The strip and its padding, beside the toolbar: past all of its rows
       // when the tools wrap (#8013).
-      style={{
-        gap: optionsGap,
-        width: `${isVertical ? optionsOffset : popupWidth}px`,
-        height: `${isVertical ? popupHeight : optionsOffset}px`,
-        ...(isVertical
-          ? { left: `${placeBefore ? -optionsOffset : popupWidth}px` }
-          : { top: `${placeBefore ? -optionsOffset : popupHeight}px` }),
-      }}
+      style={
+        inline
+          ? { gap: optionsGap }
+          : {
+              gap: optionsGap,
+              width: `${isVertical ? optionsOffset : popupWidth}px`,
+              height: `${isVertical ? popupHeight : optionsOffset}px`,
+              ...(isVertical
+                ? { left: `${placeBefore ? -optionsOffset : popupWidth}px` }
+                : { top: `${placeBefore ? -optionsOffset : popupHeight}px` }),
+            }
+      }
     >
       <div
         className={clsx('flex shrink-0', isVertical ? 'flex-col' : 'flex-row')}
@@ -345,12 +368,13 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
         className={clsx(
           'not-eink:border-base-content/20 eink-bordered not-eink:shadow-xs flex items-center rounded-3xl border',
           'bg-base-300 theme-dark:bg-base-100',
+          inline && 'w-full justify-start',
           isVertical ? 'flex-col overflow-y-auto' : 'flex-row overflow-x-auto',
           !isVertical && 'cursor-grab',
           !isVertical && isDraggingColorStrip && 'cursor-grabbing',
         )}
         style={{
-          gap: size6,
+          gap: inline ? 4 : size6,
           ...(isVertical
             ? {
                 width: size30,
@@ -358,9 +382,9 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
                 paddingBlock: size8,
               }
             : {
-                height: size30,
-                minWidth: isBwEink ? undefined : colorStripMinLength,
-                paddingInline: size8,
+                height: inline ? size30 + 6 : size30,
+                minWidth: isBwEink || inline ? undefined : colorStripMinLength,
+                paddingInline: inline ? 6 : size8,
               }),
           scrollbarWidth: 'none',
           msOverflowStyle: 'none',
@@ -392,8 +416,8 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
                   onPointerLeave={handleColorPointerEnd}
                   onPointerCancel={handleColorPointerEnd}
                   style={{
-                    width: size16,
-                    height: size16,
+                    width: inline ? TEXT_SELECTION_MENU.swatchSize : size16,
+                    height: inline ? TEXT_SELECTION_MENU.swatchSize : size16,
                     backgroundColor: isBwEink ? einkFgColor : swatchColor,
                   }}
                   className='flex items-center justify-center rounded-full p-0'
