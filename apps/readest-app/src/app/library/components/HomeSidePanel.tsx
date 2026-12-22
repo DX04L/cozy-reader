@@ -111,6 +111,7 @@ const HomeSidePanel: React.FC<HomeSidePanelProps> = ({
 
   return (
     <nav
+      id='library-home-panel'
       aria-label={_('Home')}
       className={clsx('flex h-full w-64 shrink-0 flex-col overflow-y-auto pb-4 pt-2', className)}
     >

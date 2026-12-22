@@ -51,14 +51,19 @@ const renderHeader = (
   searchTarget: 'books' | 'text' = 'books',
   onSearchQueryChange: (query: string) => void = noop,
   onToggleSelectMode = noop,
+  expandSearch = true,
+  includePanel = false,
 ) => {
   const Header = () => {
     const [query, setQuery] = useState(searchQuery);
+    const [panelOpen, setPanelOpen] = useState(false);
     const [importMenuAnchor, setImportMenuAnchor] = useState<HTMLElement | null>(null);
     return (
       <DropdownProvider>
         <div className='relative w-full'>
           <LibraryHeader
+            onToggleSidePanel={includePanel ? () => setPanelOpen((open) => !open) : undefined}
+            sidePanelOpen={panelOpen}
             isSelectMode={false}
             isSelectAll={false}
             searchQuery={query}
@@ -81,7 +86,10 @@ const renderHeader = (
       </DropdownProvider>
     );
   };
-  return render(<Header />);
+  const result = render(<Header />);
+  const toggle = result.queryByRole('button', { name: /^Search$/ });
+  if (expandSearch && toggle) fireEvent.click(toggle);
+  return result;
 };
 
 describe('library search history layout', () => {
@@ -149,15 +157,13 @@ describe('library search actions', () => {
         const clear = vi.fn();
         const select = vi.fn();
         const { queryByRole, getByRole } = renderHeader('Dune', 'books', clear, select);
-        expect(queryByRole('button', { name: 'Import Books' })).toBeNull();
+        expect(queryByRole('button', { name: 'Import Books' })).toBeTruthy();
         const clearBounds = getByRole('button', { name: 'Clear Search' }).getBoundingClientRect();
         const selectBounds = getByRole('button', { name: 'Select Books' }).getBoundingClientRect();
-        const distance = Math.abs(
-          (clearBounds.left + clearBounds.right - selectBounds.left - selectBounds.right) / 2,
-        );
-        expect(distance).toBeGreaterThanOrEqual(clearBounds.width / 2 + 22);
+        expect(clearBounds.top).toBeGreaterThanOrEqual(selectBounds.bottom);
         await page.getByRole('button', { name: 'Select Books' }).click();
         expect(select).toHaveBeenCalledOnce();
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
         await page.getByRole('button', { name: 'Clear Search' }).click();
         expect(clear).toHaveBeenCalledWith('');
         await page.getByRole('button', { name: 'Import Books' }).click();
@@ -197,10 +203,14 @@ describe('library search actions', () => {
         const select = selectButton.getBoundingClientRect();
         const plusCenter = (plus.left + plus.right) / 2;
         const selectCenter = (select.left + select.right) / 2;
-        expect(selectCenter).toBeCloseTo(
-          (plusCenter + (dir === 'ltr' ? input.right : input.left)) / 2,
-          0,
-        );
+        if (width >= 768) {
+          expect(selectCenter).toBeCloseTo(
+            (plusCenter + (dir === 'ltr' ? input.right : input.left)) / 2,
+            0,
+          );
+        } else {
+          expect(select.bottom).toBeLessThanOrEqual(input.top);
+        }
         const plusHitWidth = Number.parseFloat(getComputedStyle(plusButton, '::before').width);
         const selectHitWidth = Number.parseFloat(getComputedStyle(selectButton, '::before').width);
         expect(selectHitWidth).toBeGreaterThanOrEqual(44);
@@ -227,7 +237,8 @@ it.each([
     const menu = container.querySelector(selector!) as HTMLElement;
     const overlay = container.querySelector('.overlay') as HTMLElement;
     gaps.push(menu.getBoundingClientRect().top - toggle.getBoundingClientRect().bottom);
-    expect(menu.getBoundingClientRect().right).toBeCloseTo(width - 16, 0);
+    expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+    expect(menu.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
     expect(getComputedStyle(overlay).position).toBe('fixed');
     const outside = document.elementFromPoint(16, 880) as HTMLElement;
     expect(outside).toBe(overlay);
@@ -256,4 +267,47 @@ it('shows the Cozy Reader wordmark and swaps the logo with the active theme', as
     cleanup();
     useThemeStore.setState({ isDarkMode: previous });
   }
+});
+
+it.each([320, 390, 627])('keeps brand first and expands search below at %ipx', async (width) => {
+  await page.viewport(width, 900);
+  const { container, getByRole, getByText, queryByRole } = renderHeader(
+    '',
+    'books',
+    noop,
+    noop,
+    false,
+    true,
+  );
+  const logo = container.querySelector('.titlebar img')!;
+  const name = getByText('Cozy Reader');
+  expect(logo.getBoundingClientRect().width).toBeGreaterThan(0);
+  expect(name.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+    logo.getBoundingClientRect().right,
+  );
+  const toggle = getByRole('button', { name: /^Search$/ });
+  expect(queryByRole('textbox')).toBeNull();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const input = getByRole('textbox');
+  expect(input.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    toggle.getBoundingClientRect().bottom,
+  );
+  expect(document.activeElement).toBe(input);
+  fireEvent.change(input, { target: { value: 'Dune' } });
+  fireEvent.pointerDown(document.body);
+  expect(queryByRole('textbox')).toBeNull();
+  fireEvent.click(toggle);
+  expect(getByRole('textbox')).toHaveValue('Dune');
+  fireEvent.keyDown(getByRole('textbox'), { key: 'Escape' });
+  expect(queryByRole('textbox')).toBeNull();
+  expect(document.activeElement).toBe(toggle);
+  const panel = getByRole('button', { name: 'Toggle Sidebar' });
+  expect(panel.querySelector('path')?.getAttribute('d')).toBe('M9 5v14');
+  const before = panel.getBoundingClientRect();
+  fireEvent.click(panel);
+  expect(panel.getAttribute('aria-expanded')).toBe('true');
+  expect(panel.getBoundingClientRect().x).toBe(before.x);
+  fireEvent.click(panel);
+  expect(panel.getAttribute('aria-expanded')).toBe('false');
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
 });

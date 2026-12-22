@@ -325,6 +325,20 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   const [showDetailsBook, setShowDetailsBook] = useState<Book | null>(null);
   const [homeView, setHomeView] = useState<HomeView>('books');
   const [sidePanelOpen, setSidePanelOpen] = useState(false);
+  useEffect(() => {
+    if (!sidePanelOpen) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        window.matchMedia('(max-width: 767px)').matches
+      ) {
+        setSidePanelOpen(false);
+      }
+    };
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [sidePanelOpen]);
   const planSummary = usePlanSummary();
   const [failedImportsModal, setFailedImportsModal] = useState<FailedImport[] | null>(null);
   // "Import from folder" dialog state. Held as a small object rather
@@ -2069,6 +2083,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       >
         <LibraryHeader
           onToggleSidePanel={() => setSidePanelOpen((open) => !open)}
+          sidePanelOpen={sidePanelOpen}
           isSelectMode={isSelectMode}
           isSelectAll={isSelectAll}
           onPullLibrary={pullLibrary}
@@ -2122,7 +2137,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           <button
             type='button'
             aria-label={_('Close')}
-            className='fixed inset-0 z-40 bg-black/30 md:hidden'
+            className='absolute inset-0 z-30 bg-black/30 md:hidden'
             onClick={() => setSidePanelOpen(false)}
           />
         )}
@@ -2149,7 +2164,9 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           }
           className={clsx(
             libraryBgClass,
-            sidePanelOpen ? 'fixed inset-y-0 start-0 z-50 flex shadow-xl' : 'hidden md:flex',
+            sidePanelOpen
+              ? 'absolute inset-y-0 start-0 z-30 flex shadow-xl md:static md:shadow-none'
+              : 'hidden md:flex',
           )}
         />
         <div className='flex min-h-0 min-w-0 grow flex-col'>

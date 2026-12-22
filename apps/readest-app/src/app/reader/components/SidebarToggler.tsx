@@ -1,5 +1,6 @@
 import React from 'react';
-import { TbLayoutSidebar, TbLayoutSidebarFilled } from 'react-icons/tb';
+import SidePanelIcon from '@/components/SidePanelIcon';
+import { getDirFromUILanguage } from '@/utils/rtl';
 
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -22,13 +23,7 @@ const SidebarToggler: React.FC<SidebarTogglerProps> = ({ bookKey }) => {
   };
   return (
     <Button
-      icon={
-        sideBarBookKey === bookKey && isSideBarVisible ? (
-          <TbLayoutSidebarFilled className='text-base-content' />
-        ) : (
-          <TbLayoutSidebar className='text-base-content' />
-        )
-      }
+      icon={<SidePanelIcon side={getDirFromUILanguage() === 'rtl' ? 'right' : 'left'} />}
       onClick={handleToggleSidebar}
       label={_('Toggle Sidebar')}
     />

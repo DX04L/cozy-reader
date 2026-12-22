@@ -1,13 +1,8 @@
 import clsx from 'clsx';
 import React from 'react';
 
-import {
-  MdArrowBackIosNew,
-  MdClose,
-  MdOutlinePushPin,
-  MdPushPin,
-  MdSettings,
-} from 'react-icons/md';
+import { MdOutlinePushPin, MdPushPin, MdSettings } from 'react-icons/md';
+import SidePanelIcon from '@/components/SidePanelIcon';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -59,11 +54,7 @@ const NotebookHeader: React.FC<{
         !isFullScreenMobile && 'sm:hidden',
       )}
     >
-      {isFullScreenMobile ? (
-        <MdClose size={iconSize18} />
-      ) : (
-        <MdArrowBackIosNew className={uiRtl ? 'rotate-180' : undefined} />
-      )}
+      <SidePanelIcon side={uiRtl ? 'left' : 'right'} />
     </button>
   );
 
