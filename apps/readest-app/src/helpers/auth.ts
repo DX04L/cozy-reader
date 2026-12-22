@@ -1,5 +1,6 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/utils/supabase';
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
 import { checkSignInDeviceLimit } from '@/libs/syncDevices';
 
 interface UseAuthCallbackOptions {
@@ -63,6 +64,10 @@ export function handleAuthCallback({
   error,
   onDeviceLimit = (destination) => navigate(`/auth?redirect=${encodeURIComponent(destination)}`),
 }: UseAuthCallbackOptions) {
+  if (isCozyPrivateMode()) {
+    navigate('/auth');
+    return;
+  }
   async function finalizeSession() {
     if (error) {
       navigate('/auth/error');
