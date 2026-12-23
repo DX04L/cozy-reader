@@ -1,6 +1,7 @@
 'use client';
 
 import posthog from 'posthog-js';
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
 import { ReactNode } from 'react';
 import { PostHogProvider } from 'posthog-js/react';
 import { applyPostHogConsent, getTelemetryDecision } from '@/utils/telemetry';
@@ -23,6 +24,7 @@ let initialized = false;
  */
 export const initPostHog = () => {
   if (
+    isCozyPrivateMode() ||
     initialized ||
     typeof window === 'undefined' ||
     process.env['NODE_ENV'] !== 'production' ||

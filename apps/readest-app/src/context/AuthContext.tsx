@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { isAuthRetryableFetchError, User } from '@supabase/supabase-js';
 import { supabase } from '@/utils/supabase';
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
 import { claimGiftCards } from '@/libs/payment/gift/client';
 import { fetchSyncDevices, hasDeviceLimit } from '@/libs/syncDevices';
 import posthog from 'posthog-js';
@@ -26,7 +27,34 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider = ({ children }: { children: ReactNode }) => {
+const privateGuestSession: AuthContextType = {
+  token: null,
+  user: null,
+  login: () => {},
+  logout: () => {},
+  refresh: async () => false,
+};
+
+// Never restore or publish an upstream session in the private deployment.
+// A future Cozy identity provider uses a separate account context.
+export const AuthProvider = ({ children }: { children: ReactNode }) =>
+  isCozyPrivateMode() ? (
+    <PrivateGuestProvider>{children}</PrivateGuestProvider>
+  ) : (
+    <UpstreamAuthProvider>{children}</UpstreamAuthProvider>
+  );
+
+const PrivateGuestProvider = ({ children }: { children: ReactNode }) => {
+  useEffect(() => {
+    // Do not retain upstream account credentials across a pilot upgrade.
+    for (const key of ['token', 'refresh_token', 'user', 'sb-readest-auth-token']) {
+      localStorage.removeItem(key);
+    }
+  }, []);
+  return <AuthContext.Provider value={privateGuestSession}>{children}</AuthContext.Provider>;
+};
+
+const UpstreamAuthProvider = ({ children }: { children: ReactNode }) => {
   const [token, setToken] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('token');

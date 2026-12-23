@@ -1,3 +1,4 @@
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
 import { jwtDecode } from 'jwt-decode';
 import { supabase } from '@/utils/supabase';
 import { UserPlan } from '@/types/quota';
@@ -300,6 +301,7 @@ export const getDailyTranslationPlanData = (token: string) => {
 };
 
 export const getAccessToken = async (): Promise<string | null> => {
+  if (isCozyPrivateMode()) return null;
   // In browser context there might be two instances of supabase one in the app route
   // and the other in the pages route, and they might have different sessions
   // making the access token invalid for API calls. In that case we should use localStorage.
@@ -317,9 +319,11 @@ export const getAccessToken = async (): Promise<string | null> => {
  * outages, while {@link getAccessToken} returns null once the session expires
  * and can't refresh (#7827). It may be expired, so never send it to a server.
  */
-export const getSignedInToken = (): string | null => localStorage.getItem('token');
+export const getSignedInToken = (): string | null =>
+  isCozyPrivateMode() ? null : localStorage.getItem('token');
 
 export const getUserID = async (): Promise<string | null> => {
+  if (isCozyPrivateMode()) return null;
   if (isWebAppPlatform()) {
     const user = localStorage.getItem('user') ?? '{}';
     return JSON.parse(user).id ?? null;
@@ -329,7 +333,7 @@ export const getUserID = async (): Promise<string | null> => {
 };
 
 export const validateUserAndToken = async (authHeader: string | null | undefined) => {
-  if (!authHeader) return {};
+  if (isCozyPrivateMode() || !authHeader) return {};
 
   const token = authHeader.replace('Bearer ', '');
   // getClaims verifies asymmetric (ES256) tokens locally against the cached JWKS, so API

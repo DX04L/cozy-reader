@@ -1,5 +1,7 @@
 'use client';
 import clsx from 'clsx';
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
+import CozyPrivateAuthPanel from './components/CozyPrivateAuthPanel';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -47,6 +49,10 @@ const USE_APPLE_SIGN_IN = process.env['NEXT_PUBLIC_USE_APPLE_SIGN_IN'] === 'true
 const isReaderBeneath = () => Object.keys(useReaderStore.getState().viewStates).length > 0;
 
 export default function AuthPage() {
+  return isCozyPrivateMode() ? <CozyPrivateAuthPanel /> : <UpstreamAuthPage />;
+}
+
+function UpstreamAuthPage() {
   const _ = useTranslation();
   const router = useRouter();
   const { login } = useAuth();
