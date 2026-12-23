@@ -155,6 +155,14 @@ const nextConfig = {
   async headers() {
     return [
       {
+        source: '/auth/:path*',
+        headers: [{ key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' }],
+      },
+      {
+        source: '/sw.js',
+        headers: [{ key: 'Cache-Control', value: 'no-cache, max-age=0, must-revalidate' }],
+      },
+      {
         source: '/.well-known/apple-app-site-association',
         headers: [
           {

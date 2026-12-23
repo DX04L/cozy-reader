@@ -16,6 +16,7 @@ type Route = {
   handler: {
     options: {
       cacheName?: string;
+      fetchOptions?: { cache?: RequestCache };
       plugins?: {
         cachedResponseWillBeUsed?: CachedResponseWillBeUsed;
         cacheKeyWillBeUsed?: CacheKeyWillBeUsed;
@@ -39,6 +40,7 @@ vi.mock('serwist', async (importOriginal) => {
       addEventListeners() {}
     },
     NetworkFirst: Recorded,
+    NetworkOnly: Recorded,
     CacheFirst: Recorded,
     ExpirationPlugin: Recorded,
   };
@@ -151,6 +153,43 @@ describe('service worker page cache', () => {
       routeFor('/user')?.handler.options.cacheName,
       'a navigation outside the library and the reader',
     ).not.toBe(PAGES_CACHE_NAME.html);
+  });
+
+  test('auth pages and RSC handoffs always use network, never an offline cache', () => {
+    for (const path of ['/auth', '/auth?x=1', '/auth/cozy-return', '/auth/callback?_rsc=x']) {
+      for (const mode of ['navigate', 'cors'] as const) {
+        expect(routeFor(path, mode)?.handler.options.fetchOptions?.cache).toBe('no-store');
+        expect(routeFor(path, mode)?.handler.options.cacheName).toBeUndefined();
+      }
+    }
+    expect(routeFor('/authentic')?.handler.options.cacheName).toBe('offline-cache');
+  });
+
+  test('purges old auth entries without deleting books or unrelated saved files', async () => {
+    for (const name of [
+      PAGES_CACHE_NAME.html,
+      PAGES_CACHE_NAME.rsc,
+      PAGES_CACHE_NAME.rscPrefetch,
+      'client-pages',
+      'offline-cache',
+    ]) {
+      const cache = await caches.open(name);
+      await cache.put(ORIGIN + '/auth?old=1', saved('old authentication'));
+      await cache.put(ORIGIN + '/auth/callback', saved('old callback'));
+      await cache.put(ORIGIN + '/reader/book1', saved('book'));
+    }
+    // The targeted cleanup is safe even on a first activation.
+    await fire('activate');
+    for (const name of [
+      PAGES_CACHE_NAME.html,
+      PAGES_CACHE_NAME.rsc,
+      PAGES_CACHE_NAME.rscPrefetch,
+      'client-pages',
+      'offline-cache',
+    ]) {
+      const cache = await caches.open(name);
+      expect((await cache.keys()).map((r) => r.url)).toEqual([ORIGIN + '/reader/book1']);
+    }
   });
 
   // Downloads, and the OPDS requests the web app sends to its own origin, ask
