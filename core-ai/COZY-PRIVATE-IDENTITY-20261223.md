@@ -52,3 +52,19 @@ data, not an email, a browser role, or a caller-supplied person ID.
 The current privacy-isolation patch is not a complete auth implementation.
 Do not merge/deploy as a completed login feature. The storage decision and
 production configuration must be confirmed before the remaining work.
+
+## 2026-12-23 auth broker implementation (gated)
+LF PR #310 added a feature-disabled Pages API and Google broker, plus
+candidate Firestore rules fragment and setup instructions in
+LinFamily/cozy-auth/README.md. The reader uses a separate opaque scoped
+session and a one-time PKCE-bound handoff; LF launcher passes only an entry
+hint. There is no Readest token or Firebase token in the reader's auth context.
+Session duration is at most 29 minutes, without auto-refresh. LF homepage
+logout/switch/force logout attempts revoke the entry; disconnected logout
+may leave a session valid until expiry. Other logout routes need validation.
+The reader-side build flag NEXT_PUBLIC_COZY_LF_AUTH_ENABLED is unset by
+default. Live rules, the exact three verified Firebase UID bindings and
+an LF encrypted secret must be configured and independently validated.
+This stage does not add the private file/replica storage adapter. Do not
+enable login as a complete cross-device reader service until storage
+is implemented and tested, including guest data migration and isolation.
