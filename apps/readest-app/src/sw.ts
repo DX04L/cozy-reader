@@ -1,6 +1,6 @@
 import { PAGES_CACHE_NAME } from '@serwist/next/worker';
 import type { PrecacheEntry, SerwistGlobalConfig } from 'serwist';
-import { NetworkFirst, CacheFirst, ExpirationPlugin, Serwist } from 'serwist';
+import { NetworkFirst, NetworkOnly, CacheFirst, ExpirationPlugin, Serwist } from 'serwist';
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -15,6 +15,17 @@ declare const self: ServiceWorkerGlobalScope;
 const isClientRoute = ({ pathname }: URL) =>
   pathname === '/' || ['/library', '/reader'].some((route) => pathname.startsWith(route));
 const isAppPage = (url: URL) => url.origin === self.location.origin && isClientRoute(url);
+// Authentication must never fall back to a prior release or cached handoff.
+const isAuthPage = (url: URL) =>
+  url.origin === self.location.origin &&
+  (url.pathname === '/auth' || url.pathname.startsWith('/auth/'));
+const AUTH_PAGE_CACHES = [
+  PAGES_CACHE_NAME.html,
+  PAGES_CACHE_NAME.rsc,
+  PAGES_CACHE_NAME.rscPrefetch,
+  'client-pages',
+  'offline-cache',
+];
 
 // The page route reads `pages` by the first path segment, so one saved reader
 // serves every book.
@@ -39,6 +50,10 @@ const serwist = new Serwist({
     ],
   },
   runtimeCaching: [
+    {
+      matcher: ({ url }) => isAuthPage(url),
+      handler: new NetworkOnly({ fetchOptions: { cache: 'no-store' } }),
+    },
     {
       matcher: ({ url, request }) => isClientRoute(url) && request.mode === 'navigate',
       handler: new NetworkFirst({
@@ -143,6 +158,15 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
+      // Delete only obsolete auth responses (not IndexedDB, book files,
+      // reading progress, or unrelated offline cache entries).
+      for (const name of AUTH_PAGE_CACHES) {
+        if (!(await caches.has(name))) continue;
+        const cache = await caches.open(name);
+        for (const request of await cache.keys()) {
+          if (isAuthPage(new URL(request.url))) await cache.delete(request);
+        }
+      }
       if (!(await caches.has(REPLACING_MARKER))) return;
       const savedKinds = (await (await caches.open(PAGES_CACHE_NAME.html)).keys())
         .map(({ url }) => new URL(url))

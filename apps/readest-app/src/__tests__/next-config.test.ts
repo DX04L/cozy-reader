@@ -15,6 +15,21 @@ const loadSelfHostedConfig = async () => {
 };
 
 describe('Next.js static asset headers', () => {
+  test('auth documents and service worker updates do not reuse stale HTTP cache', async () => {
+    const rules = ((await nextConfig.headers?.()) ?? []) as Array<{
+      source: string;
+      headers: Array<{ key: string; value: string }>;
+    }>;
+    expect(rules?.find((r) => r.source === '/auth/:path*')?.headers).toContainEqual({
+      key: 'Cache-Control',
+      value: 'private, no-store, max-age=0, must-revalidate',
+    });
+    expect(rules?.find((r) => r.source === '/sw.js')?.headers).toContainEqual({
+      key: 'Cache-Control',
+      value: 'no-cache, max-age=0, must-revalidate',
+    });
+  });
+
   test('keeps bundled workers cross-origin isolated', async () => {
     const rules = ((await nextConfig.headers?.()) ?? []) as Array<{
       source: string;
