@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "c323de2b8e28d1ac18a856f76d939d4c0b1a2a6f",
+  "source": "19ba6fb47c77c84d31940670f64e04004f734d47",
   "verification_run": null,
-  "previous_worker_version": "11f12c2d-323a-4361-b598-d4aa5ecd9cc6",
-  "requested": "2026-12-22 Owner-authorized deployment of merged PR #11. Local 52 Chromium component tests, 32 targeted reader tests, TypeScript and Biome passed. Full-site device acceptance pending; PR #9 Bible adapter remains draft."
+  "previous_worker_version": "ac7a68ae-4e9b-4533-afff-bcea5c2a2c4d",
+  "requested": "2026-12-23 Owner requested main deployment and reports old authentication screen in production. Deploy merged PR #13 privacy boundary only; Google authentication is intentionally disabled pending the actual private backend. 61 targeted local tests passed. No LF credential or Readest Cloud sync."
 }
