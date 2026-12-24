@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "19ba6fb47c77c84d31940670f64e04004f734d47",
+  "source": "dcd75a9c8466c2ed223b405ce134b0fce0ef49bb",
   "verification_run": null,
-  "previous_worker_version": "ac7a68ae-4e9b-4533-afff-bcea5c2a2c4d",
-  "requested": "2026-12-23 Owner requested main deployment and reports old authentication screen in production. Deploy merged PR #13 privacy boundary only; Google authentication is intentionally disabled pending the actual private backend. 61 targeted local tests passed. No LF credential or Readest Cloud sync."
+  "previous_worker_version": "b33bd938-1838-4c2b-8f37-d7664f76a809",
+  "requested": "2026-12-24 Owner-authorized deployment of main with the single-row library header (PR #17) and Recently Deleted (PR #5). Unit tests, TypeScript and Biome passed; delete, restore and permanent delete checked in Chromium at 390px. PR #9 Bible adapter remains draft."
 }
