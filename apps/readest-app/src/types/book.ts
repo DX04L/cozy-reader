@@ -150,6 +150,13 @@ export interface Book {
    * tombstone hides the library row but preserves provider bytes (#5695).
    */
   fileSyncDeletionRequestedAt?: number | null;
+  /**
+   * Cozy Reader's "Recently Deleted": set to the same value as `deletedAt` when
+   * a delete only moves the book to the trash. The row is hidden like any
+   * tombstone, but its files and cloud copy are kept so it can be restored for
+   * TRASH_RETENTION_MS. See isBookInTrash.
+   */
+  trashedAt?: number | null;
 
   uploadedAt?: number | null;
   downloadedAt?: number | null;

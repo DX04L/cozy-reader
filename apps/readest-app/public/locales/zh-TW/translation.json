@@ -3099,5 +3099,14 @@
   "Open-source license and source code": "開源授權與原始碼",
   "Modified from Readest by the Cozy Reader project (2026-12-21).": "Cozy Reader 專案基於 Readest 修改（2026-12-21）。",
   "This software is provided without warranty. You may use, modify and redistribute it under the AGPL-3.0 license.": "本軟體不提供擔保。您得依 AGPL-3.0 授權使用、修改及再散布。",
-  "Source code": "原始碼"
+  "Source code": "原始碼",
+  "Recently Deleted": "最近刪除",
+  "Deleted books are kept here for 30 days, then removed permanently.": "刪除的書籍會在這裡保留 30 天，之後永久刪除。",
+  "No recently deleted books": "沒有最近刪除的書籍",
+  "{{count}} days left_other": "剩 {{count}} 天",
+  "Restore": "還原",
+  "Confirm Delete": "確定刪除",
+  "Moved to Recently Deleted: {{title}}": "已移到「最近刪除」：{{title}}",
+  "Book restored: {{title}}": "已還原書籍：{{title}}",
+  "Failed to restore book: {{title}}": "無法還原書籍：{{title}}"
 }

@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { PiUserCircle, PiUserCircleCheck, PiGear, PiChartBar, PiCardsThree } from 'react-icons/pi';
+import {
+  PiUserCircle,
+  PiUserCircleCheck,
+  PiGear,
+  PiChartBar,
+  PiCardsThree,
+  PiTrash,
+} from 'react-icons/pi';
 import { PiSun, PiMoon } from 'react-icons/pi';
 import { TbSunMoon } from 'react-icons/tb';
 import { MdCloudSync, MdSync, MdSyncProblem, MdOutlineSensors } from 'react-icons/md';
@@ -10,6 +17,7 @@ import { setReadingStatsDialogVisible } from '@/components/stats/ReadingStatsDia
 import { setVocabularyDialogVisible } from '@/components/vocabulary/VocabularyDialog';
 import { setBackupDialogVisible } from '@/app/library/components/BackupWindow';
 import { setCacheManagerDialogVisible } from '@/app/library/components/CacheManagerWindow';
+import { setRecentlyDeletedDialogVisible } from '@/app/library/components/RecentlyDeletedWindow';
 import { useAuth } from '@/context/AuthContext';
 import { isCozyAccountEnabled, currentCozyAccount } from '@/services/cozyAccount';
 import { useEnv } from '@/context/EnvContext';
@@ -188,6 +196,11 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
   const handleBackupRestore = () => {
     setIsDropdownOpen?.(false);
     setBackupDialogVisible(true);
+  };
+
+  const openRecentlyDeleted = () => {
+    setIsDropdownOpen?.(false);
+    setRecentlyDeletedDialogVisible(true);
   };
 
   const handleManageCache = () => {
@@ -428,6 +441,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
       />
       <MenuItem label={_('Reading Statistics')} Icon={PiChartBar} onClick={openReadingStats} />
       <MenuItem label={_('Vocabulary')} Icon={PiCardsThree} onClick={openVocabulary} />
+      <MenuItem label={_('Recently Deleted')} Icon={PiTrash} onClick={openRecentlyDeleted} />
       <MenuItem label={_('Settings')} Icon={PiGear} onClick={openSettingsDialog} />
       <hr aria-hidden='true' className='border-base-200 my-1' />
       <MenuItem label={_('Advanced Settings')}>

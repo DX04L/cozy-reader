@@ -1,7 +1,7 @@
 import { AppService, BaseDir, FileItem } from '@/types/system';
 import { Book } from '@/types/book';
 import { getAudiobookDirectory } from '@/services/audiobook/storage';
-import { getBookDirOfPath } from './book';
+import { getBookDirOfPath, isBookInTrash } from './book';
 
 export interface CacheClearProgress {
   current: number;
@@ -97,8 +97,13 @@ export const getOrphanedBookEntries = async (
 ): Promise<CacheEntry[]> => {
   // Any live row protects its dir, even if a legacy library.json also carries
   // a tombstone for the same hash.
-  const liveHashes = new Set(books.filter((book) => !book.deletedAt).map((book) => book.hash));
-  const deletedHashes = new Set(books.filter((book) => book.deletedAt).map((book) => book.hash));
+  // A book in "Recently Deleted" still owns its files: it can be restored.
+  const liveHashes = new Set(
+    books.filter((book) => !book.deletedAt || isBookInTrash(book)).map((book) => book.hash),
+  );
+  const deletedHashes = new Set(
+    books.filter((book) => book.deletedAt && !isBookInTrash(book)).map((book) => book.hash),
+  );
   let files: FileItem[];
   try {
     // Scan by absolute path: a base-relative read of 'Books' resolves to a
@@ -144,7 +149,9 @@ export const getOrphanedBookEntries = async (
  * import may have persisted a book between the scan and the confirm.
  */
 export const withoutLiveBookEntries = (entries: CacheEntry[], books: Book[]): CacheEntry[] => {
-  const live = new Set(books.filter((book) => !book.deletedAt).map((book) => book.hash));
+  const live = new Set(
+    books.filter((book) => !book.deletedAt || isBookInTrash(book)).map((book) => book.hash),
+  );
   return entries.filter(
     (entry) => entry.base !== 'Books' || !live.has(getBookDirOfPath(entry.path) ?? ''),
   );
