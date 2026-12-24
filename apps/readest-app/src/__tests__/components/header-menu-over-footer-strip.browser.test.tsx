@@ -13,6 +13,8 @@ import '@/styles/globals.css';
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string) => key,
 }));
+// The reading assistant's script opens an introduction dialog over the page.
+vi.mock('next/script', () => ({ __esModule: true, default: () => null }));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: {}, appService: { isMobile: false } }),
 }));
@@ -73,6 +75,8 @@ vi.mock('@/store/readerProgressStore', () => {
   } as BookProgress;
   return {
     useBookProgress: () => progress,
+    useBookProgressValue: <T,>(_key: string | null, select: (p: BookProgress) => T) =>
+      select(progress),
     getBookProgress: () => progress,
     usePagePreview: () => null,
   };
