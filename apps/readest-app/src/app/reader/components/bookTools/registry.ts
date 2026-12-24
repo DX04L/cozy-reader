@@ -1,4 +1,5 @@
 import type React from 'react';
+import type { IconType } from 'react-icons';
 
 /**
  * Book-specific tools: a book type (the Bible today; dictionaries, comics or
@@ -40,6 +41,13 @@ export interface BookToolProvider {
   useSections: (bookKey: string) => BookToolSection[];
   /** Side effects while the book is open (styles, listeners). A React hook. */
   useBookEffects?: (bookKey: string) => void;
+  /** A tool this book type adds to the text selection menu. */
+  selectionTool?: {
+    label: string;
+    Icon: IconType;
+    /** Null when the tool can't use the selection. */
+    prepare: (bookKey: string, parts: { index: number; range: Range }[]) => (() => void) | null;
+  };
   /** Optional pane beside the book; renders null while closed. */
   Pane?: React.FC<{ bookKey: string }>;
 }

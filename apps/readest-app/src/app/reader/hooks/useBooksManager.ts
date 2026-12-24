@@ -27,7 +27,13 @@ const useBooksManager = () => {
     if (searchParamsUpdate) {
       const ids = bookKeys.map((key) => key.split('-')[0]!);
       if (ids.length > 0) {
-        navigateToReader(router, ids, searchParams?.toString() || '', {
+        const params = new URLSearchParams(searchParams?.toString());
+        if (searchParamsUpdate === 'replace') {
+          // A deep link into the previous book says nothing about this one.
+          params.delete('cfi');
+          params.delete('highlight');
+        }
+        navigateToReader(router, ids, params.toString(), {
           scroll: false,
           replace: searchParamsUpdate === 'replace',
         });

@@ -6,6 +6,7 @@ import { Book } from '@/types/book';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useLibraryStore } from '@/store/libraryStore';
+import { mergeDisplayedLibrary } from '@/services/bible/libraryBible';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import {
@@ -85,8 +86,9 @@ const TaggingModal: React.FC<TaggingModalProps> = ({
       add: changed.filter((tag) => stateOf(tag) === 'all'),
       remove: changed.filter((tag) => stateOf(tag) === 'none'),
     });
-    setLibrary(updatedBooks);
-    appService?.saveLibraryBooks(updatedBooks);
+    const books = mergeDisplayedLibrary(useLibraryStore.getState().library, updatedBooks);
+    setLibrary(books);
+    appService?.saveLibraryBooks(books);
     onConfirm();
   };
 

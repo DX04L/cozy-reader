@@ -2,8 +2,9 @@
  * Bible translations Cozy Reader knows about, and the shared translation
  * format they plug into.
  *
- * Bundled texts share per-book JSON. The legacy CUV and WEB EPUBs also
- * provide chapter and verse anchors for existing reader links.
+ * Every bundled text has per-book JSON, used for comparison, and an EPUB built
+ * from the same text, which the reader opens. The EPUBs share file names,
+ * chapter anchors and verse anchors, so one href fits all of them.
  */
 
 export interface BibleTranslation {
@@ -19,6 +20,8 @@ export interface BibleTranslation {
   /** dc:title of the bundled EPUB, used when a library book lacks an identifier. */
   title?: string;
   epubUrl?: string;
+  /** The library hash of the bundled EPUB. Rebuilding the EPUB changes it. */
+  fileHash?: string;
   /** Folder that holds <BOOK>.json files. */
   dataBase?: string;
   available: boolean;
@@ -50,6 +53,7 @@ export const BIBLE_TRANSLATIONS: BibleTranslation[] = [
     identifier: 'urn:ai-ebook-reader:cuv-bible-1919-zh-hant',
     title: '和合本聖經',
     epubUrl: '/bible/cuv-bible.epub',
+    fileHash: '5e39974668710b96dc9fd92748b29016',
     dataBase: '/bible/cuv',
     available: true,
     license: 'Public Domain',
@@ -62,6 +66,7 @@ export const BIBLE_TRANSLATIONS: BibleTranslation[] = [
     identifier: 'urn:cozy-reader:bible:web',
     title: 'World English Bible',
     epubUrl: '/bible/web-bible.epub',
+    fileHash: '24a9d7004d10ab083f00cf3ee94a43dd',
     dataBase: '/bible/web',
     available: true,
     license: 'Public Domain',
@@ -71,6 +76,9 @@ export const BIBLE_TRANSLATIONS: BibleTranslation[] = [
     abbr: 'KJV',
     name: 'King James Version',
     lang: 'en',
+    identifier: 'urn:cozy-reader:bible:kjv',
+    epubUrl: '/bible/kjv-bible.epub',
+    fileHash: '34e6773073c044544215068e630095d1',
     dataBase: '/bible/kjv',
     available: true,
     license: 'Public Domain (outside the UK)',
@@ -80,6 +88,9 @@ export const BIBLE_TRANSLATIONS: BibleTranslation[] = [
     abbr: 'ASV',
     name: 'American Standard Version',
     lang: 'en',
+    identifier: 'urn:cozy-reader:bible:asv',
+    epubUrl: '/bible/asv-bible.epub',
+    fileHash: 'a98021721601e4b9d83ac0db4416e2c0',
     dataBase: '/bible/asv',
     available: true,
     license: 'Public Domain',
@@ -89,6 +100,9 @@ export const BIBLE_TRANSLATIONS: BibleTranslation[] = [
     abbr: 'BSB',
     name: 'Berean Standard Bible',
     lang: 'en',
+    identifier: 'urn:cozy-reader:bible:bsb',
+    epubUrl: '/bible/bsb-bible.epub',
+    fileHash: '6474bb5466517e49d81ff67fadaf6852',
     dataBase: '/bible/bsb',
     available: true,
     license: 'Public Domain',
@@ -100,6 +114,9 @@ export const BIBLE_TRANSLATIONS: BibleTranslation[] = [
     lang: 'he',
     scope: 'ot',
     direction: 'rtl',
+    identifier: 'urn:cozy-reader:bible:wlc',
+    epubUrl: '/bible/wlc-bible.epub',
+    fileHash: '684dd89b5ff6eb0010e1fe0546915894',
     dataBase: '/bible/wlc',
     available: true,
     license: 'Public Domain',
@@ -110,6 +127,9 @@ export const BIBLE_TRANSLATIONS: BibleTranslation[] = [
     name: 'Byzantine Textform 2013',
     lang: 'grc',
     scope: 'nt',
+    identifier: 'urn:cozy-reader:bible:byz',
+    epubUrl: '/bible/byz-bible.epub',
+    fileHash: 'c1736dfb64d38c89fc1031d0af5e7c47',
     dataBase: '/bible/byz',
     available: true,
     license: 'CC BY-NC-SA 4.0',
@@ -120,6 +140,9 @@ export const BIBLE_TRANSLATIONS: BibleTranslation[] = [
     name: 'SBL Greek New Testament',
     lang: 'grc',
     scope: 'nt',
+    identifier: 'urn:cozy-reader:bible:sblgnt',
+    epubUrl: '/bible/sblgnt-bible.epub',
+    fileHash: 'f10a6687656dc782a075eccfcefbc16b',
     dataBase: '/bible/sblgnt',
     available: true,
     license: 'CC BY 4.0',
@@ -253,7 +276,14 @@ export const refFromPosition = (sectionHref: string, node: Node | null): VerseRe
       }
     }
   }
-  if (!hit) return { book, chapter: 1, verse: 1 };
+  if (!hit) {
+    // The first CUV EPUB has chapter headings but no verse anchors.
+    const headings = Array.from(el?.ownerDocument.querySelectorAll('h2[id^="c"]') ?? []);
+    const heading = headings.findLast(
+      (h) => h.contains(el) || h.compareDocumentPosition(el!) & 4 /* FOLLOWING */,
+    );
+    return { book, chapter: Number(heading?.id.slice(1) ?? 1), verse: 1 };
+  }
   return { book, chapter: Number(hit[1]), verse: Number(hit[2]) };
 };
 
@@ -465,13 +495,3 @@ export const verseEnd = ([first, label]: BibleChapterData['v'][number]) =>
 
 export const verseNumbers = (row: BibleChapterData['v'][number]) =>
   Array.from({ length: verseEnd(row) - row[0] + 1 }, (_, i) => row[0] + i);
-
-export const bibleReaderHref = (translation: string, ref: VerseRef | null) => {
-  const query = new URLSearchParams({ translation });
-  if (ref) {
-    query.set('book', String(ref.book));
-    query.set('chapter', String(ref.chapter));
-    query.set('verse', String(ref.verse));
-  }
-  return `/bible?${query}`;
-};

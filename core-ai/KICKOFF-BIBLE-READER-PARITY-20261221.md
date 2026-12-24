@@ -67,8 +67,8 @@ The native Reader must also provide a Bible-specific navigation surface for book
 ## Status
 - [x] Baseline source inspection and feature inventory.
 - [x] Dedicated development branch created.
-- [x] Translation-grouped passage comparison implemented (tests still pending).
-- [ ] Bible Reader parity integration designed and implemented (architecture investigation confirms `/bible` is a standalone JSON view; the normal Reader already has an EPUB Bible tool provider, but the dedicated route does not mount Reader/annotator/notebook).
+- [x] Translation-grouped passage comparison implemented and tested.
+- [x] Bible Reader parity integration implemented 2026-12-24 with build-time EPUBs; see docs/AI-EBOOK-PILOT.md. (Finding of 12-21: architecture investigation confirms `/bible` is a standalone JSON view; the normal Reader already has an EPUB Bible tool provider, but the dedicated route does not mount Reader/annotator/notebook).
 - [ ] Regression suites run and independently reviewed (not run in this GitHub-only execution environment).
 - [ ] PR preview / deployed behavior / device acceptance.
 

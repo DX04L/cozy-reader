@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
-import { BibleComparison } from '@/app/reader/components/bookTools/bible/BibleComparePane';
+import { SelectionComparison } from '@/app/reader/components/bookTools/bible/BibleComparePane';
 import { useBibleStore } from '@/app/reader/components/bookTools/bible/bibleStore';
 import { getTranslation, type BibleBookData } from '@/services/bible/translations';
 
@@ -27,14 +27,14 @@ afterEach(() => {
 });
 
 describe('selected Bible passage comparison', () => {
+  const verses = (book: number, chapter: number, from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => ({ book, chapter, verse: from + i }));
+
   it('groups Genesis 1:5–10 once per translation, preserves order and allows a third translation', async () => {
-    const chapter = bible('cuv', 'GEN').chapters[0]!;
     render(
-      <BibleComparison
+      <SelectionComparison
         source={getTranslation('cuv')!}
-        position={{ book: 0, chapter: 1 }}
-        chapter={chapter}
-        selection={chapter.v.filter((row) => row[0] >= 5 && row[0] <= 10)}
+        selection={verses(0, 1, 5, 10)}
         onClose={vi.fn()}
       />,
     );
@@ -58,14 +58,31 @@ describe('selected Bible passage comparison', () => {
     expect(screen.queryByRole('heading', { name: kjv.abbr })).toBeNull();
   });
 
-  it('reports a verse mapped to no corresponding verse in the target translation', async () => {
-    const chapter = bible('kjv', 'ROM').chapters[15]!;
+  it('keeps a selection that crosses a chapter and a book in order', async () => {
     render(
-      <BibleComparison
+      <SelectionComparison
+        source={getTranslation('cuv')!}
+        selection={[...verses(0, 49, 33, 33), ...verses(0, 50, 1, 1), ...verses(1, 1, 1, 1)]}
+        onClose={vi.fn()}
+      />,
+    );
+    const web = await screen.findByRole('heading', { name: 'WEB' });
+    const block = web.closest('section')!;
+    await within(block).findByText('1:1');
+    expect(Array.from(block.querySelectorAll('h4, bdi'), (el) => el.textContent)).toEqual([
+      'Genesis',
+      '49:33',
+      '50:1',
+      'Exodus',
+      '1:1',
+    ]);
+  });
+
+  it('reports a verse mapped to no corresponding verse in the target translation', async () => {
+    render(
+      <SelectionComparison
         source={getTranslation('kjv')!}
-        position={{ book: 44, chapter: 16 }}
-        chapter={chapter}
-        selection={chapter.v.filter((row) => row[0] === 24)}
+        selection={verses(44, 16, 24, 24)}
         onClose={vi.fn()}
       />,
     );
