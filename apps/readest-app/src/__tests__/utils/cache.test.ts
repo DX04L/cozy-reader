@@ -169,6 +169,13 @@ describe('withoutLiveBookEntries (#5837)', () => {
       { base: 'Books', path: 'def\\book.epub', size: 30 },
     ]);
   });
+
+  it('keeps the files of a book in Recently Deleted', () => {
+    const entries: CacheEntry[] = [{ base: 'Books', path: 'abc/book.epub', size: 20 }];
+    const trashed = { ...makeBook('abc', 5000), trashedAt: 5000 };
+
+    expect(withoutLiveBookEntries(entries, [trashed])).toEqual([]);
+  });
 });
 
 describe('getClearableEntries (#5837)', () => {
