@@ -68,10 +68,10 @@ describe('Library Page', () => {
     expect(value).toBe('');
   });
 
-  it('should have a select books button', async () => {
-    const selectBtn = await $('[aria-label="Select Books"]');
-    await selectBtn.waitForExist({ timeout: 10000 });
-    expect(await selectBtn.isExisting()).toBe(true);
+  it('should have a library menu button', async () => {
+    const menuBtn = await $('[aria-label="Library Header"] [aria-label="Menu"]');
+    await menuBtn.waitForExist({ timeout: 10000 });
+    expect(await menuBtn.isExisting()).toBe(true);
   });
 
   it('should have an import books button', async () => {

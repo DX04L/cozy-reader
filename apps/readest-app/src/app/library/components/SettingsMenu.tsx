@@ -1,4 +1,3 @@
-import clsx from 'clsx';
 import React, { useEffect, useState } from 'react';
 import { PiUserCircle, PiUserCircleCheck, PiGear, PiChartBar, PiCardsThree } from 'react-icons/pi';
 import { PiSun, PiMoon } from 'react-icons/pi';
@@ -39,7 +38,6 @@ import { nextThemeMode } from '@/utils/ambientLight';
 import UserAvatar from '@/components/UserAvatar';
 import MenuItem from '@/components/MenuItem';
 import Quota from '@/components/Quota';
-import Menu from '@/components/Menu';
 import { type AppLockDialogMode, useAppLockStore } from '@/store/appLockStore';
 
 interface SettingsMenuProps {
@@ -47,6 +45,7 @@ interface SettingsMenuProps {
   setIsDropdownOpen?: (isOpen: boolean) => void;
 }
 
+/** Account and settings section of the library menu; the caller provides the Menu. */
 const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdownOpen }) => {
   const _ = useTranslation();
   const router = useAppRouter();
@@ -304,13 +303,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
   const firstProviderName = syncStatus.providers[0]?.name ?? '';
 
   return (
-    <Menu
-      className={clsx(
-        'settings-menu dropdown-content no-triangle',
-        'z-20 mt-2 max-w-[90vw] shadow-2xl',
-      )}
-      onCancel={() => setIsDropdownOpen?.(false)}
-    >
+    <>
       {user ? (
         <MenuItem
           label={
@@ -489,7 +482,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
       </MenuItem>
       <hr aria-hidden='true' className='border-base-200 my-1' />
       <MenuItem label={_('About Cozy Reader')} onClick={showAboutReadest} />
-    </Menu>
+    </>
   );
 };
 

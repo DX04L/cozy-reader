@@ -42,7 +42,7 @@ test.describe('Library page', () => {
     await expect(library.bookCards()).toHaveCount(1);
     await page.goto('/library?view=list');
 
-    await page.getByRole('button', { name: 'View Menu' }).click();
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Bookshelves', exact: true }).click();
     await page.locator('[data-bookshelf-tab="default"]').click();
     const settings = page.getByRole('region', { name: 'Bookshelf settings' });

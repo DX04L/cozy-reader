@@ -1,6 +1,6 @@
 import { bookDataStoreHooks } from '@/__tests__/helpers/book-data-store-mock';
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi, onTestFinished } from 'vitest';
 import {
   act,
   cleanup,
@@ -1022,6 +1022,9 @@ describe('TTSPlayerSheet', () => {
   });
 
   test('a voice row names its gender and language, and premium voices the plan', async () => {
+    // Language names follow the UI language, which defaults to zh-TW.
+    localStorage.setItem('i18nextLng', 'en');
+    onTestFinished(() => localStorage.removeItem('i18nextLng'));
     const groups = [
       {
         id: 'readest-tts',
