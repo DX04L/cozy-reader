@@ -3,8 +3,6 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { FaChevronDown, FaSearch } from 'react-icons/fa';
 import { MdClose, MdHistory, MdManageSearch } from 'react-icons/md';
 import { PiPlus } from 'react-icons/pi';
-import { PiSelectionAll, PiSelectionAllFill } from 'react-icons/pi';
-import { PiDotsThreeCircle } from 'react-icons/pi';
 import { MdOutlineMenu } from 'react-icons/md';
 import { IoMdCloseCircle } from 'react-icons/io';
 import { useMediaQuery } from 'react-responsive';
@@ -29,9 +27,8 @@ import {
   loadLibrarySearchHistory,
   removeLibrarySearchHistory,
 } from '../utils/searchHistory';
-import SettingsMenu from './SettingsMenu';
+import LibraryMenu from './LibraryMenu';
 import LibrarySearchOptionsMenu from './LibrarySearchOptionsMenu';
-import ViewMenu from './ViewMenu';
 
 interface LibraryHeaderProps {
   /** Opens the home side panel on narrow screens, where it is hidden. */
@@ -174,39 +171,22 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   const windowButtonVisible = appService?.hasWindowBar && !isTrafficLightVisible;
   const currentBooksCount = currentBookshelf.length;
 
-  const bookActions = (
-    <>
-      <button
-        type='button'
-        id={importButtonId}
-        aria-label={_('Import Books')}
-        aria-haspopup='menu'
-        aria-expanded={importMenuAnchor?.id === importButtonId}
-        title={_('Import Books')}
-        className={clsx(
-          'exclude-title-bar-mousedown touch-target flex h-6 min-h-6 w-6 shrink-0 items-center justify-center rounded-full p-0 bg-transparent! focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
-          compact ? 'h-11 min-h-11 w-11' : searchQuery && 'max-[361px]:hidden',
-        )}
-        onClick={(event) => onImport(event.currentTarget)}
-      >
-        <PiPlus role='none' className='m-0.5 h-5 w-5' />
-      </button>
-      <button
-        onClick={onToggleSelectMode}
-        aria-label={_('Select Books')}
-        title={_('Select Books')}
-        className={clsx(
-          'touch-target focus-visible:ring-base-content/15 flex items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2',
-          compact ? 'h-11 min-h-11 w-11' : 'ms-3 h-8 min-h-8 w-8',
-        )}
-      >
-        {isSelectMode ? (
-          <PiSelectionAllFill role='none' className='text-base-content/60 h-6 w-6' />
-        ) : (
-          <PiSelectionAll role='none' className='text-base-content/60 h-6 w-6' />
-        )}
-      </button>
-    </>
+  const importButton = (
+    <button
+      type='button'
+      id={importButtonId}
+      aria-label={_('Import Books')}
+      aria-haspopup='menu'
+      aria-expanded={importMenuAnchor?.id === importButtonId}
+      title={_('Import Books')}
+      className={clsx(
+        'exclude-title-bar-mousedown touch-target flex h-6 min-h-6 w-6 shrink-0 items-center justify-center rounded-full p-0 bg-transparent! focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+        compact ? 'h-11 min-h-11 w-11' : searchQuery && 'max-[361px]:hidden',
+      )}
+      onClick={(event) => onImport(event.currentTarget)}
+    >
+      <PiPlus role='none' className='m-0.5 h-5 w-5' />
+    </button>
   );
 
   if (!insets) return null;
@@ -251,37 +231,21 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
         <span className='whitespace-nowrap text-sm font-semibold md:text-[22px]'>Cozy Reader</span>
       </div>
       {compact && (
-        <>
-          <button
-            ref={searchToggleRef}
-            type='button'
-            aria-label={_('Search')}
-            title={_('Search')}
-            aria-expanded={searchOpen}
-            aria-controls={searchRowId}
-            onClick={() => {
-              if (searchOpen) setHistoryOpen(false);
-              setSearchOpen((open) => !open);
-            }}
-            className='exclude-title-bar-mousedown btn btn-ghost ms-auto h-11 min-h-11 w-11 shrink-0 p-0'
-          >
-            <FaSearch size={18} />
-          </button>
-          {onToggleSidePanel && (
-            <button
-              type='button'
-              ref={sidePanelToggleRef}
-              aria-label={_('Toggle Sidebar')}
-              title={_('Toggle Sidebar')}
-              aria-expanded={sidePanelOpen}
-              aria-controls='library-home-panel'
-              onClick={onToggleSidePanel}
-              className='exclude-title-bar-mousedown btn btn-ghost h-11 min-h-11 w-11 shrink-0 p-0'
-            >
-              <SidePanelIcon side={isRtl ? 'right' : 'left'} />
-            </button>
-          )}
-        </>
+        <button
+          ref={searchToggleRef}
+          type='button'
+          aria-label={_('Search')}
+          title={_('Search')}
+          aria-expanded={searchOpen}
+          aria-controls={searchRowId}
+          onClick={() => {
+            if (searchOpen) setHistoryOpen(false);
+            setSearchOpen((open) => !open);
+          }}
+          className='exclude-title-bar-mousedown btn btn-ghost ms-auto h-11 min-h-11 w-11 shrink-0 p-0'
+        >
+          <FaSearch size={18} />
+        </button>
       )}
       <div
         className={
@@ -377,8 +341,8 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                   : compact
                     ? 'pe-10'
                     : searchQuery
-                      ? 'pe-40 max-[361px]:pe-28'
-                      : 'pe-32',
+                      ? 'pe-28'
+                      : 'pe-20',
                 'bg-base-300/45 border-0',
                 'font-sans text-sm font-light md:text-base',
                 'placeholder:text-base-content/50 truncate',
@@ -436,7 +400,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                     searchQuery && 'max-[361px]:hidden',
                   )}
                 ></span>
-                {bookActions}
+                {importButton}
               </>
             )}
           </div>
@@ -514,8 +478,22 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
         </div>
         {compact && searchTarget !== 'text' && (
           <div className='exclude-title-bar-mousedown flex shrink-0 items-center'>
-            {bookActions}
+            {importButton}
           </div>
+        )}
+        {compact && onToggleSidePanel && (
+          <button
+            type='button'
+            ref={sidePanelToggleRef}
+            aria-label={_('Toggle Sidebar')}
+            title={_('Toggle Sidebar')}
+            aria-expanded={sidePanelOpen}
+            aria-controls='library-home-panel'
+            onClick={onToggleSidePanel}
+            className='exclude-title-bar-mousedown btn btn-ghost h-11 min-h-11 w-11 shrink-0 p-0'
+          >
+            <SidePanelIcon side={isRtl ? 'right' : 'left'} />
+          </button>
         )}
         {isSelectMode ? (
           <div
@@ -551,19 +529,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
             )}
           >
             <Dropdown
-              label={_('View Menu')}
-              className='exclude-title-bar-mousedown dropdown-bottom dropdown-end'
-              buttonClassName={
-                compact
-                  ? 'btn btn-ghost h-11 min-h-11 w-11 p-0'
-                  : 'btn btn-ghost h-8 min-h-8 w-8 p-0'
-              }
-              toggleButton={<PiDotsThreeCircle role='none' size={iconSize18} />}
-            >
-              <ViewMenu />
-            </Dropdown>
-            <Dropdown
-              label={_('Settings Menu')}
+              label={_('Menu')}
               className='exclude-title-bar-mousedown dropdown-bottom dropdown-end'
               buttonClassName={
                 compact
@@ -572,7 +538,10 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
               }
               toggleButton={<MdOutlineMenu role='none' size={iconSize18} />}
             >
-              <SettingsMenu onPullLibrary={onPullLibrary} />
+              <LibraryMenu
+                onSelectBooks={searchTarget === 'text' ? undefined : onToggleSelectMode}
+                onPullLibrary={onPullLibrary}
+              />
             </Dropdown>
             {appService?.hasWindowBar && (
               <WindowButtons

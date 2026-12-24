@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DropdownProvider } from '@/context/DropdownContext';
 import LibraryHeader from '@/app/library/components/LibraryHeader';
 
 const startDragging = vi.fn().mockResolvedValue(undefined);
@@ -57,22 +58,24 @@ vi.mock('@/app/library/components/ViewMenu', () => ({ default: () => null }));
 
 const renderHeader = (isSelectMode: boolean, onToggleSelectMode = vi.fn()) =>
   render(
-    <LibraryHeader
-      isSelectMode={isSelectMode}
-      isSelectAll={false}
-      onPullLibrary={vi.fn()}
-      onImport={vi.fn()}
-      importMenuAnchor={null}
-      onToggleSelectMode={onToggleSelectMode}
-      onSelectAll={vi.fn()}
-      onDeselectAll={vi.fn()}
-      searchQuery=''
-      searchTarget='books'
-      searchConfig={{} as never}
-      onSearchConfigChange={vi.fn()}
-      onSearchQueryChange={vi.fn()}
-      onSearchTargetChange={vi.fn()}
-    />,
+    <DropdownProvider>
+      <LibraryHeader
+        isSelectMode={isSelectMode}
+        isSelectAll={false}
+        onPullLibrary={vi.fn()}
+        onImport={vi.fn()}
+        importMenuAnchor={null}
+        onToggleSelectMode={onToggleSelectMode}
+        onSelectAll={vi.fn()}
+        onDeselectAll={vi.fn()}
+        searchQuery=''
+        searchTarget='books'
+        searchConfig={{} as never}
+        onSearchConfigChange={vi.fn()}
+        onSearchQueryChange={vi.fn()}
+        onSearchTargetChange={vi.fn()}
+      />
+    </DropdownProvider>,
   );
 
 const pressHeader = async (header: Element) => {
@@ -93,7 +96,8 @@ describe('LibraryHeader window drag (#6917)', () => {
     vi.stubGlobal('innerWidth', 390);
     const toggle = vi.fn();
     const { getByRole } = renderHeader(false, toggle);
-    fireEvent.click(getByRole('button', { name: 'Select Books' }));
+    fireEvent.click(getByRole('button', { name: 'Menu' }));
+    fireEvent.click(getByRole('menuitem', { name: 'Select Books' }));
     expect(toggle).toHaveBeenCalledOnce();
   });
 

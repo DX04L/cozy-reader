@@ -24,7 +24,6 @@ import { navigateToLibrary } from '@/utils/nav';
 import NumberInput from '@/components/settings/NumberInput';
 import MenuItem from '@/components/MenuItem';
 import ReadingLookControls from './ReadingLookControls';
-import Menu from '@/components/Menu';
 import SortPriorityList from './SortPriorityList';
 import { ensureLibraryGroupByType } from '../utils/libraryUtils';
 
@@ -32,11 +31,12 @@ interface ViewMenuProps {
   setIsDropdownOpen?: (isOpen: boolean) => void;
 }
 
+/** View options section of the library menu; the caller provides the Menu. */
 const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
   const _ = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { envConfig, appService } = useEnv();
+  const { envConfig } = useEnv();
   const { settings } = useSettingsStore();
 
   const viewMode = searchParams?.get('view') || settings.libraryViewMode;
@@ -216,70 +216,67 @@ const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
   };
 
   return (
-    <Menu
-      className='view-menu dropdown-content no-triangle z-20 mt-2 shadow-2xl'
-      style={{ marginRight: appService?.isMobile || window.innerWidth < 640 ? '-40px' : 0 }}
-      onCancel={() => setIsDropdownOpen?.(false)}
-    >
-      <ReadingLookControls />
-      <hr aria-hidden='true' className='border-base-200 my-1' />
+    <>
       <MenuItem
         label={_('Bookshelves')}
-        buttonClass='min-h-11'
         onClick={() => {
           eventDispatcher.dispatch('show-bookshelves');
           setIsDropdownOpen?.(false);
         }}
         transient
       />
-      <hr aria-hidden='true' className='border-base-200 my-1' />
-      {/* View Mode */}
-      {viewOptions.map((option) => (
-        <MenuItem
-          key={option.value}
-          label={option.label}
-          buttonClass='min-h-8 py-1!'
-          toggled={viewMode === option.value}
-          onClick={() => handleSetViewMode(option.value as LibraryLayoutType)}
-          transient
-        />
-      ))}
+      <MenuItem label={_('Appearance')}>
+        <ReadingLookControls />
+      </MenuItem>
 
-      {/* Columns */}
-      <hr aria-hidden='true' className='border-base-200 my-1' />
-      <MenuItem
-        label={_('Columns')}
-        buttonClass='min-h-8 py-1!'
-        labelClass='text-sm sm:text-xs'
-        disabled
-      />
-      <MenuItem
-        label={_('Auto')}
-        buttonClass='min-h-10 py-2!'
-        toggled={autoColumns}
-        disabled={viewMode === 'list'}
-        siblings={
-          <NumberInput
-            className='h-10! p-0! pe-1! ps-0!'
-            inputClassName={`p-0! text-center text-base sm:text-sm w-10! h-6! pe-0! ${autoColumns ? 'opacity-50' : ''}`}
-            label={''}
-            value={columns}
-            disabled={viewMode === 'list'}
-            onChange={handleSetColumns}
-            min={window.innerWidth < 640 ? 1 : window.innerWidth < 1024 ? 2 : 3}
-            max={window.innerWidth < 640 ? 4 : window.innerWidth < 1024 ? 6 : 12}
+      {/* View Mode and Columns - Collapsible */}
+      <MenuItem label={_('Layout')}>
+        <div className='ms-0 flex flex-col ps-0 before:hidden'>
+          {viewOptions.map((option) => (
+            <MenuItem
+              key={option.value}
+              label={option.label}
+              buttonClass='min-h-8 py-1!'
+              toggled={viewMode === option.value}
+              onClick={() => handleSetViewMode(option.value as LibraryLayoutType)}
+              transient
+            />
+          ))}
+
+          <hr aria-hidden='true' className='border-base-200 my-1' />
+          <MenuItem
+            label={_('Columns')}
+            buttonClass='min-h-8 py-1!'
+            labelClass='text-sm sm:text-xs'
+            disabled
           />
-        }
-        onClick={() => handleToggleAutoColumns()}
-      />
+          <MenuItem
+            label={_('Auto')}
+            buttonClass='min-h-10 py-2!'
+            toggled={autoColumns}
+            disabled={viewMode === 'list'}
+            siblings={
+              <NumberInput
+                className='h-10! p-0! pe-1! ps-0!'
+                inputClassName={`p-0! text-center text-base sm:text-sm w-10! h-6! pe-0! ${autoColumns ? 'opacity-50' : ''}`}
+                label={''}
+                value={columns}
+                disabled={viewMode === 'list'}
+                onChange={handleSetColumns}
+                min={window.innerWidth < 640 ? 1 : window.innerWidth < 1024 ? 2 : 3}
+                max={window.innerWidth < 640 ? 4 : window.innerWidth < 1024 ? 6 : 12}
+              />
+            }
+            onClick={() => handleToggleAutoColumns()}
+          />
+        </div>
+      </MenuItem>
 
       {/* Group By - Collapsible */}
-      <hr aria-hidden='true' className='border-base-200 my-1' />
       <MenuItem
         label={_('Group by...')}
         detailsOpen={settings.libraryGroupByExpanded}
         onDetailsToggle={(open) => saveSysSettings(envConfig, 'libraryGroupByExpanded', open)}
-        buttonClass='py-1!'
       >
         <ul className='ms-0 flex flex-col ps-0 before:hidden'>
           {groupByOptions.map((option) => (
@@ -296,12 +293,10 @@ const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
       </MenuItem>
 
       {/* Sort By - Unified Priority List */}
-      <hr aria-hidden='true' className='border-base-200 my-1' />
       <MenuItem
         label={_('Sort by...')}
         detailsOpen={settings.librarySortByExpanded}
         onDetailsToggle={(open) => saveSysSettings(envConfig, 'librarySortByExpanded', open)}
-        buttonClass='py-1!'
       >
         <div className='ms-0 flex flex-col ps-0 before:hidden'>
           <MenuItem
@@ -322,7 +317,7 @@ const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
           />
         </div>
       </MenuItem>
-    </Menu>
+    </>
   );
 };
 

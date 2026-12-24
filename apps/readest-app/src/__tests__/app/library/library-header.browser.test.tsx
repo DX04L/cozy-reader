@@ -4,7 +4,7 @@ import { page } from 'vitest/browser';
 import { useState } from 'react';
 import { useThemeStore } from '@/store/themeStore';
 import { DropdownProvider } from '@/context/DropdownContext';
-import Menu from '@/components/Menu';
+import MenuItem from '@/components/MenuItem';
 import LibraryHeader from '@/app/library/components/LibraryHeader';
 import { DEFAULT_BOOK_SEARCH_CONFIG } from '@/services/constants';
 import { addLibrarySearchHistory } from '@/app/library/utils/searchHistory';
@@ -23,17 +23,10 @@ vi.mock('@/hooks/useTrafficLight', () => ({
 }));
 vi.mock('@/hooks/useShortcuts', () => ({ default: () => {} }));
 vi.mock('@/app/library/components/SettingsMenu', () => ({
-  default: () => <Menu className='settings-menu dropdown-content no-triangle mt-2'>Settings</Menu>,
+  default: () => <MenuItem label='Settings' />,
 }));
 vi.mock('@/app/library/components/ViewMenu', () => ({
-  default: () => (
-    <Menu
-      className='view-menu dropdown-content no-triangle mt-2'
-      style={{ marginRight: window.innerWidth < 640 ? '-40px' : 0 }}
-    >
-      View
-    </Menu>
-  ),
+  default: () => <MenuItem label='Layout' />,
 }));
 await import('@/styles/globals.css');
 const noop = () => {};
@@ -159,10 +152,12 @@ describe('library search actions', () => {
         const { queryByRole, getByRole } = renderHeader('Dune', 'books', clear, select);
         expect(queryByRole('button', { name: 'Import Books' })).toBeTruthy();
         const clearBounds = getByRole('button', { name: 'Clear Search' }).getBoundingClientRect();
-        const selectBounds = getByRole('button', { name: 'Select Books' }).getBoundingClientRect();
-        expect(clearBounds.top).toBeGreaterThanOrEqual(selectBounds.bottom);
-        await page.getByRole('button', { name: 'Select Books' }).click();
+        const menuBounds = getByRole('button', { name: 'Menu' }).getBoundingClientRect();
+        expect(clearBounds.top).toBeGreaterThanOrEqual(menuBounds.bottom);
+        await page.getByRole('button', { name: 'Menu', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Select Books' }).click();
         expect(select).toHaveBeenCalledOnce();
+        expect(queryByRole('menuitem', { name: 'Select Books' })).toBeNull();
         await page.getByRole('button', { name: 'Search', exact: true }).click();
         await page.getByRole('button', { name: 'Clear Search' }).click();
         expect(clear).toHaveBeenCalledWith('');
@@ -192,60 +187,68 @@ describe('library search actions', () => {
           expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
         });
       }
-      it(`centers Select Books between Import and the input end at ${width}px in ${dir}`, async () => {
-        await page.viewport(width, 900);
-        document.documentElement.dir = dir;
-        const { getByRole } = renderHeader();
-        const input = getByRole('textbox').getBoundingClientRect();
-        const plusButton = getByRole('button', { name: 'Import Books' });
-        const selectButton = getByRole('button', { name: 'Select Books' });
-        const plus = plusButton.getBoundingClientRect();
-        const select = selectButton.getBoundingClientRect();
-        const plusCenter = (plus.left + plus.right) / 2;
-        const selectCenter = (select.left + select.right) / 2;
-        if (width >= 768) {
-          expect(selectCenter).toBeCloseTo(
-            (plusCenter + (dir === 'ltr' ? input.right : input.left)) / 2,
-            0,
-          );
-        } else {
-          expect(select.bottom).toBeLessThanOrEqual(input.top);
-        }
-        const plusHitWidth = Number.parseFloat(getComputedStyle(plusButton, '::before').width);
-        const selectHitWidth = Number.parseFloat(getComputedStyle(selectButton, '::before').width);
-        expect(selectHitWidth).toBeGreaterThanOrEqual(44);
-        expect(Math.abs(selectCenter - plusCenter)).toBeGreaterThanOrEqual(
-          (plusHitWidth + selectHitWidth) / 2,
-        );
-      });
     }
   }
 });
 
 it.each([
-  390, 627,
-])('matches mobile menu gaps and dismisses outside taps at %ipx', async (width) => {
+  320, 390, 627,
+])('shows one row of search, import, sidebar and menu at %ipx', async (width) => {
   await page.viewport(width, 900);
-  const { container, getByRole } = renderHeader();
-  const gaps: number[] = [];
-  for (const [label, selector] of [
-    ['View Menu', '.view-menu'],
-    ['Settings Menu', '.settings-menu'],
-  ]) {
-    const toggle = getByRole('button', { name: label });
-    fireEvent.click(toggle);
-    const menu = container.querySelector(selector!) as HTMLElement;
-    const overlay = container.querySelector('.overlay') as HTMLElement;
-    gaps.push(menu.getBoundingClientRect().top - toggle.getBoundingClientRect().bottom);
-    expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-    expect(menu.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
-    expect(getComputedStyle(overlay).position).toBe('fixed');
-    const outside = document.elementFromPoint(16, 880) as HTMLElement;
-    expect(outside).toBe(overlay);
-    fireEvent.click(outside);
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  for (const dir of ['ltr', 'rtl']) {
+    document.documentElement.dir = dir;
+    const { container, getByText } = renderHeader('', 'books', noop, noop, false, true);
+    const buttons = [...container.querySelectorAll<HTMLElement>('.titlebar button')].filter(
+      (button) => button.getClientRects().length > 0,
+    );
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Search',
+      'Import Books',
+      'Toggle Sidebar',
+      'Menu',
+    ]);
+    const brand = getByText('Cozy Reader').getBoundingClientRect();
+    const bounds = buttons.map((button) => button.getBoundingClientRect());
+    for (const [index, box] of bounds.entries()) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.top).toBe(bounds[0]!.top);
+      const previous = bounds[index - 1] ?? brand;
+      if (dir === 'ltr') expect(box.left).toBeGreaterThanOrEqual(previous.right);
+      else expect(box.right).toBeLessThanOrEqual(previous.left);
+    }
+    expect(container.querySelector('.titlebar')!.getBoundingClientRect().height).toBeLessThan(60);
+    cleanup();
   }
-  expect(gaps[0]).toBe(gaps[1]);
+});
+
+it.each([
+  390, 627, 1200,
+])('opens one menu on screen and dismisses it on an outside tap at %ipx', async (width) => {
+  await page.viewport(width, 900);
+  const { container, getByRole, queryByRole } = renderHeader();
+  const toggle = getByRole('button', { name: 'Menu' });
+  fireEvent.click(toggle);
+  for (const name of ['Select Books', 'Layout', 'Settings']) {
+    expect(getByRole('menuitem', { name })).toBeTruthy();
+  }
+  const menu = container.querySelector('.settings-menu')!.getBoundingClientRect();
+  expect(menu.top).toBeGreaterThanOrEqual(toggle.getBoundingClientRect().bottom);
+  expect(menu.right).toBeLessThanOrEqual(width);
+  expect(menu.left).toBeGreaterThanOrEqual(0);
+  const overlay = container.querySelector('.overlay') as HTMLElement;
+  expect(document.elementFromPoint(16, 880)).toBe(overlay);
+  fireEvent.click(overlay);
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  expect(queryByRole('menuitem', { name: 'Settings' })).toBeNull();
+});
+
+it('leaves book selection out of the menu during full text search', async () => {
+  await page.viewport(390, 900);
+  const { getByRole, queryByRole } = renderHeader('Dune', 'text');
+  fireEvent.click(getByRole('button', { name: 'Menu' }));
+  expect(getByRole('menuitem', { name: 'Settings' })).toBeTruthy();
+  expect(queryByRole('menuitem', { name: 'Select Books' })).toBeNull();
 });
 
 it('shows the Cozy Reader wordmark and swaps the logo with the active theme', async () => {
