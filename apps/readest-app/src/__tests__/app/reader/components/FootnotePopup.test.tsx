@@ -307,6 +307,8 @@ describe('FootnotePopup Word Lens hints', () => {
     hoisted.handlers.length = 0;
     hoisted.onLinkClick.current = null;
     hoisted.wordLensEnabled = true;
+    // The app defaults to zh-TW, which has no hints for English text here.
+    localStorage.setItem('i18nextLng', 'en');
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -326,6 +328,7 @@ describe('FootnotePopup Word Lens hints', () => {
   afterEach(async () => {
     hoisted.wordLensEnabled = false;
     vi.unstubAllGlobals();
+    localStorage.removeItem('i18nextLng');
     await setVocabulary(hoisted.vocabulary);
   });
 
