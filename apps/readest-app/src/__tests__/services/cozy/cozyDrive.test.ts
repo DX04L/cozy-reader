@@ -81,7 +81,7 @@ test('a failed renewal ends the connection only when Microsoft refuses it', asyn
 test('a book is read from the address Graph gives, without sending the access token there', async () => {
   saveOneDriveGrant('ann', tokens());
   fetchMock.mockImplementation(async (url) =>
-    url.startsWith('https://graph.microsoft.com')
+    new URL(url).host === 'graph.microsoft.com'
       ? Response.json({ '@microsoft.graph.downloadUrl': 'https://files.example/one' })
       : new Response('book'),
   );
@@ -94,7 +94,7 @@ test('a book is still read when that address is missing or refused', async () =>
   saveOneDriveGrant('ann', tokens());
   for (const address of [undefined, 'https://files.example/one']) {
     fetchMock.mockImplementation(async (url) => {
-      if (url.startsWith('https://files.example')) return new Response(null, { status: 401 });
+      if (new URL(url).host === 'files.example') return new Response(null, { status: 401 });
       if (url.endsWith(':/content')) return new Response('book');
       return Response.json({ '@microsoft.graph.downloadUrl': address });
     });
