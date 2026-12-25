@@ -19,7 +19,7 @@ import {
 } from '@/services/cozyAccount';
 import { cozyFirebase } from '@/services/cozyFirebase';
 import { enterProfile, isNewProfile, pageProfileId } from '@/services/cozyProfile';
-import { clearCozyDriveGrant, isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
+import { clearCozyDriveGrants, isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
 import CozyDriveChooser from './CozyDriveChooser';
 
 // A fixed list, so a crafted sign-in link cannot send anyone to another site.
@@ -109,7 +109,7 @@ export default function CozyPrivateAuthPanel() {
   const signOut = async () => {
     try {
       await signOutOfCozy();
-      clearCozyDriveGrant();
+      clearCozyDriveGrants();
       enterProfile('');
       window.location.assign('/auth');
     } catch {
@@ -162,7 +162,9 @@ export default function CozyPrivateAuthPanel() {
               {_('Signed in as {{email}}', { email: account.email })}
             </p>
             {/* Shown once this page holds the account's own data; until then it reloads. */}
-            {pageProfileId() === account.uid && loaded && <CozyDriveChooser onConnected={leave} />}
+            {pageProfileId() === account.uid && loaded && (
+              <CozyDriveChooser returnPath={returnPath()} onConnected={leave} />
+            )}
             <button type='button' className='btn btn-outline w-full' onClick={leave}>
               {_('Go to Library')}
             </button>

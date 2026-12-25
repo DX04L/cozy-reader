@@ -11,6 +11,11 @@ Cozy Reader signs people in with Google through its own Firebase project.
 
 - The Drive button uses the same Google login, so it needs only the Google Drive API enabled in the
   Google Cloud project behind Firebase, and the `drive.file` scope on its consent screen.
+- The OneDrive button needs an app registration of its own in Microsoft Entra: any organization and
+  personal accounts, with `https://<this site>/onedrive-callback` as a single-page application
+  redirect URI and no client secret. Its public Application (client) ID goes in
+  `NEXT_PUBLIC_MICROSOFT_CLIENT_ID` in the same workflow; while that is empty, OneDrive is shown as
+  coming soon. The app sees only its own folder, `Apps/Cozy Reader`.
 - Logins from trusted sites need the Worker secret `COZY_FIREBASE_SERVICE_ACCOUNT` (the whole JSON
   key of the Firebase Admin service account). Without it those logins are refused and people sign in
   with Google as usual. Never commit it.

@@ -67,7 +67,7 @@ import ICloudForm from './integrations/ICloudForm';
 import S3Form from './integrations/S3Form';
 import { isCozyPrivateMode } from '@/services/cozyPrivacy';
 import { useCozyAccount } from '@/hooks/useCozyAccount';
-import { isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
+import { cozyDriveStatus } from '@/services/sync/providers/cozy/cozyDriveStatus';
 import { persistCloudProviderEnabled } from './integrations/cloudSync';
 import {
   canToggleCloudProvider,
@@ -791,13 +791,7 @@ const IntegrationsPanel: React.FC = () => {
               <IntegrationRow
                 icon={RiCloudFill}
                 title='Cozy Reader'
-                status={
-                  !cozyAccount
-                    ? _('Not signed in')
-                    : isCozyDriveReady()
-                      ? _('Google Drive connected')
-                      : _('Google Drive not connected')
-                }
+                status={cozyAccount ? cozyDriveStatus(_) : _('Not signed in')}
                 onClick={() => window.location.assign('/auth')}
               />
             )}

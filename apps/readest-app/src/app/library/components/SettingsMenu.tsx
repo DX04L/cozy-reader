@@ -20,7 +20,7 @@ import { setCacheManagerDialogVisible } from '@/app/library/components/CacheMana
 import { setRecentlyDeletedDialogVisible } from '@/app/library/components/RecentlyDeletedWindow';
 import { useAuth } from '@/context/AuthContext';
 import { useCozyAccount } from '@/hooks/useCozyAccount';
-import { isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
+import { cozyDriveStatus } from '@/services/sync/providers/cozy/cozyDriveStatus';
 import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useQuotaStats } from '@/hooks/useQuotaStats';
@@ -362,13 +362,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
         <MenuItem
           label={cozyAccount ? cozyAccount.name : _('Sign In')}
           Icon={cozyAccount ? PiUserCircleCheck : PiUserCircle}
-          description={
-            cozyAccount
-              ? isCozyDriveReady()
-                ? _('Google Drive connected')
-                : _('Google Drive not connected')
-              : undefined
-          }
+          description={cozyAccount ? cozyDriveStatus(_) : undefined}
           onClick={handleUserLogin}
         ></MenuItem>
       )}

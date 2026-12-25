@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "4ac9967369371e7519cea709c6c7017fcef0bfb3",
+  "source": "3fc3d22982161d1da452cfd060c524fe17304832",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-25 Fix the Read tab crash and the Bible going missing from new accounts."
+  "requested": "2026-12-25 Connect OneDrive for book files and notes."
 }

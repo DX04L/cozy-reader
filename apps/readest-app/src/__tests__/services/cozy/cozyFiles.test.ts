@@ -58,11 +58,14 @@ const sdk = {
 };
 
 const driveFiles = new Map<string, ArrayBuffer>();
+const oneDriveFiles = new Map<string, ArrayBuffer>();
 let connected = true;
+let active: 'gdrive' | 'onedrive' = 'gdrive';
+let microsoftAccount = 'ann@outlook.example';
 const need = () => {
-  if (!connected) throw new FileSyncError('Google Drive is not connected', 'NETWORK');
+  if (!connected) throw new FileSyncError('The drive is not connected', 'NETWORK');
 };
-const drive = {
+const driveOver = (driveFiles: Map<string, ArrayBuffer>) => ({
   readBinary: async (path: string) => {
     need();
     return driveFiles.get(path) ?? null;
@@ -75,15 +78,19 @@ const drive = {
     need();
     for (const key of driveFiles.keys()) if (key.startsWith(`${path}/`)) driveFiles.delete(key);
   },
-};
+});
 const onConfigWritten = vi.fn();
 const create = () =>
   createCozyFiles({
     sdk: sdk as never,
     db: {} as never,
     uid: 'ann',
-    drive,
-    isDriveReady: () => connected,
+    drives: {
+      active: () => active,
+      isReady: () => connected,
+      owner: (kind) => (kind === 'onedrive' ? microsoftAccount : null),
+      open: (kind) => driveOver(kind === 'onedrive' ? oneDriveFiles : driveFiles),
+    },
     onConfigWritten,
   });
 const bytes = (size: number, fill = 7) => new Uint8Array(size).fill(fill).buffer;
@@ -93,7 +100,10 @@ const DRIVE_BOOK = '/Cozy Reader/Books/My Book [01234567]/My Book.epub';
 beforeEach(() => {
   documents.clear();
   driveFiles.clear();
+  oneDriveFiles.clear();
   connected = true;
+  active = 'gdrive';
+  microsoftAccount = 'ann@outlook.example';
   onConfigWritten.mockClear();
 });
 
@@ -181,4 +191,34 @@ test('a book added again is not deleted by its old trash entry', async () => {
   await files.writeBinary(`${BOOK}/My Book.epub`, bytes(6));
   await files.emptyTrash();
   expect(driveFiles.has(DRIVE_BOOK)).toBe(true);
+});
+
+test('after changing drives, new files go to the new one and earlier ones still open', async () => {
+  const files = create();
+  await files.writeBinary(`${BOOK}/My Book.epub`, bytes(5));
+  active = 'onedrive';
+  await files.writeBinary('/Readest/books/fedcba9876543210/Other.epub', bytes(6));
+  expect([...oneDriveFiles.keys()]).toEqual(['/Cozy Reader/Books/Other [fedcba98]/Other.epub']);
+  expect((await files.readBinary(`${BOOK}/My Book.epub`))!.byteLength).toBe(5);
+  expect(driveFiles.size).toBe(1);
+});
+
+test('a file sent again to the new drive is cleared from the old one only', async () => {
+  const files = create();
+  await files.writeBinary(`${BOOK}/My Book.epub`, bytes(5));
+  active = 'onedrive';
+  await files.writeBinary(`${BOOK}/My Book.epub`, bytes(6));
+  await files.emptyTrash();
+  expect(driveFiles.size).toBe(0);
+  expect((await files.readBinary(`${BOOK}/My Book.epub`))!.byteLength).toBe(6);
+});
+
+test('another Microsoft account does not make the books count as deleted', async () => {
+  active = 'onedrive';
+  const files = create();
+  await files.writeBinary(`${BOOK}/My Book.epub`, bytes(5));
+  oneDriveFiles.clear();
+  microsoftAccount = 'work@company.example';
+  await expect(files.readBinary(`${BOOK}/My Book.epub`)).rejects.toMatchObject({ code: 'NETWORK' });
+  expect(await files.head(`${BOOK}/My Book.epub`)).not.toBeNull();
 });

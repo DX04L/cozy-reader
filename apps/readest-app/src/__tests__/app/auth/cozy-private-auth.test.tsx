@@ -28,8 +28,9 @@ const profile = vi.hoisted(() => ({
 vi.mock('@/services/cozyProfile', () => profile);
 vi.mock('@/services/sync/providers/cozy/cozyDrive', () => ({
   isCozyDriveReady: () => false,
-  clearCozyDriveGrant: () => {},
+  clearCozyDriveGrants: () => {},
 }));
+vi.mock('@/app/auth/components/CozyDriveChooser', () => ({ default: () => null }));
 vi.mock('@/context/EnvContext', () => {
   const envConfig = { getAppService: async () => ({ loadLibraryBooks: async () => signIn.books }) };
   return { useEnv: () => ({ envConfig }) };

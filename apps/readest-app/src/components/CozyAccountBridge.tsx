@@ -59,9 +59,12 @@ export default function CozyAccountBridge() {
     void eventDispatcher.dispatch('toast', {
       type: 'info',
       timeout: 6000,
-      message: _('{{count}} book(s) will be saved once you connect Google Drive in your account.', {
-        count: booksWaiting,
-      }),
+      message: _(
+        '{{count}} book(s) will be saved once you connect your cloud drive in your account.',
+        {
+          count: booksWaiting,
+        },
+      ),
     });
   }, [uid, booksWaiting, _]);
 
