@@ -4,9 +4,8 @@ import BookshelvesDialog from './components/BookshelvesDialog';
 import HomeSidePanel, { type HomeView } from './components/HomeSidePanel';
 import ReadingPlanView, { usePlanSummary } from './components/ReadingPlanView';
 import { BUNDLED_BIBLES } from '@/services/readingPlan/templates';
-import { getTranslation } from '@/services/bible/translations';
 import {
-  isBundledCuvFile,
+  bibleSeedStep,
   isManagedBible,
   readBibleSeedMarkers,
   visibleBibleLibrary,
@@ -266,6 +265,11 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     [libraryBooks, bibleSeeds],
   );
   useEffect(() => setBibleSeeds(readBibleSeedMarkers()), []);
+  // One array per library: Bookshelf updates this page whenever its list changes identity.
+  const finishedBooks = React.useMemo(
+    () => displayBooks.filter((book) => book.readingStatus === 'finished'),
+    [displayBooks],
+  );
   const { selectFiles } = useFileSelector(appService, _);
   const { safeAreaInsets: insets, isRoundedWindow } = useThemeStore();
   const { clearBookData } = useBookDataStore();
@@ -975,7 +979,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
 
   useEffect(() => {
     if (demoBooks.length > 0 && libraryLoaded) {
-      const newLibrary = [...libraryBooks];
+      // Read now, not at render: the Bible may have been added while these downloaded.
+      const newLibrary = [...useLibraryStore.getState().library];
       for (const book of demoBooks) {
         const idx = newLibrary.findIndex((b) => b.hash === book.hash);
         if (idx === -1) {
@@ -1478,16 +1483,19 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     return groupBy === LibraryGroupByType.Group ? searchParams?.get('group') || '' : '';
   };
 
+  const markBibleSeeded = () => {
+    const bible = BUNDLED_BIBLES[0]!;
+    localStorage.setItem(bible.versionKey, String(bible.version));
+    setBibleSeeds(readBibleSeedMarkers());
+  };
+
   const importBundledBible = async () => {
     const bible = BUNDLED_BIBLES[0]!;
     const res = await fetch(`${bible.url}?v=${bible.version}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`Failed to fetch ${bible.url}: ${res.status}`);
     const file = new File([await res.blob()], bible.fileName, { type: 'application/epub+zip' });
     const result = await importBooks([{ file }], '', { silent: true });
-    if (result.importedCount) {
-      localStorage.setItem(bible.versionKey, String(bible.version));
-      setBibleSeeds(readBibleSeedMarkers());
-    }
+    if (result.importedCount) markBibleSeeded();
   };
 
   const handleImportBible = () => importBundledBible();
@@ -1498,15 +1506,9 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   useEffect(() => {
     if (!libraryLoaded || bibleSeedAttempted.current) return;
     bibleSeedAttempted.current = true;
-    const identifier = getTranslation('cuv')?.identifier;
-    if (
-      readBibleSeedMarkers().cuv ||
-      libraryBooks.some(
-        (book) =>
-          isBundledCuvFile(book) || (identifier && book.metadata?.identifier === identifier),
-      )
-    )
-      return;
+    const step = bibleSeedStep(libraryBooks);
+    if (step === 'mark') markBibleSeeded();
+    if (step !== 'import') return;
     importBundledBible().catch((error) => console.error('Bible seeding failed', error));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [libraryLoaded, libraryBooks]);
@@ -2315,11 +2317,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
               >
                 <DropIndicator />
                 <Bookshelf
-                  libraryBooks={
-                    homeView === 'finished'
-                      ? displayBooks.filter((b) => b.readingStatus === 'finished')
-                      : displayBooks
-                  }
+                  libraryBooks={homeView === 'finished' ? finishedBooks : displayBooks}
                   isSelectMode={isSelectMode}
                   isSelectAll={isSelectAll}
                   isSelectNone={isSelectNone}
