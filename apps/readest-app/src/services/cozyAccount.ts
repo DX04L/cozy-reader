@@ -1,7 +1,7 @@
 import type { User, UserCredential } from '@firebase/auth';
 import { cozyFirebase, cozyFirebaseConfig } from './cozyFirebase';
 import { aboutUrl } from './sync/providers/gdrive/driveRest';
-import { saveCozyDriveGrant, type CozyDriveKind } from './sync/providers/cozy/cozyDrive';
+import { saveGoogleDriveGrant, type CozyDriveKind } from './sync/providers/cozy/cozyDrive';
 
 export type CozyRole = 'user' | 'admin' | 'superuser';
 export type CozyAccount = {
@@ -172,6 +172,18 @@ export async function signInToCozyWithToken(token: string): Promise<CozyAccount>
   return signInWith(({ auth, authSdk }) => authSdk.signInWithCustomToken(auth, token));
 }
 
+/** Remembers which drive the account uses, so signing in elsewhere can skip that question. */
+export async function recordCozyDrive(drive: CozyDriveKind) {
+  const { auth, db, store } = await cozyFirebase();
+  await auth.authStateReady();
+  if (!auth.currentUser) throw new Error('signed out');
+  await store.updateDoc(store.doc(db, 'users', auth.currentUser.uid), {
+    drive,
+    lastLoginAt: store.serverTimestamp(),
+  });
+  if (current) publish({ ...current, drive });
+}
+
 /**
  * Asks Google for access to the files this app creates in the account's own Drive. Call from a
  * click, with cozyFirebase() already loaded. The access lasts about an hour.
@@ -179,7 +191,7 @@ export async function signInToCozyWithToken(token: string): Promise<CozyAccount>
 export async function connectCozyDrive(): Promise<void> {
   signingIn = true;
   try {
-    const { auth, authSdk, db, store } = await cozyFirebase();
+    const { auth, authSdk } = await cozyFirebase();
     const user = auth.currentUser;
     if (!user) throw new Error('signed out');
     const provider = new authSdk.GoogleAuthProvider();
@@ -195,13 +207,8 @@ export async function connectCozyDrive(): Promise<void> {
       throw new Error('refused');
     }
     if (!check.ok) throw new Error(`Google Drive ${check.status}`);
-    const drive = 'gdrive';
-    await store.updateDoc(store.doc(db, 'users', user.uid), {
-      drive,
-      lastLoginAt: store.serverTimestamp(),
-    });
-    saveCozyDriveGrant(user.uid, drive, token);
-    if (current) publish({ ...current, drive });
+    await recordCozyDrive('gdrive');
+    saveGoogleDriveGrant(user.uid, token);
   } catch (error) {
     const code = codeOf(error);
     let reason: CozyDriveError = 'failed';

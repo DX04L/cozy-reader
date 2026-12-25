@@ -55,7 +55,7 @@ export const useBookTransferActions = (
     !canSendBookFiles('cozy') &&
     getActiveFileSyncBackends(useSettingsStore.getState().settings).includes('cozy');
   const offerDrive = async () => {
-    if (await appService?.ask(_('Book files are in your Google Drive. Connect it now?')))
+    if (await appService?.ask(_('Book files are in your cloud drive. Connect it now?')))
       window.location.assign('/auth');
     return false;
   };

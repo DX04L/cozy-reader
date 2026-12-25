@@ -5,7 +5,11 @@ import {
   PiGear,
   PiChartBar,
   PiCardsThree,
+  PiCornersOut,
+  PiInfo,
+  PiPalette,
   PiTrash,
+  PiWrench,
 } from 'react-icons/pi';
 import { PiSun, PiMoon } from 'react-icons/pi';
 import { TbSunMoon } from 'react-icons/tb';
@@ -20,7 +24,7 @@ import { setCacheManagerDialogVisible } from '@/app/library/components/CacheMana
 import { setRecentlyDeletedDialogVisible } from '@/app/library/components/RecentlyDeletedWindow';
 import { useAuth } from '@/context/AuthContext';
 import { useCozyAccount } from '@/hooks/useCozyAccount';
-import { isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
+import { cozyDriveStatus } from '@/services/sync/providers/cozy/cozyDriveStatus';
 import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useQuotaStats } from '@/hooks/useQuotaStats';
@@ -47,15 +51,22 @@ import { nextThemeMode } from '@/utils/ambientLight';
 import UserAvatar from '@/components/UserAvatar';
 import MenuItem from '@/components/MenuItem';
 import Quota from '@/components/Quota';
+import ReadingLookControls from './ReadingLookControls';
 import { type AppLockDialogMode, useAppLockStore } from '@/store/appLockStore';
 
 interface SettingsMenuProps {
   onPullLibrary: (fullRefresh?: boolean, verbose?: boolean) => void;
   setIsDropdownOpen?: (isOpen: boolean) => void;
+  /** The library's own items, shown below the account. */
+  children?: React.ReactNode;
 }
 
-/** Account and settings section of the library menu; the caller provides the Menu. */
-const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdownOpen }) => {
+/** Everything in the library menu but the library's own items; the caller provides the Menu. */
+const SettingsMenu: React.FC<SettingsMenuProps> = ({
+  onPullLibrary,
+  setIsDropdownOpen,
+  children,
+}) => {
   const _ = useTranslation();
   const router = useAppRouter();
   const { envConfig, appService } = useEnv();
@@ -362,13 +373,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
         <MenuItem
           label={cozyAccount ? cozyAccount.name : _('Sign In')}
           Icon={cozyAccount ? PiUserCircleCheck : PiUserCircle}
-          description={
-            cozyAccount
-              ? isCozyDriveReady()
-                ? _('Google Drive connected')
-                : _('Google Drive not connected')
-              : undefined
-          }
+          description={cozyAccount ? cozyDriveStatus(_) : undefined}
           onClick={handleUserLogin}
         ></MenuItem>
       )}
@@ -388,6 +393,48 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
         }
         onClick={openTransferQueue}
       />
+      <hr aria-hidden='true' className='border-base-200 my-1' />
+      {children && (
+        <>
+          {children}
+          <hr aria-hidden='true' className='border-base-200 my-1' />
+        </>
+      )}
+      <MenuItem label={_('Reading Statistics')} Icon={PiChartBar} onClick={openReadingStats} />
+      <MenuItem label={_('Vocabulary')} Icon={PiCardsThree} onClick={openVocabulary} />
+      <MenuItem label={_('Recently Deleted')} Icon={PiTrash} onClick={openRecentlyDeleted} />
+      <hr aria-hidden='true' className='border-base-200 my-1' />
+      <MenuItem
+        label={themeModeLabel}
+        Icon={
+          themeMode === 'dark'
+            ? PiMoon
+            : themeMode === 'light'
+              ? PiSun
+              : themeMode === 'ambient'
+                ? MdOutlineSensors
+                : TbSunMoon
+        }
+        onClick={cycleThemeMode}
+      />
+      <MenuItem label={_('Appearance')} Icon={PiPalette}>
+        <ReadingLookControls />
+      </MenuItem>
+      {canToggleFullScreen(appService) && (
+        <MenuItem label={_('Fullscreen')} Icon={PiCornersOut} onClick={handleFullScreen} />
+      )}
+      {appService?.hasWindow && (
+        <MenuItem label={_('Always on Top')} toggled={isAlwaysOnTop} onClick={toggleAlwaysOnTop} />
+      )}
+      {appService?.hasWindow && (
+        <MenuItem
+          label={_('Open Book in New Window')}
+          toggled={settings.openBookInNewWindow}
+          onClick={toggleOpenInNewWindow}
+        />
+      )}
+      <hr aria-hidden='true' className='border-base-200 my-1' />
+      <MenuItem label={_('Settings')} Icon={PiGear} onClick={openSettingsDialog} />
       {isTauriAppPlatform() && (
         <MenuItem
           label={_('Auto Import on File Open')}
@@ -402,39 +449,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
           onClick={toggleOpenLastBooks}
         />
       )}
-      <hr aria-hidden='true' className='border-base-200 my-1' />
-      {appService?.hasWindow && (
-        <MenuItem
-          label={_('Open Book in New Window')}
-          toggled={settings.openBookInNewWindow}
-          onClick={toggleOpenInNewWindow}
-        />
-      )}
-      {canToggleFullScreen(appService) && (
-        <MenuItem label={_('Fullscreen')} onClick={handleFullScreen} />
-      )}
-      {appService?.hasWindow && (
-        <MenuItem label={_('Always on Top')} toggled={isAlwaysOnTop} onClick={toggleAlwaysOnTop} />
-      )}
-      <MenuItem
-        label={themeModeLabel}
-        Icon={
-          themeMode === 'dark'
-            ? PiMoon
-            : themeMode === 'light'
-              ? PiSun
-              : themeMode === 'ambient'
-                ? MdOutlineSensors
-                : TbSunMoon
-        }
-        onClick={cycleThemeMode}
-      />
-      <MenuItem label={_('Reading Statistics')} Icon={PiChartBar} onClick={openReadingStats} />
-      <MenuItem label={_('Vocabulary')} Icon={PiCardsThree} onClick={openVocabulary} />
-      <MenuItem label={_('Recently Deleted')} Icon={PiTrash} onClick={openRecentlyDeleted} />
-      <MenuItem label={_('Settings')} Icon={PiGear} onClick={openSettingsDialog} />
-      <hr aria-hidden='true' className='border-base-200 my-1' />
-      <MenuItem label={_('Advanced Settings')}>
+      <MenuItem label={_('Advanced Settings')} Icon={PiWrench}>
         <ul className='ms-0 flex flex-col ps-0 before:hidden'>
           <MenuItem label={_('Backup & Restore')} onClick={handleBackupRestore} />
           {appService?.canCustomizeRootDir && (
@@ -484,8 +499,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
           )}
         </ul>
       </MenuItem>
-      <hr aria-hidden='true' className='border-base-200 my-1' />
-      <MenuItem label={_('About Cozy Reader')} onClick={showAboutReadest} />
+      <MenuItem label={_('About Cozy Reader')} Icon={PiInfo} onClick={showAboutReadest} />
     </>
   );
 };

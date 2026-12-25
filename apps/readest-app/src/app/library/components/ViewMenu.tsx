@@ -8,6 +8,7 @@ import {
 import { updateBookshelf } from '@/services/bookshelves/persistence';
 import { readBookshelves } from '@/services/bookshelves/state';
 import React from 'react';
+import { PiBooks, PiSortAscending, PiSquaresFour, PiStack } from 'react-icons/pi';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEnv } from '@/context/EnvContext';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -23,7 +24,6 @@ import { saveSysSettings } from '@/helpers/settings';
 import { navigateToLibrary } from '@/utils/nav';
 import NumberInput from '@/components/settings/NumberInput';
 import MenuItem from '@/components/MenuItem';
-import ReadingLookControls from './ReadingLookControls';
 import SortPriorityList from './SortPriorityList';
 import { ensureLibraryGroupByType } from '../utils/libraryUtils';
 
@@ -219,18 +219,63 @@ const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
     <>
       <MenuItem
         label={_('Bookshelves')}
+        Icon={PiBooks}
         onClick={() => {
           eventDispatcher.dispatch('show-bookshelves');
           setIsDropdownOpen?.(false);
         }}
         transient
       />
-      <MenuItem label={_('Appearance')}>
-        <ReadingLookControls />
+      {/* Group By - Collapsible */}
+      <MenuItem
+        label={_('Group by...')}
+        Icon={PiStack}
+        detailsOpen={settings.libraryGroupByExpanded}
+        onDetailsToggle={(open) => saveSysSettings(envConfig, 'libraryGroupByExpanded', open)}
+      >
+        <ul className='ms-0 flex flex-col ps-0 before:hidden'>
+          {groupByOptions.map((option) => (
+            <MenuItem
+              key={option.value}
+              label={option.label}
+              buttonClass='min-h-8 py-1!'
+              toggled={groupBy === option.value}
+              onClick={() => handleSetGroupBy(option.value as LibraryGroupByType)}
+              transient
+            />
+          ))}
+        </ul>
+      </MenuItem>
+
+      {/* Sort By - Unified Priority List */}
+      <MenuItem
+        label={_('Sort by...')}
+        Icon={PiSortAscending}
+        detailsOpen={settings.librarySortByExpanded}
+        onDetailsToggle={(open) => saveSysSettings(envConfig, 'librarySortByExpanded', open)}
+      >
+        <div className='ms-0 flex flex-col ps-0 before:hidden'>
+          <MenuItem
+            label={_(BOOKSHELF_SORT_LABELS[LibrarySortByType.Custom])}
+            buttonClass='min-h-8 py-1!'
+            toggled={sortBy === LibrarySortByType.Custom}
+            onClick={handleToggleCustom}
+          />
+          <hr aria-hidden='true' className='border-base-200 my-1' />
+          <SortPriorityList
+            items={latestPriorityOrderRef.current}
+            labels={sortLabels}
+            dimmed={sortBy === LibrarySortByType.Custom}
+            autoLabel={_('Auto')}
+            autoKeys={autoSortKeys}
+            onReorder={handleReorder}
+            onToggleDirection={handleToggleCriterionDirection}
+          />
+        </div>
       </MenuItem>
 
       {/* View Mode and Columns - Collapsible */}
-      <MenuItem label={_('Layout')}>
+      <MenuItem label={_('Layout')} Icon={PiSquaresFour}>
         <div className='ms-0 flex flex-col ps-0 before:hidden'>
           {viewOptions.map((option) => (
             <MenuItem
@@ -268,52 +313,6 @@ const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
               />
             }
             onClick={() => handleToggleAutoColumns()}
-          />
-        </div>
-      </MenuItem>
-
-      {/* Group By - Collapsible */}
-      <MenuItem
-        label={_('Group by...')}
-        detailsOpen={settings.libraryGroupByExpanded}
-        onDetailsToggle={(open) => saveSysSettings(envConfig, 'libraryGroupByExpanded', open)}
-      >
-        <ul className='ms-0 flex flex-col ps-0 before:hidden'>
-          {groupByOptions.map((option) => (
-            <MenuItem
-              key={option.value}
-              label={option.label}
-              buttonClass='min-h-8 py-1!'
-              toggled={groupBy === option.value}
-              onClick={() => handleSetGroupBy(option.value as LibraryGroupByType)}
-              transient
-            />
-          ))}
-        </ul>
-      </MenuItem>
-
-      {/* Sort By - Unified Priority List */}
-      <MenuItem
-        label={_('Sort by...')}
-        detailsOpen={settings.librarySortByExpanded}
-        onDetailsToggle={(open) => saveSysSettings(envConfig, 'librarySortByExpanded', open)}
-      >
-        <div className='ms-0 flex flex-col ps-0 before:hidden'>
-          <MenuItem
-            label={_(BOOKSHELF_SORT_LABELS[LibrarySortByType.Custom])}
-            buttonClass='min-h-8 py-1!'
-            toggled={sortBy === LibrarySortByType.Custom}
-            onClick={handleToggleCustom}
-          />
-          <hr aria-hidden='true' className='border-base-200 my-1' />
-          <SortPriorityList
-            items={latestPriorityOrderRef.current}
-            labels={sortLabels}
-            dimmed={sortBy === LibrarySortByType.Custom}
-            autoLabel={_('Auto')}
-            autoKeys={autoSortKeys}
-            onReorder={handleReorder}
-            onToggleDirection={handleToggleCriterionDirection}
           />
         </div>
       </MenuItem>

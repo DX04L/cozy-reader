@@ -7,17 +7,25 @@ import {
   type FileSyncErrorCode,
   type FileSyncProvider,
 } from '@/services/sync/file/provider';
-import type { CozyDrive } from './cozyDrive';
+import type { CozyDrive, CozyDriveKind } from './cozyDrive';
 
 type FirestoreSdk = typeof import('@firebase/firestore/lite');
-type FileRecord = { size: number; etag: string; drivePath: string | null };
+type InDrive = { drivePath: string | null; drive?: CozyDriveKind; driveOwner?: string | null };
+type FileRecord = { size: number; etag: string } & InDrive;
+
+export interface CozyDrives {
+  /** Where new files go; null until one is connected. */
+  active(): CozyDriveKind | null;
+  isReady(kind: CozyDriveKind): boolean;
+  owner(kind: CozyDriveKind): string | null;
+  open(kind: CozyDriveKind): CozyDrive;
+}
 
 export interface CozyFilesOptions {
   sdk: FirestoreSdk;
   db: Firestore;
   uid: string;
-  drive: CozyDrive;
-  isDriveReady: () => boolean;
+  drives: CozyDrives;
   /** Throws when this account may no longer sync. */
   assertAllowed?: () => void;
   onConfigWritten?: (bookHash: string, body: string) => void;
@@ -63,6 +71,14 @@ const drivePathOf = (id: string) => {
   if (!hash) return `/Cozy Reader/Other/${id}/${name}`;
   return `/Cozy Reader/Books/${name.replace(/\.[^.]+$/, '')} [${hash.slice(0, 8)}]/${name}`;
 };
+const DRIVE_KINDS: CozyDriveKind[] = ['gdrive', 'onedrive'];
+// Records from before OneDrive do not name their drive.
+const driveOf = (record: InDrive): CozyDriveKind => record.drive ?? 'gdrive';
+const trashed = (record: InDrive) => ({
+  drivePath: record.drivePath,
+  drive: driveOf(record),
+  driveOwner: record.driveOwner ?? null,
+});
 const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/'));
 
 export interface CozyFiles extends FileSyncProvider {
@@ -71,10 +87,12 @@ export interface CozyFiles extends FileSyncProvider {
 }
 
 export function createCozyFiles(options: CozyFilesOptions): CozyFiles {
-  const { sdk, db, uid, drive, isDriveReady, assertAllowed, onConfigWritten } = options;
+  const { sdk, db, uid, drives, assertAllowed, onConfigWritten } = options;
   const own = (name: string) => sdk.collection(db, 'users', uid, name);
   const fileRef = (id: string) => sdk.doc(own('files'), id);
-  const trashRef = (id: string) => sdk.doc(own('trash'), id);
+  // The same file can wait for deletion in one drive while it is kept in the other.
+  const trashRef = (id: string, kind: CozyDriveKind) =>
+    sdk.doc(own('trash'), kind === 'gdrive' ? id : `${kind}:${id}`);
   const bookList = sdk.doc(own('folders'), BOOKS_FOLDER);
   const listed = new Set<string>();
 
@@ -109,17 +127,22 @@ export function createCozyFiles(options: CozyFilesOptions): CozyFiles {
     const limit = id.endsWith('.json') ? MAX_FIRESTORE_BYTES : MAX_COVER_BYTES;
     const toDrive = isDriveFile(id) || bytes.byteLength > limit;
     const drivePath = toDrive ? drivePathOf(id) : null;
-    if (drivePath) await drive.writeBinary(drivePath, bytes.buffer, type);
+    const kind = drives.active() ?? 'gdrive';
+    const before = drivePath ? await recordOf(id) : undefined;
+    if (drivePath) await drives.open(kind).writeBinary(drivePath, bytes.buffer, type);
 
     const batch = sdk.writeBatch(db);
     batch.set(fileRef(id), {
       size: bytes.byteLength,
       etag: await digest(bytes),
       drivePath,
+      ...(drivePath ? { drive: kind, driveOwner: drives.owner(kind) } : {}),
       updatedAt: sdk.serverTimestamp(),
     });
     if (drivePath) {
-      batch.delete(trashRef(id));
+      batch.delete(trashRef(id, kind));
+      if (before?.drivePath && driveOf(before) !== kind)
+        batch.set(trashRef(id, driveOf(before)), trashed(before));
       batch.delete(sdk.doc(fileRef(id), 'parts', FIRST_PART));
     } else {
       const count = Math.max(1, Math.ceil(bytes.byteLength / PART_BYTES));
@@ -157,8 +180,11 @@ export function createCozyFiles(options: CozyFilesOptions): CozyFiles {
     }
     const record = await recordOf(id);
     if (!record?.drivePath) return null;
-    const body = await drive.readBinary(record.drivePath);
+    const kind = driveOf(record);
+    const body = await drives.open(kind).readBinary(record.drivePath);
     if (body) return new Uint8Array(body);
+    if ((record.driveOwner ?? null) !== drives.owner(kind))
+      throw new FileSyncError(`${path} is in another ${kind} account`, 'NETWORK');
     // Removed in the drive itself. Without its record, a device that has the file sends it again.
     await sdk.deleteDoc(fileRef(id));
     return null;
@@ -170,7 +196,7 @@ export function createCozyFiles(options: CozyFilesOptions): CozyFiles {
       const parts = await sdk.getDocs(sdk.collection(ref, 'parts'));
       const batch = sdk.writeBatch(db);
       parts.docs.forEach((part) => batch.delete(part.ref));
-      if (record.drivePath) batch.set(trashRef(id), { drivePath: record.drivePath });
+      if (record.drivePath) batch.set(trashRef(id, driveOf(record)), trashed(record));
       batch.delete(ref);
       await batch.commit();
     }
@@ -183,11 +209,14 @@ export function createCozyFiles(options: CozyFilesOptions): CozyFiles {
   };
 
   const emptyTrash = async () => {
-    if (!isDriveReady()) return;
+    if (!DRIVE_KINDS.some((kind) => drives.isReady(kind))) return;
     const { docs } = await sdk.getDocs(own('trash'));
     for (const doc of docs) {
+      const entry = doc.data() as InDrive;
+      const kind = driveOf(entry);
+      if (!drives.isReady(kind) || (entry.driveOwner ?? null) !== drives.owner(kind)) continue;
       try {
-        await drive.deleteDir(parentOf((doc.data() as { drivePath: string }).drivePath));
+        await drives.open(kind).deleteDir(parentOf(entry.drivePath!));
         await sdk.deleteDoc(doc.ref);
       } catch (error) {
         // Stays in the trash for the next time the drive is connected.

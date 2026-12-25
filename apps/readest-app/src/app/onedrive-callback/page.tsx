@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -16,7 +16,34 @@ import {
   oneDriveWebRedirectUri,
   saveWebOneDriveToken,
 } from '@/services/sync/providers/onedrive/webAuthCodeFlow';
+import { recordCozyDrive } from '@/services/cozyAccount';
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
+import { pageProfileId } from '@/services/cozyProfile';
+import { saveOneDriveGrant } from '@/services/sync/providers/cozy/cozyDrive';
+import { takeOneDriveTokens } from '@/services/sync/providers/cozy/cozyOneDrive';
 import { persistCloudProviderEnabled } from '@/components/settings/integrations/cloudSync';
+
+/** Cozy Reader: keeps the books of the signed-in account in the OneDrive just chosen. */
+const connectCozyOneDrive = async () => {
+  const returnPath = consumeReturnPath();
+  try {
+    const uid = pageProfileId();
+    const tokens = await takeOneDriveTokens(window.location.search);
+    if (!uid) throw new Error('signed out');
+    const owner = await resolveOneDriveAccountLabel(tokens.accessToken, (url, init) =>
+      fetch(url, init),
+    ).catch(() => null);
+    await recordCozyDrive('onedrive');
+    saveOneDriveGrant(uid, tokens, owner ?? undefined);
+    window.location.replace(returnPath);
+  } catch (error) {
+    console.warn('[cozy] OneDrive connection failed', error);
+    const problem = (error as Error).message === 'cancelled' ? 'cancelled' : 'failed';
+    window.location.replace(
+      `/auth?${new URLSearchParams({ redirect: returnPath, onedrive: problem })}`,
+    );
+  }
+};
 
 /**
  * OAuth return route for the web OneDrive connect (full-page auth-code + PKCE
@@ -32,7 +59,15 @@ export default function OneDriveCallback() {
   const { envConfig } = useEnv();
   const setSettings = useSettingsStore((s) => s.setSettings);
 
+  const cozyStarted = useRef(false);
+
   useEffect(() => {
+    if (isCozyPrivateMode()) {
+      // The code in the address works once.
+      if (!cozyStarted.current) void connectCozyOneDrive();
+      cozyStarted.current = true;
+      return;
+    }
     let cancelled = false;
     (async () => {
       const returnPath = consumeReturnPath();

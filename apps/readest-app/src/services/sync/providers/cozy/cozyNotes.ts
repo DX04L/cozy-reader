@@ -1,4 +1,5 @@
-// Keeps one readable Google document per book with its highlights and notes. It is a copy:
+// Keeps one readable document per book with its highlights and notes in the account's drive:
+// a Google document, or a Word document in OneDrive. It is a copy:
 // the originals are in Firestore, and changes made in the document are overwritten.
 import type { Firestore } from '@firebase/firestore/lite';
 import * as CFI from 'foliate-js/epubcfi.js';
@@ -15,7 +16,14 @@ import { parseRemotePayload } from '@/services/sync/file/wire';
 import { buildBookConfigPath } from '@/services/sync/file/layout';
 import { useLibraryStore } from '@/store/libraryStore';
 import type { BookNote } from '@/types/book';
-import { cozyDriveFetch, cozyDriveToken, isCozyDriveReady } from './cozyDrive';
+import {
+  activeCozyDrive,
+  cozyDriveFetch,
+  cozyDriveToken,
+  createCozyDrive,
+  isCozyDriveReady,
+} from './cozyDrive';
+import { DOCX_MIME, renderNotesDocx } from './notesDocx';
 
 type FirestoreSdk = typeof import('@firebase/firestore/lite');
 type NotesRecord = {
@@ -24,6 +32,7 @@ type NotesRecord = {
   /** Identifies the notes the document should show. */
   version: string;
   pending: boolean;
+  /** The Google document, when there is one. */
   documentId?: string;
 };
 
@@ -59,38 +68,53 @@ const escapeHtml = (text: string) =>
     .replace(/"/g, '&quot;')
     .replace(/\r?\n/g, '<br>');
 
-export const renderNotesDocument = (
+export type NotesDocument = {
+  title: string;
+  author: string;
+  notice: string;
+  openLabel: string;
+  entries: { quote: string; note: string; day: string; url: string }[];
+};
+
+export const notesDocument = (
   book: { hash: string; title: string; author: string },
   notes: BookNote[],
   origin: string,
-) => {
-  const _ = (key: string) => i18n.t(key);
-  const blocks = notes.map((note) => {
-    const url = `${origin}/reader/${book.hash}?${new URLSearchParams({ cfi: note.cfi })}`;
-    const day = note.createdAt ? new Date(note.createdAt).toLocaleDateString(i18n.language) : '';
-    return [
-      note.text?.trim() ? `<blockquote>${escapeHtml(note.text)}</blockquote>` : '',
-      note.note?.trim() ? `<p><b>${escapeHtml(note.note)}</b></p>` : '',
-      `<p>${day} <a href="${escapeHtml(url)}">${escapeHtml(_('Open in Cozy Reader'))}</a></p><hr>`,
-    ].join('');
-  });
-  return [
+): NotesDocument => ({
+  title: book.title,
+  author: book.author,
+  notice: i18n.t('Cozy Reader updates this document. Changes made here are overwritten.'),
+  openLabel: i18n.t('Open in Cozy Reader'),
+  entries: notes.map((note) => ({
+    quote: note.text?.trim() ?? '',
+    note: note.note?.trim() ?? '',
+    day: note.createdAt ? new Date(note.createdAt).toLocaleDateString(i18n.language) : '',
+    url: `${origin}/reader/${book.hash}?${new URLSearchParams({ cfi: note.cfi })}`,
+  })),
+});
+
+export const renderNotesHtml = ({ title, author, notice, openLabel, entries }: NotesDocument) =>
+  [
     '<html><head><meta charset="utf-8"></head><body>',
-    `<h1>${escapeHtml(book.title)}</h1>`,
-    book.author ? `<p>${escapeHtml(book.author)}</p>` : '',
-    `<p><i>${escapeHtml(
-      _('Cozy Reader updates this document. Changes made here are overwritten.'),
-    )}</i></p><hr>`,
-    ...blocks,
+    `<h1>${escapeHtml(title)}</h1>`,
+    author ? `<p>${escapeHtml(author)}</p>` : '',
+    `<p><i>${escapeHtml(notice)}</i></p><hr>`,
+    ...entries.map(({ quote, note, day, url }) =>
+      [
+        quote ? `<blockquote>${escapeHtml(quote)}</blockquote>` : '',
+        note ? `<p><b>${escapeHtml(note)}</b></p>` : '',
+        `<p>${day} <a href="${escapeHtml(url)}">${escapeHtml(openLabel)}</a></p><hr>`,
+      ].join(''),
+    ),
     '</body></html>',
   ].join('');
-};
 
+const googleFetch = cozyDriveFetch('gdrive');
 const request = async (url: string, method: string, type?: string, body?: string) => {
-  const response = await cozyDriveFetch(url, {
+  const response = await googleFetch(url, {
     method,
     headers: {
-      Authorization: `Bearer ${await cozyDriveToken()}`,
+      Authorization: `Bearer ${await cozyDriveToken('gdrive')}`,
       ...(type ? { 'Content-Type': type } : {}),
     },
     body,
@@ -116,7 +140,7 @@ const notesFolder = async () => {
   return parent;
 };
 
-const saveDocument = async (record: NotesRecord, html: string): Promise<string> => {
+const saveGoogleDocument = async (record: NotesRecord, html: string): Promise<string> => {
   if (record.documentId) {
     const url = mediaUpdateUrl(record.documentId).replace(/fields=[^&]*/, 'fields=id,trashed');
     const updated = await request(url, 'PATCH', 'text/html; charset=UTF-8', html);
@@ -144,6 +168,16 @@ const saveDocument = async (record: NotesRecord, html: string): Promise<string> 
   return (await request(multipartUploadUrl(), 'POST', type, body))!.id;
 };
 
+// The same path every time, so a later version replaces the earlier one.
+const saveWordDocument = async (hash: string, document: NotesDocument) => {
+  const name = `${document.title.replace(/[/\\]/g, '_').slice(0, 120)} [${hash.slice(0, 8)}].docx`;
+  await createCozyDrive('onedrive').writeBinary(
+    `/${FOLDERS.join('/')}/${name}`,
+    await renderNotesDocx(document),
+    DOCX_MIME,
+  );
+};
+
 export function createCozyNotes(options: {
   sdk: FirestoreSdk;
   db: Firestore;
@@ -164,12 +198,19 @@ export function createCozyNotes(options: {
       ref: doc.ref,
       data: doc.data() as NotesRecord,
     }))) {
-      const notes = readableNotes(await readText(buildBookConfigPath('/', hash)));
-      const html = renderNotesDocument({ hash, ...data }, notes, window.location.origin);
-      const documentId = await saveDocument(data, html);
-      // Notes added meanwhile stay pending.
-      const latest = (await sdk.getDoc(ref)).data() as NotesRecord | undefined;
-      await sdk.updateDoc(ref, { documentId, pending: latest?.version !== data.version });
+      try {
+        const notes = readableNotes(await readText(buildBookConfigPath('/', hash)));
+        const document = notesDocument({ hash, ...data }, notes, window.location.origin);
+        let saved = {};
+        if (activeCozyDrive() === 'onedrive') await saveWordDocument(hash, document);
+        else saved = { documentId: await saveGoogleDocument(data, renderNotesHtml(document)) };
+        // Notes added meanwhile stay pending.
+        const latest = (await sdk.getDoc(ref)).data() as NotesRecord | undefined;
+        await sdk.updateDoc(ref, { ...saved, pending: latest?.version !== data.version });
+      } catch (error) {
+        // Stays pending, for example while the document is open in Word.
+        console.warn('[cozy] notes document not saved', error);
+      }
     }
   };
   const flush = () => {

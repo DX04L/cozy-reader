@@ -23,7 +23,12 @@ vi.mock('@/hooks/useTrafficLight', () => ({
 }));
 vi.mock('@/hooks/useShortcuts', () => ({ default: () => {} }));
 vi.mock('@/app/library/components/SettingsMenu', () => ({
-  default: () => <MenuItem label='Settings' />,
+  default: ({ children }: { children: React.ReactNode }) => (
+    <>
+      {children}
+      <MenuItem label='Settings' />
+    </>
+  ),
 }));
 vi.mock('@/app/library/components/ViewMenu', () => ({
   default: () => <MenuItem label='Layout' />,

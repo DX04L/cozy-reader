@@ -28,8 +28,9 @@ const profile = vi.hoisted(() => ({
 vi.mock('@/services/cozyProfile', () => profile);
 vi.mock('@/services/sync/providers/cozy/cozyDrive', () => ({
   isCozyDriveReady: () => false,
-  clearCozyDriveGrant: () => {},
+  clearCozyDriveGrants: () => {},
 }));
+vi.mock('@/app/auth/components/CozyDriveChooser', () => ({ default: () => null }));
 vi.mock('@/context/EnvContext', () => {
   const envConfig = { getAppService: async () => ({ loadLibraryBooks: async () => signIn.books }) };
   return { useEnv: () => ({ envConfig }) };
@@ -100,6 +101,18 @@ test('a login handed over by a trusted site opens the library without a click', 
   await waitFor(() => expect(assign).toHaveBeenCalledWith('/library'));
   expect(signIn.withToken).toHaveBeenCalledWith('one-time');
   vi.unstubAllGlobals();
+});
+
+test.each([
+  ['lf', 'https://linfamily.pages.dev/cozy-auth/'],
+  ['https://evil.example', undefined],
+])('from=%s fetches the login from %s', async (from, page) => {
+  signIn.enabled = true;
+  window.history.replaceState(null, '', `/auth?from=${encodeURIComponent(from)}`);
+  const replace = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
+  render(<CozyPrivateAuthPanel />);
+  if (page) expect(replace).toHaveBeenCalledWith(page);
+  else expect(replace).not.toHaveBeenCalled();
 });
 
 test('only Google is offered; no upstream login or sync toggle is exposed', () => {

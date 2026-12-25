@@ -19,12 +19,16 @@ import {
 } from '@/services/cozyAccount';
 import { cozyFirebase } from '@/services/cozyFirebase';
 import { enterProfile, isNewProfile, pageProfileId } from '@/services/cozyProfile';
-import { clearCozyDriveGrant, isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
+import { clearCozyDriveGrants, isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
 import CozyDriveChooser from './CozyDriveChooser';
 
 // A fixed list, so a crafted sign-in link cannot send anyone to another site.
 const RETURN_PAGES = ['/library', '/admin'];
+// Pages of sites that link here with ?from=<name> and then hand over their login. This page has
+// to open first: a site installed as an app would show an address bar over ours in its window.
+const HANDOVER_PAGES: Record<string, string> = { lf: 'https://linfamily.pages.dev/cozy-auth/' };
 const query = (name: string) => new URLSearchParams(window.location.search).get(name);
+const handoverPage = () => HANDOVER_PAGES[query('from') ?? ''];
 const returnPath = () => RETURN_PAGES.find((page) => page === query('redirect')) ?? '/library';
 
 /** The login a trusted site handed to our server for this browser (api/cozy/entry). */
@@ -81,6 +85,11 @@ export default function CozyPrivateAuthPanel() {
   useEffect(() => {
     if (!enabled || started.current) return;
     started.current = true;
+    const handover = handoverPage();
+    if (handover) {
+      window.location.replace(handover);
+      return;
+    }
     // In-app navigation keeps the previous page's isolation, which breaks the Google popup.
     // Loading this page itself gets the headers that allow it (middleware.ts).
     if (window.crossOriginIsolated) {
@@ -109,7 +118,7 @@ export default function CozyPrivateAuthPanel() {
   const signOut = async () => {
     try {
       await signOutOfCozy();
-      clearCozyDriveGrant();
+      clearCozyDriveGrants();
       enterProfile('');
       window.location.assign('/auth');
     } catch {
@@ -162,7 +171,9 @@ export default function CozyPrivateAuthPanel() {
               {_('Signed in as {{email}}', { email: account.email })}
             </p>
             {/* Shown once this page holds the account's own data; until then it reloads. */}
-            {pageProfileId() === account.uid && loaded && <CozyDriveChooser onConnected={leave} />}
+            {pageProfileId() === account.uid && loaded && (
+              <CozyDriveChooser returnPath={returnPath()} onConnected={leave} />
+            )}
             <button type='button' className='btn btn-outline w-full' onClick={leave}>
               {_('Go to Library')}
             </button>

@@ -2,7 +2,7 @@ import { currentCozyAccount } from '@/services/cozyAccount';
 import { cozyFirebase } from '@/services/cozyFirebase';
 import { pageProfileId } from '@/services/cozyProfile';
 import { FileSyncError, type FileSyncProvider } from '@/services/sync/file/provider';
-import { createCozyDrive, isCozyDriveReady } from './cozyDrive';
+import { activeCozyDrive, cozyDriveOwner, createCozyDrive, isCozyDriveReady } from './cozyDrive';
 import { createCozyFiles } from './cozyFiles';
 import { createCozyNotes } from './cozyNotes';
 
@@ -19,8 +19,12 @@ async function connect() {
     sdk,
     db,
     uid,
-    drive: createCozyDrive(),
-    isDriveReady: isCozyDriveReady,
+    drives: {
+      active: activeCozyDrive,
+      isReady: isCozyDriveReady,
+      owner: cozyDriveOwner,
+      open: createCozyDrive,
+    },
     assertAllowed() {
       if (!canCozySync()) throw new FileSyncError('Signed out', 'AUTH_FAILED');
     },
