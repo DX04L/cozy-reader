@@ -550,7 +550,7 @@
   "This will move all your app data to the new location. Make sure the destination has enough free space.": "這將把您所有的應用數據移動到新位置。請確保目標位置有足夠的可用空間。",
   "Restart App": "重新啟動應用",
   "Start Migration": "開始遷移",
-  "Advanced Settings": "高級設置",
+  "Advanced Settings": "進階設定",
   "File count: {{size}}": "文件數量: {{size}}",
   "Screen Brightness": "螢幕亮度",
   "Background Image": "背景圖片",
