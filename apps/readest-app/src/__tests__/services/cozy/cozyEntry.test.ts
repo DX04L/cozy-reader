@@ -44,7 +44,8 @@ const google = async (input: string | URL | Request, init?: RequestInit) => {
     return Response.json({
       keys: [{ ...(await crypto.subtle.exportKey('jwk', siteKeys.publicKey)), kid: 'k1' }],
     });
-  if (url.startsWith('https://oauth2.googleapis.com')) return Response.json({ access_token: 't' });
+  if (new URL(url).hostname === 'oauth2.googleapis.com')
+    return Response.json({ access_token: 't' });
   if (url.includes('/trustedSites'))
     return Response.json({
       documents: [
