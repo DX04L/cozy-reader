@@ -50,7 +50,7 @@ export default function AdminPage() {
     <div className='cozy-admin h-full overflow-y-auto'>
       <link rel='stylesheet' href='/lf-admin/admin.v1.css' precedence='default' />
       {/* Accounts are created by signing in, so the shared "add member" button does not apply. */}
-      <style>{'.cozy-admin [data-add] { display: none; }'}</style>
+      <style>{'.cozy-admin:has([data-cat="users"].lfa-on) [data-add] { display: none; }'}</style>
       <Script src='/lf-admin/admin.v1.js' onReady={() => setReady(true)} />
       <div ref={root} />
       {enabled && account === null && (

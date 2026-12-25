@@ -1,12 +1,24 @@
-import type { User } from '@firebase/auth';
+import type { User, UserCredential } from '@firebase/auth';
 import { cozyFirebase, cozyFirebaseConfig } from './cozyFirebase';
+import { aboutUrl } from './sync/providers/gdrive/driveRest';
+import { saveCozyDriveGrant, type CozyDriveKind } from './sync/providers/cozy/cozyDrive';
 
 export type CozyRole = 'user' | 'admin' | 'superuser';
-export type CozyAccount = { uid: string; email: string; name: string; role: CozyRole };
+export type CozyAccount = {
+  uid: string;
+  email: string;
+  name: string;
+  role: CozyRole;
+  /** The drive this account has connected before, on any device. */
+  drive?: CozyDriveKind;
+};
 export type CozySignInError = 'cancelled' | 'disabled' | 'closed' | 'failed';
+export type CozyDriveError = 'cancelled' | 'mismatch' | 'refused' | 'failed';
 
 export const isCozyAccountEnabled = () => cozyFirebaseConfig() !== null;
 
+const CANCELLED = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'];
+const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const RECHECK_MS = 5 * 60 * 1000;
 const codeOf = (error: unknown) => (error as { code?: string } | null)?.code ?? '';
 
@@ -25,6 +37,7 @@ const toAccount = (user: User, data?: Record<string, unknown>): CozyAccount => (
   email: user.email ?? '',
   name: String(data?.['name'] || user.displayName || user.email || ''),
   role: (data?.['role'] as CozyRole) ?? 'user',
+  drive: data?.['drive'] as CozyDriveKind | undefined,
 });
 
 const isEnded = (user: User, data: Record<string, unknown>) => {
@@ -50,9 +63,13 @@ async function refresh() {
       return publish(null);
     }
     publish(toAccount(user, data));
-  } catch {
-    if (!signingIn && auth.currentUser?.uid === user.uid)
-      publish(current?.uid === user.uid ? current : toAccount(user));
+  } catch (error) {
+    if (signingIn || auth.currentUser?.uid !== user.uid) return;
+    // The trusted site this login came from has been switched off.
+    if (codeOf(error) === 'permission-denied') {
+      await authSdk.signOut(auth);
+      publish(null);
+    } else publish(current?.uid === user.uid ? current : toAccount(user));
   }
 }
 
@@ -70,6 +87,8 @@ function start() {
       started = false;
     });
 }
+
+export const currentCozyAccount = () => current;
 
 /** Calls back with the signed-in account now and whenever it changes. */
 export function watchCozyAccount(listener: (account: CozyAccount | null) => void) {
@@ -109,14 +128,14 @@ async function recordSignIn(user: User): Promise<CozyAccount> {
   return toAccount(user, profile);
 }
 
-/** Opens the Google popup. Call from a click, with cozyFirebase() already loaded. */
-export async function signInToCozy(): Promise<CozyAccount> {
+async function signInWith(
+  open: (firebase: Awaited<ReturnType<typeof cozyFirebase>>) => Promise<UserCredential>,
+): Promise<CozyAccount> {
   signingIn = true;
   try {
-    const { auth, authSdk } = await cozyFirebase();
-    const provider = new authSdk.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-    const { user } = await authSdk.signInWithPopup(auth, provider);
+    const firebase = await cozyFirebase();
+    const { auth, authSdk } = firebase;
+    const { user } = await open(firebase);
     try {
       const account = await recordSignIn(user);
       publish(account);
@@ -129,11 +148,67 @@ export async function signInToCozy(): Promise<CozyAccount> {
   } catch (error) {
     const code = codeOf(error);
     let reason: CozySignInError = 'failed';
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request')
-      reason = 'cancelled';
+    if (CANCELLED.includes(code)) reason = 'cancelled';
     else if ((error as Error).message === 'disabled') reason = 'disabled';
     else if (code === 'permission-denied') reason = 'closed';
     else console.warn('Cozy sign-in failed', code || error);
+    throw new Error(reason);
+  } finally {
+    signingIn = false;
+  }
+}
+
+/** Opens the Google popup. Call from a click, with cozyFirebase() already loaded. */
+export async function signInToCozy(): Promise<CozyAccount> {
+  return signInWith(({ auth, authSdk }) => {
+    const provider = new authSdk.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    return authSdk.signInWithPopup(auth, provider);
+  });
+}
+
+/** Signs in with the one-time token a trusted site's login was exchanged for (cozyEntry). */
+export async function signInToCozyWithToken(token: string): Promise<CozyAccount> {
+  return signInWith(({ auth, authSdk }) => authSdk.signInWithCustomToken(auth, token));
+}
+
+/**
+ * Asks Google for access to the files this app creates in the account's own Drive. Call from a
+ * click, with cozyFirebase() already loaded. The access lasts about an hour.
+ */
+export async function connectCozyDrive(): Promise<void> {
+  signingIn = true;
+  try {
+    const { auth, authSdk, db, store } = await cozyFirebase();
+    const user = auth.currentUser;
+    if (!user) throw new Error('signed out');
+    const provider = new authSdk.GoogleAuthProvider();
+    provider.addScope(DRIVE_FILE_SCOPE);
+    provider.setCustomParameters({ login_hint: user.email ?? '' });
+    const result = await authSdk.reauthenticateWithPopup(user, provider);
+    const token = authSdk.GoogleAuthProvider.credentialFromResult(result)?.accessToken;
+    if (!token) throw new Error('no access token');
+    // The person can leave the Drive box unticked, and still get a token.
+    const check = await fetch(aboutUrl(), { headers: { Authorization: `Bearer ${token}` } });
+    if (check.status === 403) {
+      console.warn('Google Drive refused access', await check.text());
+      throw new Error('refused');
+    }
+    if (!check.ok) throw new Error(`Google Drive ${check.status}`);
+    const drive = 'gdrive';
+    await store.updateDoc(store.doc(db, 'users', user.uid), {
+      drive,
+      lastLoginAt: store.serverTimestamp(),
+    });
+    saveCozyDriveGrant(user.uid, drive, token);
+    if (current) publish({ ...current, drive });
+  } catch (error) {
+    const code = codeOf(error);
+    let reason: CozyDriveError = 'failed';
+    if (CANCELLED.includes(code)) reason = 'cancelled';
+    else if (code === 'auth/user-mismatch') reason = 'mismatch';
+    else if ((error as Error).message === 'refused') reason = 'refused';
+    else console.warn('Google Drive connection failed', code || error);
     throw new Error(reason);
   } finally {
     signingIn = false;

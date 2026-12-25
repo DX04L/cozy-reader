@@ -124,6 +124,8 @@ const serwist = new Serwist({
     // Other external resources
     {
       matcher: ({ url, request }) => {
+        // One account's cloud files must not be served to another.
+        if (url.hostname.endsWith('googleapis.com')) return false;
         // Downloads and same-origin OPDS requests ask not to be stored.
         if (request.cache === 'no-store' || url.pathname.startsWith('/api/')) {
           return false;

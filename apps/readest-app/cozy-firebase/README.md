@@ -9,8 +9,16 @@ Cozy Reader signs people in with Google through its own Firebase project.
 - A person added to that list after their first sign-in still has their old role. Delete their
   `users/{uid}` document in the console and have them sign in again.
 
-Data: `users/{uid}` (email, name, role, active, sign-in times) and `config/access` (`signInOpen`;
-sign-in is open when the document is missing).
+- The Drive button uses the same Google login, so it needs only the Google Drive API enabled in the
+  Google Cloud project behind Firebase, and the `drive.file` scope on its consent screen.
+- Logins from trusted sites need the Worker secret `COZY_FIREBASE_SERVICE_ACCOUNT` (the whole JSON
+  key of the Firebase Admin service account). Without it those logins are refused and people sign in
+  with Google as usual. Never commit it.
+
+Data: `users/{uid}` (email, name, role, active, sign-in times, drive) with the account's library in
+`files`, `folders`, `trash` and `notes` below it; `config/access` (`signInOpen`; sign-in is open when
+the document is missing); `trustedSites` and its log `trustedSiteLog`; `siteEntries` (server only:
+the last login used from each site, so none works twice).
 
 Test the rules, with Java 21, in an empty folder that holds a copy of this one:
 

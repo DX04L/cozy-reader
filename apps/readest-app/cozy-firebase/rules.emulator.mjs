@@ -128,7 +128,71 @@ test('closing sign-in stops everyone except a Superuser', async () => {
   await assertSucceeds(setDoc(user(as('new'), 'new'), profile('new@example.com')));
 });
 
+test('connecting a drive records its kind and nothing else', async () => {
+  const ann = as('ann');
+  const connect = (drive) => ({ drive, lastLoginAt: serverTimestamp() });
+  await assertSucceeds(updateDoc(user(ann, 'ann'), connect('gdrive')));
+  await assertFails(updateDoc(user(ann, 'ann'), connect('other')));
+  await assertFails(updateDoc(user(ann, 'boss'), connect('gdrive')));
+});
+
+test('a library belongs to its account alone', async () => {
+  const paths = ['files/a', 'files/a/parts/000', 'folders/a', 'trash/a', 'notes/a'];
+  for (const path of paths) {
+    await assertSucceeds(setDoc(doc(as('ann'), `users/ann/${path}`), { a: 1 }));
+    await assertSucceeds(getDoc(doc(as('ann'), `users/ann/${path}`)));
+    for (const db of [as('boss'), owner(), as('nobody'), env.unauthenticatedContext().firestore()]) {
+      await assertFails(getDoc(doc(db, `users/ann/${path}`)));
+      await assertFails(setDoc(doc(db, `users/ann/${path}`), { a: 1 }));
+    }
+  }
+  await assertSucceeds(getDocs(collection(as('ann'), 'users/ann/files')));
+  await assertFails(getDocs(collection(owner(), 'users/ann/files')));
+  await assertFails(setDoc(doc(as('ann'), 'users/ann/other/a'), { a: 1 }));
+  await seed('users/ann', profile('ann@example.com', { active: false }));
+  await assertFails(getDoc(doc(as('ann'), 'users/ann/files/a')));
+});
+
+test('only a Superuser manages trusted sites, and every change is signed', async () => {
+  const site = (extra = {}) => ({
+    name: 'LF', origin: 'https://site.example.com', projectId: 'site-1234', enabled: true,
+    updatedAt: serverTimestamp(), updatedBy: 'owner@example.com', ...extra,
+  });
+  const ref = (db) => doc(db, 'trustedSites/lf');
+  await assertSucceeds(setDoc(ref(owner()), site()));
+  await assertSucceeds(getDocs(collection(owner(), 'trustedSites')));
+  for (const extra of [
+    { origin: 'http://site.example.com' }, { origin: 'https://site.example.com/x' },
+    { updatedBy: 'other@example.com' }, { enabled: 'yes' }, { extra: 1 },
+  ])
+    await assertFails(setDoc(ref(owner()), site(extra)));
+  for (const db of [as('boss'), as('ann')]) {
+    await assertFails(getDoc(ref(db)));
+    await assertFails(setDoc(ref(db), site({ updatedBy: 'boss@example.com' })));
+  }
+  const entry = { site: 'lf', change: 'x', at: serverTimestamp(), by: 'owner@example.com' };
+  await assertSucceeds(setDoc(doc(owner(), 'trustedSiteLog/1'), entry));
+  await assertFails(setDoc(doc(owner(), 'trustedSiteLog/1'), { ...entry, change: 'y' }));
+  await assertFails(deleteDoc(doc(owner(), 'trustedSiteLog/1')));
+  await assertFails(setDoc(doc(as('boss'), 'trustedSiteLog/2'), { ...entry, by: 'boss@example.com' }));
+});
+
+test('a login from a trusted site works until the site is switched off', async () => {
+  const carried = { firebase: { sign_in_provider: 'custom' }, site: 'lf' };
+  const ann = as('ann', 'ann@example.com', carried);
+  await assertFails(getDoc(user(ann, 'ann')));
+  await seed('trustedSites/lf', { enabled: true });
+  await assertSucceeds(getDoc(user(ann, 'ann')));
+  await assertSucceeds(setDoc(doc(ann, 'users/ann/files/a'), { a: 1 }));
+  await assertSucceeds(getDocs(collection(as('owner', 'owner@example.com', carried), 'trustedSites')));
+  await seed('trustedSites/lf', { enabled: false });
+  await assertFails(getDoc(user(ann, 'ann')));
+  await assertFails(getDoc(doc(ann, 'users/ann/files/a')));
+  await assertFails(getDoc(user(as('ann', 'ann@example.com', { firebase: { sign_in_provider: 'custom' } }), 'ann')));
+});
+
 test('everything else is closed', async () => {
   await assertFails(getDoc(doc(owner(), 'books/a')));
   await assertFails(setDoc(doc(owner(), 'books/a'), { a: 1 }));
+  await assertFails(getDoc(doc(owner(), 'siteEntries/a')));
 });

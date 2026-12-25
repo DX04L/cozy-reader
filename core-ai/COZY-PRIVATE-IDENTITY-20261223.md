@@ -78,5 +78,17 @@ LF handoff and storage are history; the LF broker client is removed here.
 - `apps/readest-app/cozy-firebase/firestore.rules` holds all permissions.
   Superuser emails are filled in only when publishing: this repo is public.
 - Administration is `/admin` in this app, with the shared Core AI admin UI.
-- Not done: storage and sync, and one shared library for the Owner's three
-  accounts. Decide the latter together with storage.
+- Every account has its own data, the Owner's three accounts included (owner
+  decision 2026-12-25; replaces the shared library). All three are Superusers.
+  - Progress, notes, covers and the book list: Firestore, `users/{uid}/...`.
+  - Book files, and one readable notes document per book: the account's own
+    Google Drive (`drive.file`, only files this app made). The notes document
+    is a copy; the originals are in Firestore. OneDrive is planned: add a kind
+    in `services/sync/providers/cozy/cozyDrive.ts`.
+  - Google gives a web page about one hour of Drive access. Until it is
+    connected again, files wait; progress and notes keep syncing.
+  - In one browser, `services/cozyProfile.ts` keeps accounts apart.
+- Login from a trusted site: `services/cozyEntry.ts` checks the site's Firebase
+  ID token on our server and creates our own login for the same Google user.
+  Sites are listed in `/admin`, Superusers only, none by default. Switching a
+  site off ends the logins that came from it.

@@ -10,11 +10,35 @@ vi.mock('@/hooks/useTranslation', () => ({
     options ? key.replace('{{provider}}', options['provider'] || '') : key,
 }));
 
-const signIn = vi.hoisted(() => ({ enabled: false }));
+const signIn = vi.hoisted(() => ({
+  enabled: false,
+  drive: undefined as string | undefined,
+  books: [] as object[],
+  withToken: vi.fn(async (_: string) => ({
+    uid: 'ann',
+    email: 'ann@example.com',
+    drive: 'gdrive',
+  })),
+}));
+const profile = vi.hoisted(() => ({
+  enterProfile: vi.fn(() => true),
+  isNewProfile: () => true,
+  pageProfileId: () => '',
+}));
+vi.mock('@/services/cozyProfile', () => profile);
+vi.mock('@/services/sync/providers/cozy/cozyDrive', () => ({
+  isCozyDriveReady: () => false,
+  clearCozyDriveGrant: () => {},
+}));
+vi.mock('@/context/EnvContext', () => {
+  const envConfig = { getAppService: async () => ({ loadLibraryBooks: async () => signIn.books }) };
+  return { useEnv: () => ({ envConfig }) };
+});
 vi.mock('@/services/cozyAccount', () => ({
   isCozyAccountEnabled: () => signIn.enabled,
   watchCozyAccount: () => () => {},
-  signInToCozy: async () => ({}),
+  signInToCozy: async () => ({ uid: 'ann', email: 'ann@example.com', drive: signIn.drive }),
+  signInToCozyWithToken: signIn.withToken,
   signOutOfCozy: async () => {},
 }));
 vi.mock('@/services/cozyFirebase', () => ({
@@ -24,6 +48,9 @@ vi.mock('@/services/cozyFirebase', () => ({
 afterEach(() => {
   cleanup();
   signIn.enabled = false;
+  signIn.drive = undefined;
+  signIn.books = [];
+  profile.enterProfile.mockClear();
   vi.restoreAllMocks();
 });
 
@@ -32,7 +59,7 @@ test.each([
   ['/\t/evil.example', '/library'],
   ['//evil.example', '/library'],
   ['javascript:alert(1)', '/library'],
-])('after sign-in, redirect=%j opens %s', async (redirect, expected) => {
+])('after sign-in, redirect=%j leads to %s', async (redirect, expected) => {
   signIn.enabled = true;
   window.history.replaceState(null, '', `/auth?redirect=${encodeURIComponent(redirect)}`);
   const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
@@ -40,7 +67,39 @@ test.each([
   const button = screen.getByRole('button', { name: 'Sign in with Google' });
   await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(button);
-  await waitFor(() => expect(assign).toHaveBeenCalledWith(expected));
+  await waitFor(() =>
+    expect(assign).toHaveBeenCalledWith(`/auth?redirect=${encodeURIComponent(expected)}`),
+  );
+  expect(profile.enterProfile).toHaveBeenCalledWith('ann', { adopt: false });
+});
+
+test.each([
+  ['Add them to my account', true],
+  ['Leave them for signed-out use', false],
+])('books read before signing in are offered to the account: %s', async (choice, adopt) => {
+  signIn.enabled = true;
+  signIn.books = [{ hash: 'a' }, { hash: 'b', deletedAt: 1 }];
+  window.history.replaceState(null, '', '/auth');
+  vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+  render(<CozyPrivateAuthPanel />);
+  const button = screen.getByRole('button', { name: 'Sign in with Google' });
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button);
+  const answer = await screen.findByRole('button', { name: choice });
+  expect(profile.enterProfile).not.toHaveBeenCalled();
+  fireEvent.click(answer);
+  expect(profile.enterProfile).toHaveBeenCalledWith('ann', { adopt });
+});
+
+test('a login handed over by a trusted site opens the library without a click', async () => {
+  signIn.enabled = true;
+  window.history.replaceState(null, '', '/auth?entry=ready');
+  vi.stubGlobal('fetch', async () => Response.json({ token: 'one-time' }));
+  const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+  render(<CozyPrivateAuthPanel />);
+  await waitFor(() => expect(assign).toHaveBeenCalledWith('/library'));
+  expect(signIn.withToken).toHaveBeenCalledWith('one-time');
+  vi.unstubAllGlobals();
 });
 
 test('only Google is offered; no upstream login or sync toggle is exposed', () => {

@@ -4,5 +4,5 @@
   "source": "3681242b778f85e5571b06ea6165d865dcf00ee2",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-25 Google sign-in through Cozy Reader's own Firebase project, and an admin page at /admin. Merge only after the Firebase config is in pilot-deploy.yml and the Firestore rules are published. Sign-in only: no cross-device sync."
+  "requested": "2026-12-25 Google sign-in through Cozy Reader's own Firebase project, an admin page at /admin, per-account data (Firestore plus the account's own Google Drive) and login from trusted sites. Merge only after the Firebase config is in pilot-deploy.yml and the Firestore rules are published."
 }

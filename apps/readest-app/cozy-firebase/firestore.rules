@@ -4,9 +4,13 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function supers() { return ['SUPERUSER_EMAILS']; }
+    // 'custom' is a login carried over from a trusted site; only our own server can create one,
+    // and it stops working as soon as that site is switched off.
     function signedIn() {
       return request.auth != null && request.auth.token.email_verified == true
-        && request.auth.token.firebase.sign_in_provider == 'google.com';
+        && (request.auth.token.firebase.sign_in_provider == 'google.com'
+          || (request.auth.token.firebase.sign_in_provider == 'custom'
+            && get(/databases/$(database)/documents/trustedSites/$(request.auth.token.site)).data.enabled == true));
     }
     function myEmail() { return request.auth.token.email.lower(); }
     function isSuper() { return signedIn() && myEmail() in supers(); }
@@ -47,10 +51,11 @@ service cloud.firestore {
         && request.resource.data.role == (isSuper() ? 'superuser' : 'user')
         && request.resource.data.active == true
         && request.resource.data.createdAt == request.time && request.resource.data.lastLoginAt == request.time;
-      // Later sign-ins only move the timestamp.
+      // Later sign-ins move the timestamp; connecting a drive records its kind.
       allow update: if signedIn() && request.auth.uid == uid && (isSuper() || signInOpen())
         && resource.data.active == true
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt', 'drive'])
+        && request.resource.data.get('drive', 'gdrive') in ['gdrive', 'onedrive']
         && request.resource.data.lastLoginAt == request.time;
       // Admins manage ordinary users; only a Superuser changes roles or manages Admins.
       allow update: if isAdmin() && resource.data.role != 'superuser'
@@ -65,6 +70,30 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'updatedAt'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 100
         && request.resource.data.updatedAt == request.time;
+
+      // Everyone's own library. Nobody else reads it, Superusers included.
+      match /{kind}/{document=**} {
+        allow read, write: if kind in ['files', 'folders', 'trash', 'notes']
+          && request.auth != null && request.auth.uid == uid && activeUser();
+      }
+    }
+
+    // Sites whose login is accepted (src/services/cozyEntry.ts). None until a Superuser adds one.
+    match /trustedSites/{id} {
+      allow read, delete: if isSuper();
+      allow create, update: if isSuper()
+        && request.resource.data.keys().hasOnly(['name', 'origin', 'projectId', 'enabled', 'updatedAt', 'updatedBy'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.origin.matches('https://[a-z0-9.-]+')
+        && request.resource.data.projectId.matches('[a-z0-9-]{4,40}')
+        && request.resource.data.enabled is bool
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == myEmail();
+    }
+    match /trustedSiteLog/{id} {
+      allow read: if isSuper();
+      allow create: if isSuper() && request.resource.data.at == request.time
+        && request.resource.data.by == myEmail()
+        && request.resource.data.keys().hasOnly(['site', 'change', 'at', 'by']);
     }
   }
 }

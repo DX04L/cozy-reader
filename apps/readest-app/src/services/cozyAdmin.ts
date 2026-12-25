@@ -90,5 +90,83 @@ export function cozyAdminCategories(viewer: CozyAccount) {
       });
     },
   };
-  return [usersCategory, accessCategory];
+  type TrustedSite = {
+    id?: string;
+    name: string;
+    origin: string;
+    projectId: string;
+    enabled: boolean;
+    updatedAt?: { toDate(): Date };
+    updatedBy?: string;
+  };
+  let sites: TrustedSite[] = [];
+  const changeSite = async (id: string | undefined, site: TrustedSite | null) => {
+    const { db, store } = await cozyFirebase();
+    const all = store.collection(db, 'trustedSites');
+    const ref = id ? store.doc(all, id) : store.doc(all);
+    const at = store.serverTimestamp();
+    const by = viewer.email.toLowerCase();
+    const batch = store.writeBatch(db);
+    if (site) batch.set(ref, { ...site, updatedAt: at, updatedBy: by });
+    else batch.delete(ref);
+    const change = site ? JSON.stringify(site) : 'deleted';
+    batch.set(store.doc(store.collection(db, 'trustedSiteLog')), { site: ref.id, change, at, by });
+    await batch.commit();
+  };
+  const sitesCategory = {
+    id: 'sites',
+    icon: '🔗',
+    title: '跨站登入授權',
+    type: 'list',
+    desc: '從這些網站打開 Cozy Reader 時，會直接帶入那邊的 Google 登入。沒有列出或已關閉的網站都會被拒絕；關閉後，從那裡帶進來的登入也會立刻失效。那邊的管理員權限不會帶過來。',
+    itemName: '網站',
+    toggleKey: 'enabled',
+    schema: [
+      { key: 'name', label: '名稱', type: 'text', required: true, placeholder: 'LF' },
+      {
+        key: 'origin',
+        label: '網址（只要網域，結尾不加 /）',
+        type: 'text',
+        required: true,
+        placeholder: 'https://linfamily.pages.dev',
+      },
+      {
+        key: 'projectId',
+        label: '那個網站的 Firebase 專案 ID',
+        type: 'text',
+        required: true,
+        placeholder: 'linfamily-31cb6',
+      },
+      { key: 'enabled', label: '允許帶入登入', type: 'switch', def: true },
+    ],
+    async load() {
+      const { db, store } = await cozyFirebase();
+      const { docs } = await store.getDocs(store.collection(db, 'trustedSites'));
+      sites = docs.map((doc) => ({ ...(doc.data() as TrustedSite), id: doc.id }));
+      return sites;
+    },
+    // The switch in the list sends only the id and its new state.
+    async save(patch: Partial<TrustedSite>) {
+      const saved = sites.find((site) => site.id === patch.id);
+      const { name = '', origin = '', projectId = '', enabled = true } = { ...saved, ...patch };
+      const address = origin.trim().toLowerCase().replace(/\/+$/, '');
+      if (!/^https:\/\/[a-z0-9.-]+$/.test(address))
+        throw new Error('網址格式不對，例如 https://linfamily.pages.dev');
+      const site = {
+        name: name.trim(),
+        origin: address,
+        projectId: projectId.trim(),
+        enabled,
+      };
+      await changeSite(patch.id, site);
+      if (saved) Object.assign(saved, site);
+    },
+    remove: (id: string) => changeSite(id, null),
+    rowTitle: (site: TrustedSite) => site.name,
+    rowSub: (site: TrustedSite) =>
+      `${site.origin}｜最後修改：${site.updatedBy ?? ''} ${site.updatedAt?.toDate().toLocaleString('zh-TW') ?? ''}`,
+  };
+  return viewer.role === 'superuser'
+    ? [usersCategory, accessCategory, sitesCategory]
+    : [usersCategory, accessCategory];
 }

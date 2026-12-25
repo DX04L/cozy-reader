@@ -1,6 +1,7 @@
+import { profileStorageName } from '@/services/cozyProfile';
 import { TranslationCache } from './types';
 
-const DB_NAME = 'TranslationCache';
+const DB_NAME = profileStorageName('TranslationCache');
 const DB_VERSION = 1;
 const STORE_NAME = 'translations';
 

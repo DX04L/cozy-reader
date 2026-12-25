@@ -66,6 +66,8 @@ import OneDriveForm from './integrations/OneDriveForm';
 import ICloudForm from './integrations/ICloudForm';
 import S3Form from './integrations/S3Form';
 import { isCozyPrivateMode } from '@/services/cozyPrivacy';
+import { useCozyAccount } from '@/hooks/useCozyAccount';
+import { isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
 import { persistCloudProviderEnabled } from './integrations/cloudSync';
 import {
   canToggleCloudProvider,
@@ -147,6 +149,7 @@ const IntegrationsPanel: React.FC = () => {
   // status line. Keeps the user from feeling like the run was lost
   // when they back out of the WebDAV sub-page or close the dialog.
   const isWebDAVSyncing = useFileSyncStore((s) => s.byKind.webdav?.isSyncing ?? false);
+  const cozyAccount = useCozyAccount();
   const isGDriveSyncing = useFileSyncStore((s) => s.byKind.gdrive?.isSyncing ?? false);
   const isS3Syncing = useFileSyncStore((s) => s.byKind.s3?.isSyncing ?? false);
   const isOneDriveSyncing = useFileSyncStore((s) => s.byKind.onedrive?.isSyncing ?? false);
@@ -518,7 +521,12 @@ const IntegrationsPanel: React.FC = () => {
       </div>
     );
   if (subPage === 'data-flow')
-    return <DataFlowPage onBack={() => setSubPage(null)} onOpenSettings={setSubPage} />;
+    return (
+      <DataFlowPage
+        onBack={() => setSubPage(null)}
+        onOpenSettings={(id) => (id === 'cozy' ? window.location.assign('/auth') : setSubPage(id))}
+      />
+    );
 
   if (subPage === 'send')
     return (
@@ -779,6 +787,20 @@ const IntegrationsPanel: React.FC = () => {
             role='group'
             aria-label={_('Cloud sync providers')}
           >
+            {isCozyPrivateMode() && (
+              <IntegrationRow
+                icon={RiCloudFill}
+                title='Cozy Reader'
+                status={
+                  !cozyAccount
+                    ? _('Not signed in')
+                    : isCozyDriveReady()
+                      ? _('Google Drive connected')
+                      : _('Google Drive not connected')
+                }
+                onClick={() => window.location.assign('/auth')}
+              />
+            )}
             {!isCozyPrivateMode() && (
               <CloudProviderRow
                 icon={RiCloudFill}
@@ -798,7 +820,7 @@ const IntegrationsPanel: React.FC = () => {
               appService?.isAndroidApp ||
               appService?.isIOSApp ||
               // Web: only when a Web-type GIS client id is configured for this build.
-              (isWebAppPlatform() && !!getGoogleWebClientId())) && (
+              (isWebAppPlatform() && !isCozyPrivateMode() && !!getGoogleWebClientId())) && (
               <CloudProviderRow
                 icon={RiGoogleLine}
                 title={_('Google Drive')}
@@ -849,7 +871,7 @@ const IntegrationsPanel: React.FC = () => {
               appService?.isAndroidApp ||
               appService?.isIOSApp ||
               // Web: only when a Web-type Microsoft client id is configured for this build.
-              (isWebAppPlatform() && !!getMicrosoftClientId())) && (
+              (isWebAppPlatform() && !isCozyPrivateMode() && !!getMicrosoftClientId())) && (
               <CloudProviderRow
                 icon={RiMicrosoftLine}
                 title={_('OneDrive')}

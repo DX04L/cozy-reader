@@ -12,7 +12,11 @@ import {
   isReadestCloudEnabled,
 } from '@/services/sync/cloudSyncProvider';
 import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
-import { runFileBookDownload, runFileBookUpload } from '@/services/sync/file/runLibrarySync';
+import {
+  canSendBookFiles,
+  runFileBookDownload,
+  runFileBookUpload,
+} from '@/services/sync/file/runLibrarySync';
 import { recordFlow } from '@/services/sync/dataFlow/log';
 
 /**
@@ -48,6 +52,15 @@ export const useBookTransferActions = (
   setBooksTransferProgress: Dispatch<SetStateAction<{ [key: string]: number }>>,
 ) => {
   const _ = useTranslation();
+
+  /** Book files of a Cozy account are in its own drive, which must be connected first. */
+  const isDriveMissing = async () => {
+    const backends = getActiveFileSyncBackends(useSettingsStore.getState().settings);
+    if (!backends.includes('cozy') || canSendBookFiles('cozy')) return false;
+    if (await appService?.ask(_('Book files are in your Google Drive. Connect it now?')))
+      window.location.assign('/auth');
+    return true;
+  };
 
   /**
    * Per-book progress reporting for the cover overlay: returns the handler to
@@ -93,6 +106,7 @@ export const useBookTransferActions = (
 
   const handleBookUpload = useCallback(
     async (book: Book, _syncBooks = true) => {
+      if (await isDriveMissing()) return false;
       const settingsNow = useSettingsStore.getState().settings;
       const backends = getActiveFileSyncBackends(settingsNow);
       const readest = isReadestCloudEnabled(settingsNow);
@@ -151,6 +165,7 @@ export const useBookTransferActions = (
   const handleBookDownload = useCallback(
     async (book: Book, downloadOptions: BookDownloadOptions = {}) => {
       const { redownload = false, queued = false, silent = false } = downloadOptions;
+      if (!silent && (await isDriveMissing())) return false;
       const settingsNow = useSettingsStore.getState().settings;
       const backends = getActiveFileSyncBackends(settingsNow);
       const readest = isReadestCloudEnabled(settingsNow);

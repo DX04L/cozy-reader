@@ -696,6 +696,8 @@ export interface SystemSettings {
   s3: S3Settings;
   onedrive: OneDriveSettings;
   icloud: ICloudSettings;
+  /** Cozy Reader's own cloud; switched on by signing in. */
+  cozy: ICloudSettings;
 
   aiSettings: AISettings;
   /**
