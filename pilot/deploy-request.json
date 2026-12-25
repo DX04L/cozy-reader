@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "dcd75a9c8466c2ed223b405ce134b0fce0ef49bb",
+  "source": "3681242b778f85e5571b06ea6165d865dcf00ee2",
   "verification_run": null,
-  "previous_worker_version": "b33bd938-1838-4c2b-8f37-d7664f76a809",
-  "requested": "2026-12-24 Owner-authorized deployment of main with the single-row library header (PR #17) and Recently Deleted (PR #5). Unit tests, TypeScript and Biome passed; delete, restore and permanent delete checked in Chromium at 390px. PR #9 Bible adapter remains draft."
+  "previous_worker_version": null,
+  "requested": "2026-12-25 Turn on Google sign-in through LinFamily (NEXT_PUBLIC_COZY_LF_AUTH_ENABLED). Merge only after the LF Firestore rules, access registry and Cloudflare variables are set. Sign-in only: no cross-device sync."
 }

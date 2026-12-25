@@ -67,7 +67,7 @@ export default function CozyPrivateAuthPanel() {
       </button>
       <div className='flex w-full max-w-sm flex-col items-center gap-6 text-center'>
         <BrandLogo alt='' width={56} height={56} className='eink-bordered rounded-xl' />
-        <h1 className='text-xl font-semibold'>{_('Sign in to Readest')}</h1>
+        <h1 className='text-xl font-semibold'>{_('Sign in to Cozy Reader')}</h1>
         {account ? (
           <>
             <p role='status'>{_('Signed in to your private Cozy account.')}</p>
