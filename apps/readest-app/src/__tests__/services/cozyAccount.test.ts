@@ -1,70 +1,132 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { finishCozyLogin, currentCozyAccount, logoutCozyAccount } from '@/services/cozyAccount';
 
-const state = 's'.repeat(43);
-const verifier = 'v'.repeat(43);
-const pending = () =>
-  sessionStorage.setItem(
-    'cozy:auth-pending:v1',
-    JSON.stringify({ state, verifier, scope: 'lf', created: Date.now() }),
-  );
-const network = vi.fn<typeof fetch>();
+type Data = Record<string, unknown>;
+const denied = () => Object.assign(new Error('denied'), { code: 'permission-denied' });
+const user = {
+  uid: 'u1',
+  email: 'Reader@Example.com',
+  displayName: 'Reader',
+  metadata: { lastSignInTime: 'Fri, 25 Dec 2026 01:00:00 GMT' },
+};
+const auth: { currentUser: typeof user | null } = { currentUser: null };
+let docs: Record<string, Data | Error | undefined>;
+let authChanged: () => void;
+
+const store = {
+  doc: (_db: unknown, ...path: string[]) => path.join('/'),
+  serverTimestamp: () => 'now',
+  getDoc: vi.fn(async (path: string) => {
+    const value = docs[path];
+    if (value instanceof Error) throw value;
+    return { data: () => value };
+  }),
+  setDoc: vi.fn(async (path: string, data: Data) => {
+    docs[path] = data;
+  }),
+  updateDoc: vi.fn(async () => {}),
+};
+const setCustomParameters = vi.fn();
+const authSdk = {
+  GoogleAuthProvider: class {
+    setCustomParameters = setCustomParameters;
+  },
+  signInWithPopup: vi.fn(async () => {
+    auth.currentUser = user;
+    return { user };
+  }),
+  signOut: vi.fn(async () => {
+    auth.currentUser = null;
+  }),
+  onAuthStateChanged: (_auth: unknown, listener: () => void) => {
+    authChanged = listener;
+    listener();
+  },
+};
+
+vi.mock('@/services/cozyFirebase', () => ({
+  cozyFirebaseConfig: () => ({ projectId: 'demo' }),
+  cozyFirebase: async () => ({ auth, authSdk, store, db: {} }),
+}));
+
+const load = () => import('@/services/cozyAccount');
+
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_COZY_PRIVATE_MODE', 'true');
-  vi.stubEnv('NEXT_PUBLIC_COZY_LF_AUTH_ENABLED', 'true');
-  sessionStorage.clear();
-  localStorage.clear();
-  network.mockReset();
-  vi.stubGlobal('fetch', network);
+  vi.resetModules();
+  vi.clearAllMocks();
+  auth.currentUser = null;
+  docs = { 'config/superuser': denied() };
 });
-afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
+afterEach(() => vi.useRealTimers());
+
+test('first sign-in always asks which account and creates an ordinary user', async () => {
+  const account = await (await load()).signInToCozy();
+  expect(setCustomParameters).toHaveBeenCalledWith({ prompt: 'select_account' });
+  expect(account).toMatchObject({ uid: 'u1', role: 'user' });
+  expect(store.setDoc).toHaveBeenCalledWith('users/u1', {
+    email: 'reader@example.com',
+    name: 'Reader',
+    role: 'user',
+    active: true,
+    createdAt: 'now',
+    lastLoginAt: 'now',
+  });
 });
 
-test('reject state mismatch without sending anything', async () => {
-  pending();
-  await expect(finishCozyLogin('code.part', 'x'.repeat(43))).rejects.toThrow();
-  expect(network).not.toHaveBeenCalled();
+test('a login that may read the Superuser marker is created as Superuser', async () => {
+  docs['config/superuser'] = undefined;
+  expect((await (await load()).signInToCozy()).role).toBe('superuser');
 });
-test('redeem only with verifier, store separate scoped session, never upstream token', async () => {
-  pending();
-  const expiresAt = Date.now() / 1000 + 1200;
-  network.mockResolvedValueOnce(
-    Response.json({ person: 'person:owner', expiresAt, session: 'opaque.session' }),
-  );
-  expect(await finishCozyLogin('code.part', state)).toEqual({ person: 'person:owner', expiresAt });
-  expect(JSON.parse(String(network.mock.calls[0]?.[1]?.body))).toEqual({
-    op: 'redeem',
-    code: 'code.part',
-    verifier,
-  });
-  expect(localStorage.getItem('token')).toBeNull();
-  expect(localStorage.getItem('user')).toBeNull();
-  await expect(finishCozyLogin('code.part', state)).rejects.toThrow();
-  network.mockResolvedValueOnce(Response.json({ person: 'person:owner', expiresAt }));
-  expect((await currentCozyAccount())?.person).toBe('person:owner');
-  network.mockResolvedValueOnce(Response.json({ ok: true }));
-  await logoutCozyAccount();
-  expect(await currentCozyAccount()).toBeNull();
+
+test('a later sign-in only moves the timestamp', async () => {
+  docs['users/u1'] = { role: 'admin', active: true, name: 'Kept' };
+  expect(await (await load()).signInToCozy()).toMatchObject({ role: 'admin', name: 'Kept' });
+  expect(store.updateDoc).toHaveBeenCalledWith('users/u1', { lastLoginAt: 'now' });
+  expect(store.setDoc).not.toHaveBeenCalled();
 });
-test('any signed-in person is accepted, malformed identities are not', async () => {
-  const expiresAt = Date.now() / 1000 + 1200;
-  pending();
-  network.mockResolvedValueOnce(
-    Response.json({ person: 'uid:visitor', expiresAt, session: 'opaque.session' }),
-  );
-  expect((await finishCozyLogin('code.part', state)).person).toBe('uid:visitor');
-  for (const person of ['', 'uid:', 'admin', undefined]) {
-    pending();
-    network.mockResolvedValueOnce(Response.json({ person, expiresAt, session: 'opaque.session' }));
-    await expect(finishCozyLogin('code.part', state)).rejects.toThrow('invalid_session');
-  }
+
+test('disabled accounts and closed sign-in are signed out again', async () => {
+  docs['users/u1'] = { role: 'user', active: false };
+  await expect((await load()).signInToCozy()).rejects.toThrow('disabled');
+  expect(auth.currentUser).toBeNull();
+  docs['users/u1'] = undefined;
+  store.setDoc.mockRejectedValueOnce(denied());
+  await expect((await load()).signInToCozy()).rejects.toThrow('closed');
+  expect(auth.currentUser).toBeNull();
 });
-test('disabled feature never contacts the broker', async () => {
-  pending();
-  vi.stubEnv('NEXT_PUBLIC_COZY_LF_AUTH_ENABLED', 'false');
-  await expect(finishCozyLogin('code.part', state)).rejects.toThrow();
-  expect(network).not.toHaveBeenCalled();
+
+test('closing the popup is reported as a cancellation', async () => {
+  authSdk.signInWithPopup.mockRejectedValueOnce({ code: 'auth/popup-closed-by-user' });
+  await expect((await load()).signInToCozy()).rejects.toThrow('cancelled');
+});
+
+test('a saved login is restored, survives being offline, and ends when blocked', async () => {
+  auth.currentUser = user;
+  docs['users/u1'] = { role: 'admin', active: true };
+  const listener = vi.fn();
+  (await load()).watchCozyAccount(listener);
+  await vi.waitFor(() => expect(listener.mock.lastCall?.[0]).toMatchObject({ role: 'admin' }));
+
+  docs['users/u1'] = new Error('offline');
+  authChanged();
+  await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(2));
+  expect(listener.mock.lastCall?.[0]).toMatchObject({ role: 'admin' });
+
+  docs['users/u1'] = { role: 'admin', active: false };
+  authChanged();
+  await vi.waitFor(() => expect(listener.mock.lastCall?.[0]).toBeNull());
+  expect(authSdk.signOut).toHaveBeenCalled();
+});
+
+test('forced logout ends only logins made before it', async () => {
+  const signedInAt = Date.parse(user.metadata.lastSignInTime);
+  const { watchCozyAccount } = await load();
+  const listener = vi.fn();
+  auth.currentUser = user;
+  docs['users/u1'] = { active: true, forceLogoutAt: { toMillis: () => signedInAt - 5000 } };
+  watchCozyAccount(listener);
+  await vi.waitFor(() => expect(listener.mock.lastCall?.[0]).toMatchObject({ uid: 'u1' }));
+  docs['users/u1'] = { active: true, forceLogoutAt: { toMillis: () => signedInAt + 5000 } };
+  authChanged();
+  await vi.waitFor(() => expect(listener.mock.lastCall?.[0]).toBeNull());
 });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
 
 const allowedOrigins = [
   'https://web.readest.com',
@@ -58,6 +59,13 @@ export function middleware(request: NextRequest) {
   // document response, not just /api/* — `crossOriginIsolated` is a property
   // of the top-level browsing context, determined by the document's headers.
   const response = NextResponse.next();
+  const path = request.nextUrl.pathname;
+  // Google sign-in opens a popup and a cross-origin helper frame, which an isolated page
+  // cuts off. Nothing on the sign-in page needs SharedArrayBuffer.
+  if (isCozyPrivateMode() && path === '/auth') {
+    response.headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    return response;
+  }
   response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
   // The /s share landing embeds the book cover via an <img> that redirects to a
   // cross-origin R2 presigned URL. Under COEP: require-corp the browser blocks
@@ -67,7 +75,6 @@ export function middleware(request: NextRequest) {
   // user has sync enabled — while dropping the CORP requirement for no-cors
   // subresources, letting the cover load with no client-side change. Every other
   // route keeps the stricter require-corp.
-  const path = request.nextUrl.pathname;
   const coep = path === '/s' || path.startsWith('/s/') ? 'credentialless' : 'require-corp';
   response.headers.set('Cross-Origin-Embedder-Policy', coep);
   return response;

@@ -15,10 +15,9 @@ declare const self: ServiceWorkerGlobalScope;
 const isClientRoute = ({ pathname }: URL) =>
   pathname === '/' || ['/library', '/reader'].some((route) => pathname.startsWith(route));
 const isAppPage = (url: URL) => url.origin === self.location.origin && isClientRoute(url);
-// Authentication must never fall back to a prior release or cached handoff.
+// Sign-in and admin pages must never fall back to a prior release.
 const isAuthPage = (url: URL) =>
-  url.origin === self.location.origin &&
-  (url.pathname === '/auth' || url.pathname.startsWith('/auth/'));
+  url.origin === self.location.origin && /^\/(auth|admin)(\/|$)/.test(url.pathname);
 const AUTH_PAGE_CACHES = [
   PAGES_CACHE_NAME.html,
   PAGES_CACHE_NAME.rsc,

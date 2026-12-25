@@ -1,0 +1,70 @@
+rules_version = '2';
+// Cozy Reader Firestore rules. Publish in Firebase Console > Firestore > Rules.
+// This repository is public: replace SUPERUSER_EMAILS when publishing, never here.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function supers() { return ['SUPERUSER_EMAILS']; }
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function isSuper() { return signedIn() && myEmail() in supers(); }
+    function myPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    // A disabled or force-logged-out account keeps its Google token for a while, so every
+    // rule that guards data must use activeUser(), not signedIn().
+    function current(u) {
+      return u.active == true && (u.get('forceLogoutAt', null) == null
+        || request.auth.token.auth_time * 1000 >= u.forceLogoutAt.toMillis());
+    }
+    function activeUser() { return signedIn() && exists(myPath()) && current(get(myPath()).data); }
+    function isAdmin() { return isSuper() || (activeUser() && get(myPath()).data.role == 'admin'); }
+    function signInOpen() {
+      return !exists(/databases/$(database)/documents/config/access)
+        || get(/databases/$(database)/documents/config/access).data.signInOpen == true;
+    }
+
+    match /config/access {
+      allow get: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['signInOpen', 'updatedAt'])
+        && request.resource.data.signInOpen is bool && request.resource.data.updatedAt == request.time;
+    }
+    // Never written. Being allowed to read it tells the app that this login is a Superuser.
+    match /config/superuser {
+      allow get: if isSuper();
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow delete: if false;
+      // First sign-in: anyone with a verified Google account, as an ordinary user.
+      allow create: if signedIn() && request.auth.uid == uid && (isSuper() || signInOpen())
+        && request.resource.data.keys().hasOnly(['email', 'name', 'role', 'active', 'createdAt', 'lastLoginAt'])
+        && request.resource.data.email == myEmail()
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.role == (isSuper() ? 'superuser' : 'user')
+        && request.resource.data.active == true
+        && request.resource.data.createdAt == request.time && request.resource.data.lastLoginAt == request.time;
+      // Later sign-ins only move the timestamp.
+      allow update: if signedIn() && request.auth.uid == uid && (isSuper() || signInOpen())
+        && resource.data.active == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt'])
+        && request.resource.data.lastLoginAt == request.time;
+      // Admins manage ordinary users; only a Superuser changes roles or manages Admins.
+      allow update: if isAdmin() && resource.data.role != 'superuser'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'role', 'active', 'forceLogoutAt', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.active is bool && request.resource.data.updatedAt == request.time
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['forceLogoutAt'])
+          || request.resource.data.forceLogoutAt == request.time)
+        && ((isSuper() && request.resource.data.role in ['user', 'admin'])
+          || (resource.data.role == 'user' && request.resource.data.role == 'user'));
+      allow update: if isSuper()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.updatedAt == request.time;
+    }
+  }
+}

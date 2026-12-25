@@ -1944,9 +1944,7 @@
   "Pull down to add bookmark": "下拉添加書籤",
   "Private sign-in is not configured. You can continue reading on this device.": "尚未設定私人登入服務。仍可在這台裝置上閱讀。",
   "Sign in to Cozy Reader": "登入 Cozy Reader",
-  "Signed in to Cozy Reader.": "已登入 Cozy Reader。",
   "Sign-in failed. Please try again.": "登入失敗，請再試一次。",
-  "Signing in…": "登入中…",
   "Sign in to Readest": "登入 Readest",
   "Sync your library, reading progress, and highlights across your devices.": "將您的書庫、閱讀進度和高亮在您的所有裝置間同步。",
   "or continue with email": "或使用電子郵件繼續",
@@ -3112,5 +3110,10 @@
   "Confirm Delete": "確定刪除",
   "Moved to Recently Deleted: {{title}}": "已移到「最近刪除」：{{title}}",
   "Book restored: {{title}}": "已還原書籍：{{title}}",
-  "Failed to restore book: {{title}}": "無法還原書籍：{{title}}"
+  "Failed to restore book: {{title}}": "無法還原書籍：{{title}}",
+  "Sign-in was cancelled.": "已取消登入。",
+  "This account has been disabled. Please contact the administrator.": "這個帳號已停用，請聯絡管理員。",
+  "Sign-in is currently closed.": "目前沒有開放登入。",
+  "Signed in as {{email}}": "已登入：{{email}}",
+  "Admin Console": "管理後台"
 }

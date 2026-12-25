@@ -19,7 +19,7 @@ import { setBackupDialogVisible } from '@/app/library/components/BackupWindow';
 import { setCacheManagerDialogVisible } from '@/app/library/components/CacheManagerWindow';
 import { setRecentlyDeletedDialogVisible } from '@/app/library/components/RecentlyDeletedWindow';
 import { useAuth } from '@/context/AuthContext';
-import { isCozyAccountEnabled, currentCozyAccount } from '@/services/cozyAccount';
+import { useCozyAccount } from '@/hooks/useCozyAccount';
 import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useQuotaStats } from '@/hooks/useQuotaStats';
@@ -59,25 +59,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
   const router = useAppRouter();
   const { envConfig, appService } = useEnv();
   const { user } = useAuth();
-  const [cozySignedIn, setCozySignedIn] = useState(false);
-  useEffect(() => {
-    if (!isCozyAccountEnabled()) return;
-    let active = true;
-    const check = () =>
-      currentCozyAccount()
-        .then((account) => {
-          if (active) setCozySignedIn(!!account);
-        })
-        .catch(() => {
-          if (active) setCozySignedIn(false);
-        });
-    void check();
-    const timer = setInterval(check, 30000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, []);
+  const cozySignedIn = !!useCozyAccount();
   const { quotas } = useQuotaStats(true);
   const { handleLogout } = useUserActions();
   const { themeMode, setThemeMode } = useThemeStore();

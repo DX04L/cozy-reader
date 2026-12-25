@@ -69,9 +69,14 @@ This stage does not add the private file/replica storage adapter. Do not
 enable login as a complete cross-device reader service until storage
 is implemented and tested, including guest data migration and isolation.
 
-## 2026-12-25 Sign-in opened to every Google account (owner decision)
-Any verified Google account can sign in. The three Owner logins still share
-`person:owner`; everyone else is `uid:<Firebase UID>`. The manual UID binding
-document is gone. Superusers view accounts, block one, or close sign-in from
-LF 全站設定 > Cozy Reader. Every person's future data must be isolated by that
-person ID. Storage and sync are still not implemented.
+## 2026-12-25 Cozy Reader's own Firebase (owner decision, replaces the LF broker)
+Cozy Reader will become an independent product, so it no longer uses LF for
+sign-in, permissions or administration. The two sections above that describe
+LF handoff and storage are history; the LF broker client is removed here.
+- Google sign-in uses Cozy Reader's own Firebase project, for any verified
+  Google account. One Firebase UID is one person.
+- `apps/readest-app/cozy-firebase/firestore.rules` holds all permissions.
+  Superuser emails are filled in only when publishing: this repo is public.
+- Administration is `/admin` in this app, with the shared Core AI admin UI.
+- Not done: storage and sync, and one shared library for the Owner's three
+  accounts. Decide the latter together with storage.

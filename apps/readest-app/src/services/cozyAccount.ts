@@ -1,122 +1,147 @@
-// Separate from the upstream Supabase AuthContext. A Cozy session never
-// populates legacy localStorage user/token or upstream sync clients.
-import { isCozyPrivateMode } from './cozyPrivacy';
+import type { User } from '@firebase/auth';
+import { cozyFirebase, cozyFirebaseConfig } from './cozyFirebase';
 
-const LF = 'https://linfamily.pages.dev';
-const PENDING = 'cozy:auth-pending:v1';
-const SESSION = 'cozy:session:v1';
-const KEY = /^[A-Za-z0-9_-]{43}$/;
-export const isCozyAccountEnabled = () =>
-  isCozyPrivateMode() && process.env['NEXT_PUBLIC_COZY_LF_AUTH_ENABLED'] === 'true';
+export type CozyRole = 'user' | 'admin' | 'superuser';
+export type CozyAccount = { uid: string; email: string; name: string; role: CozyRole };
+export type CozySignInError = 'cancelled' | 'disabled' | 'closed' | 'failed';
 
-type Scope = 'lf' | 'standalone';
-// 'person:owner' for the shared owner identity, 'uid:<Firebase UID>' for everyone else.
-export type CozyAccount = { person: string; expiresAt: number };
-const PERSON = /^(person:owner|uid:[^\s/]{1,128})$/;
-type Stored = CozyAccount & { session: string; scope: Scope };
+export const isCozyAccountEnabled = () => cozyFirebaseConfig() !== null;
 
-const random = () =>
-  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+const RECHECK_MS = 5 * 60 * 1000;
+const codeOf = (error: unknown) => (error as { code?: string } | null)?.code ?? '';
 
-const sha256 = async (value: string) =>
-  btoa(
-    String.fromCharCode(
-      ...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))),
-    ),
-  )
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+const listeners = new Set<(account: CozyAccount | null) => void>();
+let current: CozyAccount | null = null;
+let signingIn = false;
+let started = false;
 
-async function call(body: Record<string, unknown>) {
-  if (!isCozyAccountEnabled()) throw new Error('not_configured');
-  const r = await fetch(LF + '/api/cozy/auth', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'omit',
-    cache: 'no-store',
-    redirect: 'error',
-    body: JSON.stringify(body),
-  });
-  if (!r.ok) {
-    // Remove only stale/revoked sessions, not local reading data.
-    if ((r.status === 401 || r.status === 403) && body['op'] === 'session')
-      sessionStorage.removeItem(SESSION);
-    throw new Error('cozy_auth_unavailable');
-  }
-  return r.json();
+function publish(account: CozyAccount | null) {
+  current = account;
+  listeners.forEach((listener) => listener(account));
 }
 
-export async function startCozyLogin(scope: Scope) {
-  if (!isCozyAccountEnabled()) throw new Error('not_configured');
-  const verifier = random(),
-    state = random();
-  sessionStorage.setItem(PENDING, JSON.stringify({ verifier, state, scope, created: Date.now() }));
-  const challenge = await sha256(verifier);
-  const query = new URLSearchParams({ challenge, state, entry: scope });
-  window.location.assign(LF + '/cozy-auth/?' + query);
-}
+const toAccount = (user: User, data?: Record<string, unknown>): CozyAccount => ({
+  uid: user.uid,
+  email: user.email ?? '',
+  name: String(data?.['name'] || user.displayName || user.email || ''),
+  role: (data?.['role'] as CozyRole) ?? 'user',
+});
 
-function account(value: unknown): value is CozyAccount {
-  const x = value as CozyAccount | undefined;
-  return (
-    typeof x?.person === 'string' &&
-    PERSON.test(x.person) &&
-    Number.isFinite(x.expiresAt) &&
-    x.expiresAt > Date.now() / 1000
-  );
-}
+const isEnded = (user: User, data: Record<string, unknown>) => {
+  const forced = data['forceLogoutAt'] as { toMillis(): number } | undefined;
+  const signedInAt = Date.parse(user.metadata.lastSignInTime ?? '');
+  // lastSignInTime has whole seconds, so allow for the part that was cut off.
+  return data['active'] !== true || (!!forced && signedInAt + 1000 <= forced.toMillis());
+};
 
-export async function finishCozyLogin(code: string, state: string): Promise<CozyAccount> {
-  const raw = sessionStorage.getItem(PENDING);
-  sessionStorage.removeItem(PENDING);
-  const p = raw ? JSON.parse(raw) : null;
-  if (
-    !p ||
-    !KEY.test(state) ||
-    p.state !== state ||
-    !KEY.test(p.verifier) ||
-    !['lf', 'standalone'].includes(p.scope) ||
-    Date.now() - p.created > 600000 ||
-    !/^[\w-]+\.[\w-]+$/.test(code) ||
-    code.length > 16000
-  )
-    throw new Error('invalid_handoff');
-  const x = await call({ op: 'redeem', code, verifier: p.verifier });
-  if (!account(x) || typeof (x as Stored).session !== 'string') throw new Error('invalid_session');
-  const stored: Stored = {
-    person: x.person,
-    expiresAt: x.expiresAt,
-    session: (x as Stored).session,
-    scope: p.scope,
-  };
-  sessionStorage.setItem(SESSION, JSON.stringify(stored));
-  return { person: stored.person, expiresAt: stored.expiresAt };
-}
-
-function storedAccount(): Stored | null {
+// Applies a block or forced logout made in the admin page. A network failure keeps the
+// account, so reading offline does not sign anyone out.
+async function refresh() {
+  const { auth, authSdk, db, store } = await cozyFirebase();
+  const user = auth.currentUser;
+  if (signingIn) return;
+  if (!user) return publish(null);
   try {
-    const x = JSON.parse(sessionStorage.getItem(SESSION) || 'null');
-    return account(x) && typeof (x as Stored).session === 'string' ? (x as Stored) : null;
+    const snapshot = await store.getDoc(store.doc(db, 'users', user.uid));
+    if (signingIn || auth.currentUser?.uid !== user.uid) return;
+    const data = snapshot.data();
+    if (!data || isEnded(user, data)) {
+      await authSdk.signOut(auth);
+      return publish(null);
+    }
+    publish(toAccount(user, data));
   } catch {
-    return null;
+    if (!signingIn && auth.currentUser?.uid === user.uid)
+      publish(current?.uid === user.uid ? current : toAccount(user));
   }
 }
 
-export async function currentCozyAccount(): Promise<CozyAccount | null> {
-  const stored = storedAccount();
-  if (!stored || !isCozyAccountEnabled()) return null;
-  const x = await call({ op: 'session', session: stored.session });
-  if (!account(x)) throw new Error('invalid_session');
-  return { person: x.person, expiresAt: x.expiresAt };
+function start() {
+  if (started) return;
+  started = true;
+  void cozyFirebase()
+    .then(({ auth, authSdk }) => {
+      authSdk.onAuthStateChanged(auth, () => void refresh());
+      setInterval(() => {
+        if (document.visibilityState === 'visible') void refresh();
+      }, RECHECK_MS);
+    })
+    .catch(() => {
+      started = false;
+    });
 }
 
-export async function logoutCozyAccount() {
-  const stored = storedAccount();
-  sessionStorage.removeItem(SESSION);
-  sessionStorage.removeItem(PENDING);
-  if (stored) await call({ op: 'logout', session: stored.session });
+/** Calls back with the signed-in account now and whenever it changes. */
+export function watchCozyAccount(listener: (account: CozyAccount | null) => void) {
+  if (!isCozyAccountEnabled()) return () => {};
+  listeners.add(listener);
+  if (current) listener(current);
+  start();
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+async function recordSignIn(user: User): Promise<CozyAccount> {
+  const { db, store } = await cozyFirebase();
+  const ref = store.doc(db, 'users', user.uid);
+  const now = store.serverTimestamp();
+  const data = (await store.getDoc(ref)).data();
+  if (data && data['active'] !== true) throw new Error('disabled');
+  if (data) {
+    await store.updateDoc(ref, { lastLoginAt: now });
+    return toAccount(user, data);
+  }
+  const isSuperuser = await store.getDoc(store.doc(db, 'config', 'superuser')).then(
+    () => true,
+    (error) => {
+      if (codeOf(error) === 'permission-denied') return false;
+      throw error;
+    },
+  );
+  const profile = {
+    email: (user.email ?? '').toLowerCase(),
+    name: (user.displayName ?? '').slice(0, 100),
+    role: isSuperuser ? 'superuser' : 'user',
+    active: true,
+  };
+  await store.setDoc(ref, { ...profile, createdAt: now, lastLoginAt: now });
+  return toAccount(user, profile);
+}
+
+/** Opens the Google popup. Call from a click, with cozyFirebase() already loaded. */
+export async function signInToCozy(): Promise<CozyAccount> {
+  signingIn = true;
+  try {
+    const { auth, authSdk } = await cozyFirebase();
+    const provider = new authSdk.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const { user } = await authSdk.signInWithPopup(auth, provider);
+    try {
+      const account = await recordSignIn(user);
+      publish(account);
+      return account;
+    } catch (error) {
+      await authSdk.signOut(auth);
+      publish(null);
+      throw error;
+    }
+  } catch (error) {
+    const code = codeOf(error);
+    let reason: CozySignInError = 'failed';
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request')
+      reason = 'cancelled';
+    else if ((error as Error).message === 'disabled') reason = 'disabled';
+    else if (code === 'permission-denied') reason = 'closed';
+    else console.warn('Cozy sign-in failed', code || error);
+    throw new Error(reason);
+  } finally {
+    signingIn = false;
+  }
+}
+
+export async function signOutOfCozy() {
+  const { auth, authSdk } = await cozyFirebase();
+  await authSdk.signOut(auth);
+  publish(null);
 }

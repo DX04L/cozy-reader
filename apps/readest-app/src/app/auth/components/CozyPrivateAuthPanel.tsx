@@ -1,66 +1,76 @@
 import { useEffect, useState } from 'react';
-import {
-  isCozyAccountEnabled,
-  startCozyLogin,
-  currentCozyAccount,
-  logoutCozyAccount,
-  type CozyAccount,
-} from '@/services/cozyAccount';
-import BrandLogo from '@/components/BrandLogo';
-import { useTranslation } from '@/hooks/useTranslation';
 import { useRouter } from 'next/navigation';
 import { FcGoogle } from 'react-icons/fc';
 import { IoArrowBack } from 'react-icons/io5';
+import BrandLogo from '@/components/BrandLogo';
+import { useCozyAccount } from '@/hooks/useCozyAccount';
+import { useTranslation } from '@/hooks/useTranslation';
+import {
+  isCozyAccountEnabled,
+  signInToCozy,
+  signOutOfCozy,
+  type CozySignInError,
+} from '@/services/cozyAccount';
+import { cozyFirebase } from '@/services/cozyFirebase';
 
-// Private account state is deliberately separate from upstream Supabase.
+// Only same-site paths; anything else goes to the library.
+const returnPath = () => {
+  const path = new URLSearchParams(window.location.search).get('redirect') || '';
+  return /^\/(?![/\\])/.test(path) && !path.startsWith('/auth') ? path : '/library';
+};
+
+// Cozy account state is deliberately separate from upstream Supabase.
 export default function CozyPrivateAuthPanel() {
   const _ = useTranslation();
   const router = useRouter();
   const enabled = isCozyAccountEnabled();
-  const [account, setAccount] = useState<CozyAccount | null>(null);
-  const [failed, setFailed] = useState(false);
+  const account = useCozyAccount();
+  const [error, setError] = useState<CozySignInError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
   useEffect(() => {
     if (!enabled) return;
-    let active = true;
-    const check = () =>
-      currentCozyAccount()
-        .then((value) => {
-          if (active) setAccount(value);
-        })
-        .catch(() => {
-          if (active) setAccount(null);
-        });
-    void check();
-    const timer = setInterval(check, 30000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
+    // In-app navigation keeps the previous page's isolation, which breaks the Google popup.
+    // Loading this page itself gets the headers that allow it (middleware.ts).
+    if (window.crossOriginIsolated) {
+      window.location.reload();
+      return;
+    }
+    // Loaded ahead of the click, or browsers block the popup.
+    cozyFirebase()
+      .then(({ auth }) => auth.authStateReady())
+      .then(
+        () => setLoaded(true),
+        () => setError('failed'),
+      );
   }, [enabled]);
+
+  const messages: Record<CozySignInError, string> = {
+    cancelled: _('Sign-in was cancelled.'),
+    disabled: _('This account has been disabled. Please contact the administrator.'),
+    closed: _('Sign-in is currently closed.'),
+    failed: _('Sign-in failed. Please try again.'),
+  };
   const signIn = async () => {
     setBusy(true);
-    setFailed(false);
+    setError(null);
     try {
-      await startCozyLogin('standalone');
-    } catch {
+      await signInToCozy();
+      // A full load, so the next page is isolated again.
+      window.location.assign(returnPath());
+    } catch (reason) {
+      setError((reason as Error).message as CozySignInError);
       setBusy(false);
-      setFailed(true);
     }
   };
-  const signOut = async () => {
-    setAccount(null);
-    try {
-      await logoutCozyAccount();
-    } catch {
-      setFailed(true);
-    }
-  };
+  const signOut = () => signOutOfCozy().catch(() => setError('failed'));
+
   return (
     <div className='bg-base-100 flex min-h-screen flex-col items-center px-6 pb-12 pt-20'>
       <button
         aria-label={_('Go Back')}
-        onClick={() => router.replace('/library')}
+        onClick={() => (enabled ? window.location.assign('/library') : router.replace('/library'))}
         className='btn btn-ghost fixed start-6 top-6 h-8 min-h-8 w-8 p-0'
       >
         <IoArrowBack className='text-base-content rtl:-scale-x-100' />
@@ -68,9 +78,16 @@ export default function CozyPrivateAuthPanel() {
       <div className='flex w-full max-w-sm flex-col items-center gap-6 text-center'>
         <BrandLogo alt='' width={56} height={56} className='eink-bordered rounded-xl' />
         <h1 className='text-xl font-semibold'>{_('Sign in to Cozy Reader')}</h1>
-        {account ? (
+        {account && !busy ? (
           <>
-            <p role='status'>{_('Signed in to Cozy Reader.')}</p>
+            <p role='status' className='break-all'>
+              {_('Signed in as {{email}}', { email: account.email })}
+            </p>
+            {account.role !== 'user' && (
+              <a className='btn btn-outline w-full' href='/admin'>
+                {_('Admin Console')}
+              </a>
+            )}
             <button type='button' className='btn btn-outline w-full' onClick={signOut}>
               {_('Sign Out')}
             </button>
@@ -78,7 +95,7 @@ export default function CozyPrivateAuthPanel() {
         ) : (
           <button
             type='button'
-            disabled={!enabled || busy}
+            disabled={!enabled || !loaded || busy}
             className='btn btn-outline w-full'
             onClick={signIn}
           >
@@ -91,7 +108,7 @@ export default function CozyPrivateAuthPanel() {
             {_('Private sign-in is not configured. You can continue reading on this device.')}
           </p>
         )}
-        {failed && <p role='alert'>{_('Sign-in failed. Please try again.')}</p>}
+        {error && <p role='alert'>{messages[error]}</p>}
       </div>
     </div>
   );
