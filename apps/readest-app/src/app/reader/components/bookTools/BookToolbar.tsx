@@ -22,7 +22,9 @@ const BookToolMenu: React.FC<BookToolMenuProps> = ({ bookKey, provider, setIsDro
     >
       {sections.map((section, i) => (
         <React.Fragment key={section.id}>
-          {i > 0 && <hr aria-hidden='true' className='border-base-300 my-1' />}
+          {i > 0 && !(section.kind === 'action' && sections[i - 1]!.kind === 'action') && (
+            <hr aria-hidden='true' className='border-base-300 my-1' />
+          )}
           {section.kind === 'choice' ? (
             <>
               <div className='text-base-content/60 px-4 pb-1 pt-2 text-xs font-semibold'>

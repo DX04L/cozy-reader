@@ -10,6 +10,7 @@ import { setBookGroup } from '@/utils/book';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useLibraryStore } from '@/store/libraryStore';
+import { mergeDisplayedLibrary } from '@/services/bible/libraryBible';
 import { useSettingsStore } from '@/store/settingsStore';
 import { readBookshelves } from '@/services/bookshelves/state';
 import { saveBookshelfGroupChanges } from '@/services/bookshelves/groupChanges';
@@ -133,6 +134,12 @@ const GroupingModal: React.FC<GroupingModalProps> = ({
     setIsRenaming(true);
   };
 
+  const saveDisplayedBooks = () => {
+    const books = mergeDisplayedLibrary(useLibraryStore.getState().library, libraryBooks);
+    setLibrary(books);
+    appService?.saveLibraryBooks(books);
+  };
+
   const handleRemoveFromGroup = () => {
     selectedBooks.forEach((id) => {
       for (const book of libraryBooks.filter((book) => book.hash === id || book.groupId === id)) {
@@ -147,8 +154,7 @@ const GroupingModal: React.FC<GroupingModalProps> = ({
         }
       }
     });
-    setLibrary([...libraryBooks]);
-    appService?.saveLibraryBooks(libraryBooks);
+    saveDisplayedBooks();
     onConfirm();
   };
 
@@ -251,8 +257,7 @@ const GroupingModal: React.FC<GroupingModalProps> = ({
         }
       }
     });
-    setLibrary([...libraryBooks]);
-    appService?.saveLibraryBooks(libraryBooks);
+    saveDisplayedBooks();
     onConfirm();
   };
 
