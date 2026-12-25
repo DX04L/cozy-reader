@@ -17,7 +17,7 @@ import { useCustomFontStore } from '@/store/customFontStore';
 import { isWebAppPlatform } from '@/services/environment';
 import { hasValidWebDriveToken } from '@/services/sync/providers/gdrive/auth/webTokenStore';
 import { canCozySync } from '@/services/sync/providers/cozy/CozyProvider';
-import { isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
+import { canSendBookFiles } from '@/services/sync/providers/cozy/cozyDrive';
 import { isICloudSupportedPlatform } from '@/services/sync/providers/icloud/buildICloudProvider';
 import {
   getActiveFileSyncBackends,
@@ -51,10 +51,6 @@ export const canBackendRun = (kind: FileSyncBackendKind): boolean => {
   if (kind === 'icloud' && !isICloudSupportedPlatform()) return false;
   return true;
 };
-
-/** Cozy's cloud keeps syncing progress and notes while the drive for its files waits. */
-export const canSendBookFiles = (kind: FileSyncBackendKind): boolean =>
-  kind !== 'cozy' || isCozyDriveReady();
 
 /**
  * The enabled backends that can ACTUALLY sync right now — {@link

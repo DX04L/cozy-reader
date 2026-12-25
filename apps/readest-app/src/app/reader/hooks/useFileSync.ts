@@ -22,7 +22,8 @@ import {
   createFileSyncProvider,
   type FileSyncBackendKind,
 } from '@/services/sync/file/providerRegistry';
-import { canBackendRun, canSendBookFiles } from '@/services/sync/file/runLibrarySync';
+import { canBackendRun } from '@/services/sync/file/runLibrarySync';
+import { canSendBookFiles } from '@/services/sync/providers/cozy/cozyDrive';
 import {
   getActiveFileSyncBackends,
   settingsKeyForBackend,

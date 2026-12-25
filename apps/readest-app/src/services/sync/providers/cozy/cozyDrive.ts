@@ -34,6 +34,9 @@ const readGrant = (): Grant | null => {
 
 export const isCozyDriveReady = () => readGrant() !== null;
 
+/** Cozy's cloud keeps syncing progress and notes while the drive for its files waits. */
+export const canSendBookFiles = (backend: string) => backend !== 'cozy' || isCozyDriveReady();
+
 const NOT_CONNECTED = 'Google Drive is not connected';
 
 export const cozyDriveToken = async (): Promise<string> => {
