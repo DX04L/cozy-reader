@@ -14,7 +14,7 @@ interface LibraryMenuProps {
   setIsDropdownOpen?: (isOpen: boolean) => void;
 }
 
-/** The library header's only menu: book selection, view options and settings. */
+/** The library header's only menu: account, library, reading tools, display and settings. */
 const LibraryMenu: React.FC<LibraryMenuProps> = ({
   onSelectBooks,
   onPullLibrary,
@@ -27,19 +27,19 @@ const LibraryMenu: React.FC<LibraryMenuProps> = ({
       className='settings-menu dropdown-content no-triangle z-20 mt-2 min-w-64 max-w-[90vw] shadow-2xl'
       onCancel={() => setIsDropdownOpen?.(false)}
     >
-      {onSelectBooks && (
-        <MenuItem
-          label={_('Select Books')}
-          Icon={PiSelectionAll}
-          onClick={() => {
-            setIsDropdownOpen?.(false);
-            onSelectBooks();
-          }}
-        />
-      )}
-      <ViewMenu setIsDropdownOpen={setIsDropdownOpen} />
-      <hr aria-hidden='true' className='border-base-200 my-1' />
-      <SettingsMenu onPullLibrary={onPullLibrary} setIsDropdownOpen={setIsDropdownOpen} />
+      <SettingsMenu onPullLibrary={onPullLibrary} setIsDropdownOpen={setIsDropdownOpen}>
+        {onSelectBooks && (
+          <MenuItem
+            label={_('Select Books')}
+            Icon={PiSelectionAll}
+            onClick={() => {
+              setIsDropdownOpen?.(false);
+              onSelectBooks();
+            }}
+          />
+        )}
+        <ViewMenu setIsDropdownOpen={setIsDropdownOpen} />
+      </SettingsMenu>
     </Menu>
   );
 };

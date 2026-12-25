@@ -103,6 +103,18 @@ test('a login handed over by a trusted site opens the library without a click', 
   vi.unstubAllGlobals();
 });
 
+test.each([
+  ['lf', 'https://linfamily.pages.dev/cozy-auth/'],
+  ['https://evil.example', undefined],
+])('from=%s fetches the login from %s', async (from, page) => {
+  signIn.enabled = true;
+  window.history.replaceState(null, '', `/auth?from=${encodeURIComponent(from)}`);
+  const replace = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
+  render(<CozyPrivateAuthPanel />);
+  if (page) expect(replace).toHaveBeenCalledWith(page);
+  else expect(replace).not.toHaveBeenCalled();
+});
+
 test('only Google is offered; no upstream login or sync toggle is exposed', () => {
   render(<CozyPrivateAuthPanel />);
   const button = screen.getByRole('button', { name: 'Sign in with Google' });

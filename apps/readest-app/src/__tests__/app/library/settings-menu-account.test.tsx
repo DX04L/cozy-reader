@@ -142,3 +142,24 @@ it('drops Data Sync from Advanced Settings, now Sync Settings under Account', ()
   expect(screen.getByText('Advanced Settings')).toBeTruthy();
   expect(screen.queryByText('Data Sync')).toBeNull();
 });
+
+it('puts the account first, then the library, tools, display and settings', () => {
+  const { container } = render(
+    <SettingsMenu onPullLibrary={vi.fn()} setIsDropdownOpen={mocks.setIsDropdownOpen}>
+      <p>Library items</p>
+    </SettingsMenu>,
+  );
+  const text = container.textContent ?? '';
+  const order = [
+    'Logged in',
+    'Cloud File Transfers',
+    'Library items',
+    'Reading Statistics',
+    'Recently Deleted',
+    'Light Mode',
+    'Advanced Settings',
+    'About Cozy Reader',
+  ].map((label) => text.indexOf(label));
+  expect(order).not.toContain(-1);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+});
