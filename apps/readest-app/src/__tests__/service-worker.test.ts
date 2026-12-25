@@ -156,7 +156,7 @@ describe('service worker page cache', () => {
   });
 
   test('auth pages and RSC handoffs always use network, never an offline cache', () => {
-    for (const path of ['/auth', '/auth?x=1', '/auth/cozy-return', '/auth/callback?_rsc=x']) {
+    for (const path of ['/auth', '/auth?x=1', '/admin', '/auth/callback?_rsc=x']) {
       for (const mode of ['navigate', 'cors'] as const) {
         expect(routeFor(path, mode)?.handler.options.fetchOptions?.cache).toBe('no-store');
         expect(routeFor(path, mode)?.handler.options.cacheName).toBeUndefined();

@@ -1,76 +1,176 @@
-import { useEffect, useState } from 'react';
-import {
-  isCozyAccountEnabled,
-  startCozyLogin,
-  currentCozyAccount,
-  logoutCozyAccount,
-  type CozyAccount,
-} from '@/services/cozyAccount';
-import BrandLogo from '@/components/BrandLogo';
-import { useTranslation } from '@/hooks/useTranslation';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FcGoogle } from 'react-icons/fc';
 import { IoArrowBack } from 'react-icons/io5';
+import BrandLogo from '@/components/BrandLogo';
+import { isManagedBible } from '@/services/bible/libraryBible';
+import { isDemoBook } from '@/services/demoBooks';
+import type { Book } from '@/types/book';
+import { useEnv } from '@/context/EnvContext';
+import { useCozyAccount } from '@/hooks/useCozyAccount';
+import { useTranslation } from '@/hooks/useTranslation';
+import {
+  isCozyAccountEnabled,
+  signInToCozy,
+  signInToCozyWithToken,
+  signOutOfCozy,
+  type CozyAccount,
+  type CozySignInError,
+} from '@/services/cozyAccount';
+import { cozyFirebase } from '@/services/cozyFirebase';
+import { enterProfile, isNewProfile, pageProfileId } from '@/services/cozyProfile';
+import { clearCozyDriveGrant, isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
+import CozyDriveChooser from './CozyDriveChooser';
 
-// Private account state is deliberately separate from upstream Supabase.
+// A fixed list, so a crafted sign-in link cannot send anyone to another site.
+const RETURN_PAGES = ['/library', '/admin'];
+const query = (name: string) => new URLSearchParams(window.location.search).get(name);
+const returnPath = () => RETURN_PAGES.find((page) => page === query('redirect')) ?? '/library';
+
+/** The login a trusted site handed to our server for this browser (api/cozy/entry). */
+const takeEntryToken = async () => {
+  const response = await fetch('/api/cozy/entry', { method: 'PUT' });
+  return ((await response.json()) as { token: string | null }).token;
+};
+
+// Starter books come back by themselves; the Bible counts once it has been read.
+const isOwnBook = (book: Book) =>
+  !book.deletedAt && !isDemoBook(book) && (!isManagedBible(book) || !!book.progress);
+
+// Cozy account state is deliberately separate from upstream Supabase.
 export default function CozyPrivateAuthPanel() {
   const _ = useTranslation();
   const router = useRouter();
+  const { envConfig } = useEnv();
   const enabled = isCozyAccountEnabled();
-  const [account, setAccount] = useState<CozyAccount | null>(null);
-  const [failed, setFailed] = useState(false);
+  const account = useCozyAccount();
+  const [error, setError] = useState<CozySignInError | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    const check = () =>
-      currentCozyAccount()
-        .then((value) => {
-          if (active) setAccount(value);
-        })
-        .catch(() => {
-          if (active) setAccount(null);
-        });
-    void check();
-    const timer = setInterval(check, 30000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, [enabled]);
-  const signIn = async () => {
+  const [loaded, setLoaded] = useState(false);
+  // Set while asking what to do with the books read here before signing in.
+  const [arrival, setArrival] = useState<{ account: CozyAccount; books: number } | null>(null);
+  const started = useRef(false);
+
+  // A full load, so the next page shows this account's own data and is isolated again.
+  const enter = (signedIn: CozyAccount, adopt: boolean) => {
+    const switched = enterProfile(signedIn.uid, { adopt });
+    // Someone coming from a trusted site wants to read, not to answer the drive question again.
+    const driveAnswered = signedIn.drive && query('entry');
+    if (driveAnswered || (!switched && isCozyDriveReady())) window.location.assign(returnPath());
+    else window.location.assign(`/auth?${new URLSearchParams({ redirect: returnPath() })}`);
+  };
+  const arrive = async (open: () => Promise<CozyAccount>) => {
     setBusy(true);
-    setFailed(false);
+    setError(null);
     try {
-      await startCozyLogin('standalone');
-    } catch {
+      const signedIn = await open();
+      let books = 0;
+      if (!pageProfileId() && isNewProfile(signedIn.uid)) {
+        const library = await (await envConfig.getAppService()).loadLibraryBooks();
+        books = library.filter(isOwnBook).length;
+      }
+      if (books > 0) setArrival({ account: signedIn, books });
+      else enter(signedIn, false);
+    } catch (reason) {
+      const code = (reason as Error).message as CozySignInError;
+      setError(code in messages ? code : 'failed');
       setBusy(false);
-      setFailed(true);
     }
+  };
+
+  useEffect(() => {
+    if (!enabled || started.current) return;
+    started.current = true;
+    // In-app navigation keeps the previous page's isolation, which breaks the Google popup.
+    // Loading this page itself gets the headers that allow it (middleware.ts).
+    if (window.crossOriginIsolated) {
+      window.location.reload();
+      return;
+    }
+    // Loaded ahead of the click, or browsers block the popup.
+    cozyFirebase()
+      .then(async ({ auth }) => {
+        await auth.authStateReady();
+        const token = query('entry') === 'ready' ? await takeEntryToken() : null;
+        if (token) await arrive(() => signInToCozyWithToken(token));
+        else if (query('entry') && auth.currentUser) return window.location.assign(returnPath());
+        setLoaded(true);
+      })
+      .catch(() => setError('failed'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled]);
+
+  const messages: Record<CozySignInError, string> = {
+    cancelled: _('Sign-in was cancelled.'),
+    disabled: _('This account has been disabled. Please contact the administrator.'),
+    closed: _('Sign-in is currently closed.'),
+    failed: _('Sign-in failed. Please try again.'),
   };
   const signOut = async () => {
-    setAccount(null);
     try {
-      await logoutCozyAccount();
+      await signOutOfCozy();
+      clearCozyDriveGrant();
+      enterProfile('');
+      window.location.assign('/auth');
     } catch {
-      setFailed(true);
+      setError('failed');
     }
   };
+  const leave = () =>
+    enabled ? window.location.assign(returnPath()) : router.replace(returnPath());
+
   return (
     <div className='bg-base-100 flex min-h-screen flex-col items-center px-6 pb-12 pt-20'>
       <button
         aria-label={_('Go Back')}
-        onClick={() => router.replace('/library')}
+        onClick={leave}
         className='btn btn-ghost fixed start-6 top-6 h-8 min-h-8 w-8 p-0'
       >
         <IoArrowBack className='text-base-content rtl:-scale-x-100' />
       </button>
       <div className='flex w-full max-w-sm flex-col items-center gap-6 text-center'>
         <BrandLogo alt='' width={56} height={56} className='eink-bordered rounded-xl' />
-        <h1 className='text-xl font-semibold'>{_('Sign in to Readest')}</h1>
-        {account ? (
+        <h1 className='text-xl font-semibold'>
+          {account && !busy ? _('Your account') : _('Sign in to Cozy Reader')}
+        </h1>
+        {arrival ? (
           <>
-            <p role='status'>{_('Signed in to your private Cozy account.')}</p>
+            <p>
+              {_('This device already has {{count}} book(s). Add them to {{email}}?', {
+                count: arrival.books,
+                email: arrival.account.email,
+              })}
+            </p>
+            <button
+              type='button'
+              className='btn btn-outline w-full'
+              onClick={() => enter(arrival.account, true)}
+            >
+              {_('Add them to my account')}
+            </button>
+            <button
+              type='button'
+              className='btn btn-outline w-full'
+              onClick={() => enter(arrival.account, false)}
+            >
+              {_('Leave them for signed-out use')}
+            </button>
+          </>
+        ) : account && !busy ? (
+          <>
+            <p role='status' className='break-all'>
+              {_('Signed in as {{email}}', { email: account.email })}
+            </p>
+            {/* Shown once this page holds the account's own data; until then it reloads. */}
+            {pageProfileId() === account.uid && loaded && <CozyDriveChooser onConnected={leave} />}
+            <button type='button' className='btn btn-outline w-full' onClick={leave}>
+              {_('Go to Library')}
+            </button>
+            {account.role !== 'user' && (
+              <a className='btn btn-outline w-full' href='/admin'>
+                {_('Admin Console')}
+              </a>
+            )}
             <button type='button' className='btn btn-outline w-full' onClick={signOut}>
               {_('Sign Out')}
             </button>
@@ -78,9 +178,9 @@ export default function CozyPrivateAuthPanel() {
         ) : (
           <button
             type='button'
-            disabled={!enabled || busy}
+            disabled={!enabled || !loaded || busy}
             className='btn btn-outline w-full'
-            onClick={signIn}
+            onClick={() => arrive(signInToCozy)}
           >
             <FcGoogle className='h-5 w-5' aria-hidden='true' />
             {_('Sign in with {{provider}}', { provider: 'Google' })}
@@ -91,7 +191,7 @@ export default function CozyPrivateAuthPanel() {
             {_('Private sign-in is not configured. You can continue reading on this device.')}
           </p>
         )}
-        {failed && <p role='alert'>{_('Private sign-in failed. Please try again.')}</p>}
+        {error && <p role='alert'>{messages[error]}</p>}
       </div>
     </div>
   );

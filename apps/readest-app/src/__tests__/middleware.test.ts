@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { middleware } from '@/middleware';
 
@@ -64,6 +64,19 @@ describe('middleware cross-origin isolation headers', () => {
   it('always pairs COOP same-origin on document responses', () => {
     const res = middleware(new NextRequest('http://localhost:3000/s/tok'));
     expect(res.headers.get('Cross-Origin-Opener-Policy')).toBe('same-origin');
+  });
+
+  it('lets the Cozy sign-in page open the Google popup, and only that page', () => {
+    const opener = (path: string) =>
+      middleware(new NextRequest(`http://localhost:3000${path}`)).headers.get(
+        'Cross-Origin-Opener-Policy',
+      );
+    expect(opener('/auth')).toBe('same-origin');
+    vi.stubEnv('NEXT_PUBLIC_COZY_PRIVATE_MODE', 'true');
+    expect(opener('/auth')).toBe('same-origin-allow-popups');
+    expect(coep('/auth')).toBeNull();
+    expect(opener('/library')).toBe('same-origin');
+    vi.unstubAllEnvs();
   });
 
   it('does not put COEP on /api routes', () => {

@@ -5,7 +5,6 @@ import i18n from '@/i18n/i18n';
 import { useEffect, useState } from 'react';
 import { IconContext } from 'react-icons';
 import { AuthProvider } from '@/context/AuthContext';
-import CozyEntryBridge from '@/app/auth/components/CozyEntryBridge';
 import { useEnv } from '@/context/EnvContext';
 import WindowResizeHandles from '@/components/WindowResizeHandles';
 import WindowOutline from '@/components/WindowOutline';
@@ -40,6 +39,7 @@ import { CommandPaletteProvider, CommandPalette } from '@/components/command-pal
 import AtmosphereOverlay from '@/components/AtmosphereOverlay';
 import AppLockScreen from '@/components/AppLockScreen';
 import CarMediaLibraryBridge from '@/components/CarMediaLibraryBridge';
+import CozyAccountBridge from '@/components/CozyAccountBridge';
 import AppLockDialog from '@/components/settings/AppLockDialog';
 import PassphrasePrompt from '@/components/PassphrasePrompt';
 import TelemetryConsentDialog from '@/components/TelemetryConsentDialog';
@@ -272,8 +272,8 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
   return (
     <CSPostHogProvider>
       <CarMediaLibraryBridge />
+      <CozyAccountBridge />
       <AuthProvider>
-        <CozyEntryBridge />
         <IconContext.Provider value={{ size: `${iconSize}px` }}>
           <SyncProvider>
             <DropdownProvider>

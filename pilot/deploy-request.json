@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "dcd75a9c8466c2ed223b405ce134b0fce0ef49bb",
+  "source": "3681242b778f85e5571b06ea6165d865dcf00ee2",
   "verification_run": null,
-  "previous_worker_version": "b33bd938-1838-4c2b-8f37-d7664f76a809",
-  "requested": "2026-12-24 Owner-authorized deployment of main with the single-row library header (PR #17) and Recently Deleted (PR #5). Unit tests, TypeScript and Biome passed; delete, restore and permanent delete checked in Chromium at 390px. PR #9 Bible adapter remains draft."
+  "previous_worker_version": null,
+  "requested": "2026-12-25 Google sign-in through Cozy Reader's own Firebase project, an admin page at /admin, per-account data (Firestore plus the account's own Google Drive) and login from trusted sites. Merge only after the Firebase config is in pilot-deploy.yml and the Firestore rules are published."
 }

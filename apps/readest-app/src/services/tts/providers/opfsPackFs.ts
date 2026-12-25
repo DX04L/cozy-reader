@@ -8,6 +8,7 @@
 // the database in the transaction AFTER rename resolves, and unknown files
 // are collected by the startup sweep.
 
+import { profileStorageName } from '@/services/cozyProfile';
 import type { TTSPackFs } from './sqliteCacheStore';
 
 export const createOpfsPackFs = async (dir: string): Promise<TTSPackFs | undefined> => {
@@ -15,7 +16,7 @@ export const createOpfsPackFs = async (dir: string): Promise<TTSPackFs | undefin
     if (!navigator.storage?.getDirectory) return undefined;
     const root = await navigator.storage.getDirectory();
     let handle = root;
-    for (const segment of dir.split('/').filter(Boolean)) {
+    for (const segment of profileStorageName(dir).split('/').filter(Boolean)) {
       handle = await handle.getDirectoryHandle(segment, { create: true });
     }
     const packsDir = handle;

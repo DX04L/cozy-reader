@@ -16,6 +16,8 @@ import { useFileSyncStore } from '@/store/fileSyncStore';
 import { useCustomFontStore } from '@/store/customFontStore';
 import { isWebAppPlatform } from '@/services/environment';
 import { hasValidWebDriveToken } from '@/services/sync/providers/gdrive/auth/webTokenStore';
+import { canCozySync } from '@/services/sync/providers/cozy/CozyProvider';
+import { canSendBookFiles } from '@/services/sync/providers/cozy/cozyDrive';
 import { isICloudSupportedPlatform } from '@/services/sync/providers/icloud/buildICloudProvider';
 import {
   getActiveFileSyncBackends,
@@ -45,6 +47,7 @@ import { downloadFont, syncFonts } from '@/services/sync/file/fonts';
  */
 export const canBackendRun = (kind: FileSyncBackendKind): boolean => {
   if (kind === 'gdrive' && isWebAppPlatform() && !hasValidWebDriveToken()) return false;
+  if (kind === 'cozy' && !canCozySync()) return false;
   if (kind === 'icloud' && !isICloudSupportedPlatform()) return false;
   return true;
 };
@@ -126,7 +129,7 @@ const syncOneBackend = async (
   const strategy = ps?.strategy === 'prompt' ? 'silent' : (ps?.strategy ?? 'silent');
   const result = await engine.syncLibrary(useLibraryStore.getState().library, {
     strategy,
-    syncBooks: ps?.syncBooks ?? false,
+    syncBooks: (ps?.syncBooks ?? false) && canSendBookFiles(kind),
     fullSync: false,
     concurrency: 6,
     deviceId,
@@ -143,7 +146,7 @@ const syncOneBackend = async (
 
   recordLibraryPass(kind, result);
   // Custom fonts ride the same pass (#7793); a font failure is not a library one.
-  if (ps?.syncFonts !== false) {
+  if (ps?.syncFonts !== false && canSendBookFiles(kind)) {
     try {
       const provider = await createFileSyncProvider(kind, useSettingsStore.getState().settings);
       if (provider) await syncFonts(envConfig, provider, strategy);
@@ -242,6 +245,7 @@ export const runFileBookUpload = async (envConfig: EnvConfigType, book: Book): P
   const backends = getActiveFileSyncBackends(useSettingsStore.getState().settings);
   let anyUploaded = false;
   for (const kind of backends) {
+    if (!canSendBookFiles(kind)) continue;
     try {
       const engine = await buildEngine(envConfig, kind);
       if (!engine) continue;
@@ -281,6 +285,7 @@ export const runFileBookDownload = async (
 ): Promise<boolean> => {
   const backends = getActiveFileSyncBackends(useSettingsStore.getState().settings);
   for (const kind of backends) {
+    if (!canSendBookFiles(kind)) continue;
     try {
       const engine = await buildEngine(envConfig, kind, parentTransferId);
       if (!engine) continue;

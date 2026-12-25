@@ -22,7 +22,7 @@ export type CloudSyncProviderKind = 'readest' | FileSyncBackendKind;
 /** Settings slice key for a third-party backend kind. */
 export const settingsKeyForBackend = (
   kind: FileSyncBackendKind,
-): 'webdav' | 'googleDrive' | 's3' | 'onedrive' | 'icloud' =>
+): 'webdav' | 'googleDrive' | 's3' | 'onedrive' | 'icloud' | 'cozy' =>
   kind === 'gdrive' ? 'googleDrive' : kind;
 
 /** Providers whose saved connection the Integrations page can Forget (#7799). */
@@ -66,7 +66,9 @@ export const cloudProviderDisplayName = (kind: CloudSyncProviderKind): string =>
           ? 'OneDrive'
           : kind === 'icloud'
             ? 'iCloud'
-            : 'Readest Cloud';
+            : kind === 'cozy'
+              ? 'Cozy Reader'
+              : 'Readest Cloud';
 
 /**
  * The third-party backends the user has switched on, in a STABLE order that
@@ -81,6 +83,7 @@ export const getEnabledFileSyncBackends = (
   if (settings?.s3?.enabled) enabled.push('s3');
   if (settings?.onedrive?.enabled) enabled.push('onedrive');
   if (settings?.icloud?.enabled) enabled.push('icloud');
+  if (isCozyPrivateMode() && settings?.cozy?.enabled) enabled.push('cozy');
   return enabled;
 };
 
@@ -167,7 +170,8 @@ export const resolveCloudSyncGate = (
   return {
     readest: isReadestCloudEnabled(settings),
     backends,
-    paused: backends.length > 0 && !isCloudSyncAllowed(plan, customizationPurchased),
+    paused:
+      backends.some((kind) => kind !== 'cozy') && !isCloudSyncAllowed(plan, customizationPurchased),
   };
 };
 
@@ -177,7 +181,8 @@ export const getActiveFileSyncBackends = (
   plan?: UserPlan,
 ): FileSyncBackendKind[] => {
   const gate = resolveCloudSyncGate(settings, plan);
-  return gate.paused ? [] : gate.backends;
+  // Cozy Reader's own cloud comes with the account, not with a paid plan.
+  return gate.paused ? gate.backends.filter((kind) => kind === 'cozy') : gate.backends;
 };
 
 /**
@@ -225,6 +230,9 @@ export const applySyncBooksAutoEnable = (settings: SystemSettings): boolean => {
           settings.icloud = { ...settings.icloud, syncBooks: true };
           changed = true;
         }
+        break;
+      case 'cozy':
+        // Signing in switches this on together with its books.
         break;
     }
   }

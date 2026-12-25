@@ -19,9 +19,10 @@ import { checkConnection as checkWebDAVConnection } from '@/services/sync/provid
 import { buildGoogleDriveProvider } from '@/services/sync/providers/gdrive/buildGoogleDriveProvider';
 import { buildOneDriveProvider } from '@/services/sync/providers/onedrive/buildOneDriveProvider';
 import { buildICloudProvider } from '@/services/sync/providers/icloud/buildICloudProvider';
+import { buildCozyProvider } from '@/services/sync/providers/cozy/CozyProvider';
 import { createS3Provider } from '@/services/sync/providers/s3/S3Provider';
 
-export type FileSyncBackendKind = 'webdav' | 'gdrive' | 's3' | 'onedrive' | 'icloud';
+export type FileSyncBackendKind = 'webdav' | 'gdrive' | 's3' | 'onedrive' | 'icloud' | 'cozy';
 
 /** Minimal settings the registry reads to pick + build backends. */
 export interface FileSyncBackendsSettings {
@@ -30,6 +31,7 @@ export interface FileSyncBackendsSettings {
   s3?: S3Settings;
   onedrive?: { enabled?: boolean };
   icloud?: { enabled?: boolean };
+  cozy?: { enabled?: boolean };
 }
 
 /**
@@ -67,6 +69,7 @@ const providerCacheKey = (
   }
   if (kind === 'onedrive') return 'onedrive';
   if (kind === 'icloud') return 'icloud';
+  if (kind === 'cozy') return 'cozy';
   return 'gdrive';
 };
 
@@ -132,7 +135,9 @@ const getFileSyncProvider = async (
           ? await buildOneDriveProvider()
           : kind === 'icloud'
             ? await buildICloudProvider()
-            : await buildGoogleDriveProvider();
+            : kind === 'cozy'
+              ? await buildCozyProvider()
+              : await buildGoogleDriveProvider();
   if (!provider) return null;
   const entry = { key, provider, logged: withTransferLog(provider, kind) };
   providerCache.set(kind, entry);

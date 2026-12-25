@@ -23,6 +23,7 @@ import {
   type FileSyncBackendKind,
 } from '@/services/sync/file/providerRegistry';
 import { canBackendRun } from '@/services/sync/file/runLibrarySync';
+import { canSendBookFiles } from '@/services/sync/providers/cozy/cozyDrive';
 import {
   getActiveFileSyncBackends,
   settingsKeyForBackend,
@@ -232,6 +233,9 @@ export const useFileSync = (bookKey: string) => {
           case 'icloud':
             next = { ...next, icloud: { ...next.icloud, lastSyncedAt: ts } };
             break;
+          case 'cozy':
+            next = { ...next, cozy: { ...next.cozy, lastSyncedAt: ts } };
+            break;
         }
       }
       setSettings(next);
@@ -380,7 +384,7 @@ export const useFileSync = (bookKey: string) => {
     const uploadedKinds: FileSyncBackendKind[] = [];
     for (const { kind, engine } of engines) {
       if (!allowsPush(kind)) continue;
-      if (!(sliceFor(kind)?.syncBooks ?? false)) continue;
+      if (!(sliceFor(kind)?.syncBooks ?? false) || !canSendBookFiles(kind)) continue;
       if (fileSyncedRef.current.has(kind)) continue;
       fileSyncedRef.current.add(kind);
       try {

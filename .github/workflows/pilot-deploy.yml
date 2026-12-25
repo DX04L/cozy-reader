@@ -18,6 +18,9 @@ jobs:
     env:
       NEXT_PUBLIC_APP_PLATFORM: web
       NEXT_PUBLIC_COZY_PRIVATE_MODE: 'true'
+      # Public web config of Cozy Reader's own Firebase project, as one-line JSON.
+      # Access is protected by apps/readest-app/cozy-firebase/firestore.rules.
+      NEXT_PUBLIC_COZY_FIREBASE_CONFIG: '{"apiKey":"AIzaSyCtxz8naEZ12i9f5rywJAiqO50JD2Ttzcc","authDomain":"cozy-reader-4a402.firebaseapp.com","projectId":"cozy-reader-4a402","storageBucket":"cozy-reader-4a402.firebasestorage.app","messagingSenderId":"915874071477","appId":"1:915874071477:web:f2fe536c375e8054448ffc"}'
       NEXT_PUBLIC_SOURCE_URL: https://github.com/${{ github.repository }}/tree/${{ github.sha }}
       NEXT_PUBLIC_SUPABASE_URL: https://pilot-auth.invalid
       NEXT_PUBLIC_SUPABASE_ANON_KEY: pilot-local-placeholder-not-a-secret
@@ -35,6 +38,7 @@ jobs:
         run: |
           node -e 'const r=require("./pilot/deploy-request.json"); if(r.target!=="cozy-reader"||r.authorized!==true)process.exit(1)'
           grep -Fx 'name = "cozy-reader"' apps/readest-app/wrangler.pilot.toml
+          node -e 'const c=JSON.parse(process.env.NEXT_PUBLIC_COZY_FIREBASE_CONFIG||"{}"); if(!["apiKey","authDomain","projectId","appId"].every(k=>c[k])){console.error("::error::Set NEXT_PUBLIC_COZY_FIREBASE_CONFIG in this workflow first.");process.exit(1)}'
           if grep -Eq '^\s*\[\[?(routes|triggers|r2_buckets|kv_namespaces|services|analytics_engine_datasets)\b' apps/readest-app/wrangler.pilot.toml; then exit 1; fi
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
