@@ -12,6 +12,15 @@ vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string) => key,
 }));
 
+// The web app and the native apps lay the header out differently.
+const platform = vi.hoisted(() => ({ isWeb: false }));
+vi.mock('@/services/environment', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/environment')>()),
+  isWebAppPlatform: () => platform.isWeb,
+}));
+// The reading assistant's script opens an introduction dialog over the page.
+vi.mock('next/script', () => ({ __esModule: true, default: () => null }));
+
 const useEnvMock = vi.fn();
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => useEnvMock(),
@@ -135,79 +144,90 @@ afterEach(() => {
   useEnvMock.mockReset();
 });
 
-describe('tablet header hit testing (#6242)', () => {
-  it.each([
-    [686, 1097, 24],
-    [807, 1291, 36 / 1.4875000715255737],
-    [1291, 807, 36 / 1.4875000715255737],
-  ])('keeps button centers clickable with overlapping page chrome at %i x %i', async (width, height, barHeight) => {
-    statusBarHeight = barHeight;
-    await page.viewport(width, height);
-    const { container } = renderHeader();
-    const header = container.querySelector('.header-bar') as HTMLElement;
-    const buttons = [...header.querySelectorAll('button')].filter(
-      (button) => button.getBoundingClientRect().width > 0,
-    );
-    expect(buttons.length).toBeGreaterThan(0);
-    for (const button of buttons) {
-      const rect = button.getBoundingClientRect();
-      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-      expect(button.contains(hit), button.title || button.ariaLabel || 'header button').toBe(true);
-    }
+describe.each([
+  ['native', false],
+  ['web', true],
+])('%s header', (_, isWeb) => {
+  beforeEach(() => {
+    platform.isWeb = isWeb;
   });
-});
 
-it('lets the page-title strip receive taps while the toolbar is hidden', async () => {
-  await page.viewport(807, 1291);
-  hoveredBookKey = '';
-  const { container } = renderHeader();
-  const title = container.querySelector('.sectioninfo') as HTMLElement;
-  const rect = title.getBoundingClientRect();
-  expect(
-    title.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
-  ).toBe(true);
-});
+  describe('tablet header hit testing (#6242)', () => {
+    it.each([
+      [686, 1097, 24],
+      [807, 1291, 36 / 1.4875000715255737],
+      [1291, 807, 36 / 1.4875000715255737],
+    ])('keeps button centers clickable with overlapping page chrome at %i x %i', async (width, height, barHeight) => {
+      statusBarHeight = barHeight;
+      await page.viewport(width, height);
+      const { container } = renderHeader();
+      const header = container.querySelector('.header-bar') as HTMLElement;
+      const buttons = [...header.querySelectorAll('button')].filter(
+        (button) => button.getBoundingClientRect().width > 0,
+      );
+      expect(buttons.length).toBeGreaterThan(0);
+      for (const button of buttons) {
+        const rect = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        expect(button.contains(hit), button.title || button.ariaLabel || 'header button').toBe(
+          true,
+        );
+      }
+    });
+  });
 
-it.each([
-  { width: 320, mobile: true, rtl: false, eink: false },
-  { width: 390, mobile: false, rtl: false, eink: false },
-  { width: 807, mobile: true, rtl: false, eink: false },
-  { width: 390, mobile: true, rtl: true, eink: false },
-  { width: 390, mobile: true, rtl: false, eink: true },
-])('keeps the mobile reader menu near the screen edge and dismissible: %o', async ({
-  width,
-  mobile,
-  rtl,
-  eink,
-}) => {
-  useEnvMock.mockReturnValue({ envConfig: {}, appService: { isMobile: mobile } });
-  document.documentElement.classList.toggle('ui-rtl', rtl);
-  document.documentElement.setAttribute('data-eink', String(eink));
-  await page.viewport(width, 900);
-  const { container } = renderHeader();
-  fireEvent.click(screen.getByRole('button', { name: 'View Options' }));
-  const menu = container.querySelector('.view-menu') as HTMLElement;
-  const toggle = screen.getByRole('button', { name: 'View Options' });
-  const endGap = width - menu.getBoundingClientRect().right;
-  expect(endGap).toBeGreaterThanOrEqual(16);
-  expect(endGap).toBeLessThanOrEqual(20);
-  expect(menu.getBoundingClientRect().top).toBeCloseTo(toggle.getBoundingClientRect().bottom + 6);
-  const overlay = container.querySelector('.overlay') as HTMLElement;
-  expect(getComputedStyle(overlay).position).toBe('fixed');
-  const outside = document.elementFromPoint(16, 880) as HTMLElement;
-  expect(outside).toBe(overlay);
-  fireEvent.click(outside);
-  expect(screen.getByRole('button', { name: 'View Options' }).getAttribute('aria-expanded')).toBe(
-    'false',
-  );
-});
+  it('lets the page-title strip receive taps while the toolbar is hidden', async () => {
+    await page.viewport(807, 1291);
+    hoveredBookKey = '';
+    const { container } = renderHeader();
+    const title = container.querySelector('.sectioninfo') as HTMLElement;
+    const rect = title.getBoundingClientRect();
+    expect(
+      title.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
+    ).toBe(true);
+  });
 
-it('keeps the desktop menu aligned with its toggle', async () => {
-  useEnvMock.mockReturnValue({ envConfig: {}, appService: { isMobile: false } });
-  await page.viewport(1280, 900);
-  const { container } = renderHeader();
-  const toggle = screen.getByRole('button', { name: 'View Options' });
-  fireEvent.click(toggle);
-  const menu = container.querySelector('.view-menu') as HTMLElement;
-  expect(menu.getBoundingClientRect().right).toBe(toggle.getBoundingClientRect().right);
+  it.each([
+    { width: 320, mobile: true, rtl: false, eink: false },
+    { width: 390, mobile: false, rtl: false, eink: false },
+    { width: 807, mobile: true, rtl: false, eink: false },
+    { width: 390, mobile: true, rtl: true, eink: false },
+    { width: 390, mobile: true, rtl: false, eink: true },
+  ])('keeps the mobile reader menu near the screen edge and dismissible: %o', async ({
+    width,
+    mobile,
+    rtl,
+    eink,
+  }) => {
+    useEnvMock.mockReturnValue({ envConfig: {}, appService: { isMobile: mobile } });
+    document.documentElement.classList.toggle('ui-rtl', rtl);
+    document.documentElement.setAttribute('data-eink', String(eink));
+    await page.viewport(width, 900);
+    const { container } = renderHeader();
+    fireEvent.click(screen.getByRole('button', { name: 'View Options' }));
+    const menu = container.querySelector('.view-menu') as HTMLElement;
+    const toggle = screen.getByRole('button', { name: 'View Options' });
+    const endGap = width - menu.getBoundingClientRect().right;
+    expect(endGap).toBeGreaterThanOrEqual(16);
+    expect(endGap).toBeLessThanOrEqual(20);
+    expect(menu.getBoundingClientRect().top).toBeCloseTo(toggle.getBoundingClientRect().bottom + 6);
+    const overlay = container.querySelector('.overlay') as HTMLElement;
+    expect(getComputedStyle(overlay).position).toBe('fixed');
+    const outside = document.elementFromPoint(16, 880) as HTMLElement;
+    expect(outside).toBe(overlay);
+    fireEvent.click(outside);
+    expect(screen.getByRole('button', { name: 'View Options' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+  });
+
+  it('keeps the desktop menu aligned with its toggle', async () => {
+    useEnvMock.mockReturnValue({ envConfig: {}, appService: { isMobile: false } });
+    await page.viewport(1280, 900);
+    const { container } = renderHeader();
+    const toggle = screen.getByRole('button', { name: 'View Options' });
+    fireEvent.click(toggle);
+    const menu = container.querySelector('.view-menu') as HTMLElement;
+    expect(menu.getBoundingClientRect().right).toBe(toggle.getBoundingClientRect().right);
+  });
 });

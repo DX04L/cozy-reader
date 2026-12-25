@@ -52,6 +52,19 @@ if (typeof Blob !== 'undefined' && !Blob.prototype.stream) {
   } as Blob['stream'];
 }
 
+// On Node 22 a Response makes Node's own Blob, which is not jsdom's: jsdom's
+// File writes it as the text "[object Blob]", so zip.js archives came out
+// corrupt. Node 24 makes the right one, and the blob is returned as it is.
+if (typeof Response !== 'undefined' && typeof Blob !== 'undefined') {
+  const { blob: readBlob } = Response.prototype;
+  Response.prototype.blob = async function (this: Response) {
+    const blob = await readBlob.call(this);
+    if (blob instanceof Blob) return blob;
+    const foreign = blob as Blob;
+    return new Blob([await foreign.arrayBuffer()], { type: foreign.type });
+  };
+}
+
 // matchMedia mock
 if (typeof window !== 'undefined' && !window.matchMedia) {
   window.matchMedia = (query: string) =>

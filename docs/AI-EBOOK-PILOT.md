@@ -219,3 +219,12 @@ The script already has parsers for all of them (`parseOsis`, `parseZefania`, `pa
 - 所有新介面文字透過 i18n（zh-TW/zh-CN）；每階段完成先給 Owner 看，繁體中文簡潔回覆「改了什麼／驗證／未驗證／需決策」。推 main、修改部署觸發 `pilot/deploy-request.json` 及部署均需當次明確同意，不自動上線。
 
 **新對話啟動指令：**「Initialize Second Brain。接手 DX04L/cozy-reader，讀取 `claude/project-thread-06iro6` 的 `docs/AI-EBOOK-PILOT.md` 最後這節與既有 handoff、專案 CLAUDE.md，以及 Ideas Incubator PR #4。先整合最新 main，再實作第一階段聖經閱讀器；完成驗證後回報，未經當次核准不得合併 main 或部署。」
+
+## 2026-12-24 The Bible opens in the full reader (PR #9)
+- `/bible` no longer has its own text view. It opens the translation last read in the normal reader, so highlights, notes, bookmarks, search, read aloud, fonts and themes are the reader's own. There is one annotation store and no second reader.
+- All eight translations have an EPUB in `public/bible/`. `scripts/bible/build-epubs.mjs` builds the six new ones from the per-book JSON. The 和合本 and WEB files are unchanged, so books and notes already in a library stay valid.
+- A translation is added to the library the first time it is opened (`src/services/bible/openTranslation.ts`) and hidden from the shelf (`libraryBible.ts`). The shelf shows one Holy Bible.
+- `fileHash` in `translations.ts` is the library id of each EPUB. Rebuilding an EPUB changes it and makes a new book: notes stay with the old one. A unit test fails when the file and the hash differ.
+- The reader's 聖經 menu has the chapter picker, previous and next chapter, layout, version and compare. Switching version keeps the verse, with the versification mapping. The text selection menu has 比較所選經節.
+- Highlights and notes belong to the translation they were made in. Notes that follow a verse across translations are still "Stage 3" above.
+- Editing shelves or tags saved only the books on screen as the whole library. It now keeps hidden and filtered books (`mergeDisplayedLibrary`).

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { strFromU8, unzipSync } from 'fflate';
 import {
   BIBLE_BOOK_CODES,
   chapterCount,
@@ -15,9 +16,10 @@ import {
 } from '@/services/bible/translations';
 import { getBookToolProvider } from '@/app/reader/components/bookTools/registry';
 import '@/app/reader/components/bookTools/providers';
+import { selectedVerses } from '@/app/reader/components/bookTools/bible/selectedVerses';
 import { groupVerses } from '@/app/reader/components/bookTools/bible/BibleVerses';
 import { mapBibleVerse } from '@/services/bible/versification';
-import { visibleBibleLibrary } from '@/services/bible/libraryBible';
+import { mergeDisplayedLibrary, visibleBibleLibrary } from '@/services/bible/libraryBible';
 import type { Book } from '@/types/book';
 import { md5, partialMD5Ranges } from '@/utils/md5';
 
@@ -69,6 +71,18 @@ describe('refFromPosition', () => {
     });
   });
 
+  it('finds the chapter in the first CUV EPUB, which has no verse anchors', () => {
+    const doc = new DOMParser().parseFromString(
+      '<h1>創世記</h1><h2 id="c1">1</h2><p>起初</p><h2 id="c2">2</h2><p id="p">天地</p><h2 id="c3">3</h2>',
+      'text/html',
+    );
+    expect(refFromPosition('OEBPS/text/b01.xhtml', doc.getElementById('p')!.firstChild)).toEqual({
+      book: 0,
+      chapter: 2,
+      verse: 1,
+    });
+  });
+
   it('builds hrefs that every translation shares', () => {
     expect(refToHref({ book: 42, chapter: 3, verse: 16 })).toBe('OEBPS/text/b43.xhtml#c3v16');
   });
@@ -80,6 +94,7 @@ describe('book tool registry', () => {
       getBookToolProvider({ identifier: 'urn:ai-ebook-reader:cuv-bible-1919-zh-hant' })?.id,
     ).toBe('bible');
     expect(getBookToolProvider({ title: 'World English Bible' })?.id).toBe('bible');
+    expect(getBookToolProvider({ identifier: 'urn:cozy-reader:bible:wlc' })?.id).toBe('bible');
     expect(getBookToolProvider({ identifier: 'urn:isbn:123', title: 'Moby Dick' })).toBeNull();
     expect(findTranslationOf({ title: 'New International Version' })).toBeUndefined();
   });
@@ -199,14 +214,15 @@ it('maps moved chapters, shifted Psalm verses, blended verse numbers and uncerta
   ]);
 });
 
+const bundledHash = (id: string) => {
+  const bytes = readFileSync(join(__dirname, '../../../../public/bible', `${id}-bible.epub`));
+  const hash = md5.create();
+  for (const [start, end] of partialMD5Ranges(bytes.length))
+    hash.update(bytes.subarray(start, end));
+  return hash.hex();
+};
+
 it('shows one managed Bible without altering the library records or hiding a same-title import', () => {
-  const bundledHash = (id: string) => {
-    const bytes = readFileSync(join(__dirname, '../../../../public/bible', `${id}-bible.epub`));
-    const hash = md5.create();
-    for (const [start, end] of partialMD5Ranges(bytes.length))
-      hash.update(bytes.subarray(start, end));
-    return hash.hex();
-  };
   const library = [
     {
       hash: bundledHash('cuv'),
@@ -230,4 +246,87 @@ it('shows one managed Bible without altering the library records or hiding a sam
   ]);
   expect(library).toEqual(before);
   expect(visibleBibleLibrary(library, false, false)).toEqual(library);
+});
+
+it('keeps the hidden translations and the stored title when displayed books are edited', () => {
+  const stored = [
+    { hash: bundledHash('cuv'), title: '和合本聖經' },
+    { hash: bundledHash('kjv'), title: 'King James Version' },
+    { hash: 'novel', title: 'Novel' },
+  ] as Book[];
+  const displayed = visibleBibleLibrary(stored, true, false);
+  expect(displayed.map((book) => book.title)).toEqual(['Holy Bible', 'Novel']);
+  const edited = displayed.map((book) => ({ ...book, groupName: 'Shelf' }));
+  expect(mergeDisplayedLibrary(stored, edited)).toEqual([
+    { ...stored[0], groupName: 'Shelf' },
+    stored[1],
+    { ...stored[2], groupName: 'Shelf' },
+  ]);
+});
+
+describe('bundled EPUBs', () => {
+  const available = BIBLE_TRANSLATIONS.filter((t) => t.available);
+
+  it.each(available.map((t) => [t.id]))('%s matches its listing and its JSON', (id) => {
+    const translation = getTranslation(id)!;
+    expect(translation.epubUrl).toBe(`/bible/${id}-bible.epub`);
+    // A rebuilt EPUB is a new book to the library: its notes stay with the old one.
+    expect(bundledHash(id)).toBe(translation.fileHash);
+    const files = unzipSync(
+      readFileSync(join(__dirname, '../../../../public', translation.epubUrl!)),
+    );
+    const text = (name: string) => strFromU8(files[name]!);
+    expect(text('OEBPS/content.opf')).toContain(`>${translation.identifier}</dc:identifier>`);
+    expect(findTranslationOf({ identifier: translation.identifier })).toBe(translation);
+
+    const problems: string[] = [];
+    for (const [book, code] of BIBLE_BOOK_CODES.entries()) {
+      const name = refToHref({ book, chapter: 1, verse: 1 }).split('#')[0]!;
+      if (!chapterCount(book, translation)) {
+        if (files[name]) problems.push(`${code}: unexpected`);
+        continue;
+      }
+      const xhtml = text(name);
+      const verses = new Map(
+        Array.from(
+          xhtml.matchAll(/<span class="v" id="(c\d+v\d+)">.*?<\/sup>(.*?)<\/span>/g),
+          (m) => [
+            m[1]!,
+            m[2]!.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&').trim(),
+          ],
+        ),
+      );
+      const json = JSON.parse(
+        readFileSync(join(__dirname, '../../../../public/bible', id, `${code}.json`), 'utf8'),
+      ) as BibleBookData;
+      for (const chapter of json.chapters) {
+        if (!xhtml.includes(`<h2 id="c${chapter.n}">`)) problems.push(`${code} ${chapter.n}`);
+        for (const [n, , verse] of chapter.v) {
+          if (verses.get(`c${chapter.n}v${n}`) !== verse.trim())
+            problems.push(`${code} ${chapter.n}:${n}`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+});
+
+describe('selectedVerses', () => {
+  const pick = (from: [string, number], to: [string, number]) => {
+    const doc = section();
+    const text = (id: string) => doc.getElementById(id)!.lastChild!;
+    const range = doc.createRange();
+    range.setStart(text(from[0]), from[1]);
+    range.setEnd(text(to[0]), to[1]);
+    return selectedVerses('OEBPS/text/b43.xhtml', range).map(
+      (ref) => `${ref.chapter}:${ref.verse}`,
+    );
+  };
+  it('takes every verse a partial selection touches, merged verses and the next chapter included', () => {
+    expect(pick(['c3v15', 2], ['c4v1', 1])).toEqual(['3:15', '3:16', '3:17', '4:1']);
+  });
+  it('leaves out a verse whose edge the selection only meets', () => {
+    expect(pick(['c3v15', 6], ['c3v16', 2])).toEqual(['3:16', '3:17']);
+    expect(pick(['c3v15', 2], ['c3v15', 2])).toEqual([]);
+  });
 });

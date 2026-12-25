@@ -10,7 +10,9 @@ vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) =
 vi.mock('@/hooks/useKeyDownActions', () => ({ useKeyDownActions: () => ({ current: null }) }));
 vi.mock('@/hooks/useResponsiveSize', () => ({ useResponsiveSize: (size: number) => size }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: { saveLibraryBooks } }) }));
-vi.mock('@/store/libraryStore', () => ({ useLibraryStore: () => ({ setLibrary }) }));
+vi.mock('@/store/libraryStore', () => ({
+  useLibraryStore: Object.assign(() => ({ setLibrary }), { getState: () => ({ library: [] }) }),
+}));
 
 import TaggingModal from '@/app/library/components/TaggingModal';
 

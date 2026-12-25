@@ -21,6 +21,11 @@ const h = vi.hoisted(() => ({ hasTrafficLight: true, isSideBarVisible: false }))
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string) => key,
 }));
+// These rules belong to the desktop app's header; the web app lays its header out differently.
+vi.mock('@/services/environment', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/environment')>()),
+  isWebAppPlatform: () => false,
+}));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({
     envConfig: {},

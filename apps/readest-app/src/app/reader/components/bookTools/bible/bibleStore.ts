@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { VerseRef } from '@/services/bible/translations';
 
 export type BibleLayout = 'verse' | 'paragraph';
 
@@ -18,13 +19,23 @@ interface BibleState {
   layout: BibleLayout;
   /** Translation shown in the compare pane, or null when the pane is closed. */
   compare: string | null;
+  /** Verses picked in the text for the compare pane, and the book they are in. */
+  selection: { bookKey: string; refs: VerseRef[] } | null;
+  /** The book whose chapter picker is open. */
+  picking: string | null;
   setLayout: (layout: BibleLayout) => void;
   setCompare: (id: string | null) => void;
+  setSelection: (selection: BibleState['selection']) => void;
+  setPicking: (bookKey: string | null) => void;
 }
 
 export const useBibleStore = create<BibleState>((set) => ({
   layout: read(LAYOUT_KEY) === 'paragraph' ? 'paragraph' : 'verse',
   compare: read(COMPARE_KEY),
+  selection: null,
+  picking: null,
+  setSelection: (selection) => set({ selection }),
+  setPicking: (picking) => set({ picking }),
   setLayout: (layout) => {
     write(LAYOUT_KEY, layout);
     set({ layout });

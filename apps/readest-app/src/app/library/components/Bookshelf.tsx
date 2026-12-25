@@ -474,10 +474,11 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     if (importBookUrl && appService) {
       const importBook = async () => {
         console.log('Importing book from URL:', importBookUrl);
-        const book = await appService.importBook(importBookUrl, libraryBooks);
+        const { library } = useLibraryStore.getState();
+        const book = await appService.importBook(importBookUrl, library);
         if (book) {
-          setLibrary(libraryBooks);
-          appService.saveLibraryBooks(libraryBooks);
+          setLibrary([...library]);
+          appService.saveLibraryBooks(library);
           navigateToReader(router, [book.hash]);
         }
       };

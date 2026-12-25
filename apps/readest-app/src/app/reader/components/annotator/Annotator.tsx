@@ -122,6 +122,7 @@ import {
   removeGlobalAnnotationOverlays,
 } from '../../utils/globalAnnotations';
 import { annotationToolButtons } from './AnnotationTools';
+import { getBookToolProvider } from '../bookTools/registry';
 import AnnotationRangeEditor from './AnnotationRangeEditor';
 import PageTurnHint from './PageTurnHint';
 import SelectionRangeEditor from './SelectionRangeEditor';
@@ -438,6 +439,13 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const selectionMenuOrder = getTextSelectionMenuOrder(configuredToolbarToolTypes, {
     assistant: !!assistantSelection,
   });
+  // The book type's own tool; a footnote window isn't part of the book's text.
+  const { selectionTool } =
+    getBookToolProvider({
+      identifier: bookData.bookDoc?.metadata?.identifier ?? bookData.book?.metadata?.identifier,
+      title: bookData.book?.title,
+    }) ?? {};
+  const bookToolCount = Number(!!selectionTool && !!selection && !selection.popup);
   const toolbarToolTypes = cozySelectionMenu
     ? selectionMenuOrder.filter((type): type is AnnotationToolType => type !== 'assistant')
     : configuredToolbarToolTypes;
@@ -462,8 +470,11 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const toolbarGrid = showsNotes
     ? { rows: 1, columns: 0 }
     : cozySelectionMenu
-      ? getTextSelectionMenuGrid(selectionMenuOrder.length)
-      : getToolbarGrid(toolbarToolTypes.length + Number(!!assistantSelection), annotPopupMaxWidth);
+      ? getTextSelectionMenuGrid(selectionMenuOrder.length + bookToolCount)
+      : getToolbarGrid(
+          toolbarToolTypes.length + Number(!!assistantSelection) + bookToolCount,
+          annotPopupMaxWidth,
+        );
   // One row gives each separator a slot of its own; wrapped rows draw it on
   // the grid line between two tools.
   const toolbarSeparatorsWidth =
@@ -3132,6 +3143,20 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     if (cozySelectionMenu)
       toolButtons.splice(selectionMenuOrder.indexOf('assistant'), 0, assistantButton);
     else toolButtons.push(assistantButton);
+  }
+
+  if (selectionTool && selection && bookToolCount) {
+    const run = selectionTool.prepare(bookKey, selection.segments ?? [selection]);
+    toolButtons.push({
+      tooltipText: _(selectionTool.label),
+      Icon: selectionTool.Icon,
+      separatorBefore: false,
+      disabled: !run,
+      onClick: () => {
+        run?.();
+        handleDismissPopupAndSelection();
+      },
+    });
   }
 
   // The lookup popups never deselect (handleDictionary / handleTranslation /
