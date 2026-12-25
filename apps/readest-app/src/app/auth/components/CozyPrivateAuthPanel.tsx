@@ -13,10 +13,11 @@ import {
 } from '@/services/cozyAccount';
 import { cozyFirebase } from '@/services/cozyFirebase';
 
-// Only same-site paths; anything else goes to the library.
+// A fixed list, so a crafted sign-in link cannot send anyone to another site.
+const RETURN_PAGES = ['/library', '/admin'];
 const returnPath = () => {
-  const path = new URLSearchParams(window.location.search).get('redirect') || '';
-  return /^\/(?![/\\])/.test(path) && !path.startsWith('/auth') ? path : '/library';
+  const wanted = new URLSearchParams(window.location.search).get('redirect');
+  return RETURN_PAGES.find((page) => page === wanted) ?? '/library';
 };
 
 // Cozy account state is deliberately separate from upstream Supabase.
