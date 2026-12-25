@@ -51,7 +51,9 @@ vi.mock('@tauri-apps/api/window', () => ({
   }),
 }));
 
-vi.mock('@/app/library/components/SettingsMenu', () => ({ default: () => null }));
+vi.mock('@/app/library/components/SettingsMenu', () => ({
+  default: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock('@/app/library/components/ImportMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/LibrarySearchOptionsMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/ViewMenu', () => ({ default: () => null }));
