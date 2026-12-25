@@ -69,6 +69,7 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.browser.test.ts', 'src/**/*.browser.test.tsx'],
+    setupFiles: ['./vitest.browser.setup.ts'],
     onConsoleLog(log, type) {
       if (type === 'stdout') return false;
       // Chromium reports the benign "ResizeObserver loop ..." notice as an

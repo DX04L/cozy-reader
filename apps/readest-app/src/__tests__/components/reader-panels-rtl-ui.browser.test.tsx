@@ -186,7 +186,7 @@ describe('reader panels in an RTL UI', () => {
 
   it.each(
     uiLanguages,
-  )('points the panels’ Back chevrons at their edge in %s UI', async (_, lang) => {
+  )('draws the panels’ close icons with the panel on their edge in %s UI', async (_, lang) => {
     await page.viewport(400, 700);
     setUiLanguage(lang);
     // The panels take an RTL book's `dir`; their headers still follow the UI.
@@ -209,12 +209,15 @@ describe('reader panels in an RTL UI', () => {
         />
       </div>,
     );
-    const rotations = ['.sidebar-header', '.notebook-header'].map(
-      (panel) =>
-        getComputedStyle(container.querySelector(`${panel} button[title="Close"] svg`)!).rotate,
-    );
-    const expected = lang === 'ar' ? '180deg' : 'none';
-    expect(rotations).toEqual([expected, expected]);
+    // The icon is a window outline with a divider beside the panel's edge.
+    const sides = ['.sidebar-header', '.notebook-header'].map((panel) => {
+      const icon = container.querySelector(`${panel} button[title="Close"] svg`)!;
+      const outline = rectOf(icon.querySelector('rect')!);
+      const divider = rectOf(icon.querySelector('path')!);
+      const middle = (rect: DOMRect) => rect.left + rect.width / 2;
+      return middle(divider) < middle(outline) ? 'left' : 'right';
+    });
+    expect(sides).toEqual(lang === 'ar' ? ['right', 'left'] : ['left', 'right']);
   });
 
   it.each([

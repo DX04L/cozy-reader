@@ -186,7 +186,8 @@ describe('footnote popup background texture (#6841)', () => {
     const texture = getComputedStyle(popup, '::before');
     expect(texture.backgroundImage).toContain('/images/paper-texture.png');
     expect(texture.opacity).toBe('0.4');
-    expect(texture.backgroundSize).toBe('120px');
+    // Newer Chromium spells out the automatic height.
+    expect(['120px', '120px auto']).toContain(texture.backgroundSize);
     expect(texture.pointerEvents).toBe('none');
     // A negative layer inside an isolated popup paints above its surface but
     // below even unpositioned content and the book iframe's own backgrounds.

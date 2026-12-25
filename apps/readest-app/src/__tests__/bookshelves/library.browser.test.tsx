@@ -192,9 +192,11 @@ describe('library scrollbar integration in Chromium', () => {
           },
         });
         const onImport = vi.fn();
+        // A phone's grid has two columns: one book leaves room for the import tile.
+        const shown = books.slice(0, width < 600 ? 1 : 2);
         const { getByRole, container } = render(
           <div style={{ width, height: 900, display: 'flex' }}>
-            <Bookshelf {...props} libraryBooks={books.slice(0, 2)} handleImportBooks={onImport} />
+            <Bookshelf {...props} libraryBooks={shown} handleImportBooks={onImport} />
           </div>,
         );
         await waitFor(() => {
@@ -202,7 +204,7 @@ describe('library scrollbar integration in Chromium', () => {
           const row = button.closest('[data-shelf-layout]');
           if (layout === 'grid') {
             expect(row?.getAttribute('data-shelf-layout')).toBe('grid');
-            expect(row?.contains(getByRole('button', { name: 'Book 1' }))).toBe(true);
+            expect(row?.contains(getByRole('button', { name: shown.at(-1)!.title }))).toBe(true);
             expect(button.getBoundingClientRect().width).toBeLessThan(width / 2);
           } else {
             // List and carousel shelves share the standalone Import Books button.

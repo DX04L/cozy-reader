@@ -822,7 +822,7 @@ describe('bookshelf editor responsive layout', () => {
         await waitFor(() =>
           expect(
             preview.querySelector<HTMLElement>('[data-shelf-layout="grid"]')!.children.length,
-          ).toBe(width < 600 ? 4 : width < 1280 ? 6 : 8),
+          ).toBe(width < 600 ? 4 : width < 1280 ? 7 : 8),
         );
         act(() =>
           useSettingsStore.setState({

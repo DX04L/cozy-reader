@@ -35,7 +35,9 @@ afterEach(() => {
 
 describe('Word Lens rendering (browser)', () => {
   it('renders a gloss above a word and grows line height, then clears cleanly', () => {
-    document.body.innerHTML = `<div id="root" style="font-size:16px;line-height:1.2"><p>A cryptic note appears.</p></div>`;
+    // On the second line: newer Chromium lets a hint on a block's first line
+    // reach above the block instead of growing the line.
+    document.body.innerHTML = `<div id="root" style="font-size:16px;line-height:1.2"><p>Two lines.<br>A cryptic note appears.</p></div>`;
     const root = document.getElementById('root')!;
     const before = root.getBoundingClientRect().height;
 
@@ -51,7 +53,7 @@ describe('Word Lens rendering (browser)', () => {
 
     clearGlosses(document);
     expect(document.querySelector('ruby.wl-gloss')).toBeNull();
-    expect(root.textContent).toBe('A cryptic note appears.');
+    expect(root.textContent).toBe('Two lines.A cryptic note appears.');
   });
 
   // #7880: Chromium 128+ makes <ruby> line-breakable, so under overflow-wrap:
