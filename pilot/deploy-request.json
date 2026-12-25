@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "3681242b778f85e5571b06ea6165d865dcf00ee2",
+  "source": "4ac9967369371e7519cea709c6c7017fcef0bfb3",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-25 Google sign-in through Cozy Reader's own Firebase project, an admin page at /admin, per-account data (Firestore plus the account's own Google Drive) and login from trusted sites. Merge only after the Firebase config is in pilot-deploy.yml and the Firestore rules are published."
+  "requested": "2026-12-25 Fix the Read tab crash and the Bible going missing from new accounts."
 }

@@ -76,6 +76,22 @@ export const mergeDisplayedLibrary = (stored: Book[], displayed: Book[]): Book[]
   return [...merged, ...edited.values()];
 };
 
+/**
+ * What the shelf needs for its Bible card: 'import' when this library never had the Bible,
+ * 'mark' when it came with the account from another device. A removed copy stays in the library
+ * as a deleted record, so it does not come back.
+ */
+export const bibleSeedStep = (books: Book[]): 'import' | 'mark' | null => {
+  const identifier = getTranslation('cuv')?.identifier;
+  if (books.some((book) => isBundledCuvFile(book) && !book.deletedAt))
+    return hasMarker(BIBLE_VERSION_KEY) ? null : 'mark';
+  return books.some(
+    (book) => isBundledCuvFile(book) || (identifier && book.metadata?.identifier === identifier),
+  )
+    ? null
+    : 'import';
+};
+
 export const readBibleSeedMarkers = () => ({
   cuv: hasMarker(BIBLE_VERSION_KEY),
   web: hasMarker(`${BIBLE_VERSION_KEY}.web`),
