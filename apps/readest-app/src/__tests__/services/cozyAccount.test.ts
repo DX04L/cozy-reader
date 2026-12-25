@@ -49,6 +49,19 @@ test('redeem only with verifier, store separate scoped session, never upstream t
   await logoutCozyAccount();
   expect(await currentCozyAccount()).toBeNull();
 });
+test('any signed-in person is accepted, malformed identities are not', async () => {
+  const expiresAt = Date.now() / 1000 + 1200;
+  pending();
+  network.mockResolvedValueOnce(
+    Response.json({ person: 'uid:visitor', expiresAt, session: 'opaque.session' }),
+  );
+  expect((await finishCozyLogin('code.part', state)).person).toBe('uid:visitor');
+  for (const person of ['', 'uid:', 'admin', undefined]) {
+    pending();
+    network.mockResolvedValueOnce(Response.json({ person, expiresAt, session: 'opaque.session' }));
+    await expect(finishCozyLogin('code.part', state)).rejects.toThrow('invalid_session');
+  }
+});
 test('disabled feature never contacts the broker', async () => {
   pending();
   vi.stubEnv('NEXT_PUBLIC_COZY_LF_AUTH_ENABLED', 'false');

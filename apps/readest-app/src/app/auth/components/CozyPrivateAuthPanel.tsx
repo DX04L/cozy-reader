@@ -70,7 +70,7 @@ export default function CozyPrivateAuthPanel() {
         <h1 className='text-xl font-semibold'>{_('Sign in to Cozy Reader')}</h1>
         {account ? (
           <>
-            <p role='status'>{_('Signed in to your private Cozy account.')}</p>
+            <p role='status'>{_('Signed in to Cozy Reader.')}</p>
             <button type='button' className='btn btn-outline w-full' onClick={signOut}>
               {_('Sign Out')}
             </button>
@@ -91,7 +91,7 @@ export default function CozyPrivateAuthPanel() {
             {_('Private sign-in is not configured. You can continue reading on this device.')}
           </p>
         )}
-        {failed && <p role='alert'>{_('Private sign-in failed. Please try again.')}</p>}
+        {failed && <p role='alert'>{_('Sign-in failed. Please try again.')}</p>}
       </div>
     </div>
   );

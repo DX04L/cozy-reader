@@ -10,7 +10,9 @@ export const isCozyAccountEnabled = () =>
   isCozyPrivateMode() && process.env['NEXT_PUBLIC_COZY_LF_AUTH_ENABLED'] === 'true';
 
 type Scope = 'lf' | 'standalone';
-export type CozyAccount = { person: 'person:owner'; expiresAt: number };
+// 'person:owner' for the shared owner identity, 'uid:<Firebase UID>' for everyone else.
+export type CozyAccount = { person: string; expiresAt: number };
+const PERSON = /^(person:owner|uid:[^\s/]{1,128})$/;
 type Stored = CozyAccount & { session: string; scope: Scope };
 
 const random = () =>
@@ -61,7 +63,10 @@ export async function startCozyLogin(scope: Scope) {
 function account(value: unknown): value is CozyAccount {
   const x = value as CozyAccount | undefined;
   return (
-    x?.person === 'person:owner' && Number.isFinite(x.expiresAt) && x.expiresAt > Date.now() / 1000
+    typeof x?.person === 'string' &&
+    PERSON.test(x.person) &&
+    Number.isFinite(x.expiresAt) &&
+    x.expiresAt > Date.now() / 1000
   );
 }
 

@@ -68,3 +68,10 @@ an LF encrypted secret must be configured and independently validated.
 This stage does not add the private file/replica storage adapter. Do not
 enable login as a complete cross-device reader service until storage
 is implemented and tested, including guest data migration and isolation.
+
+## 2026-12-25 Sign-in opened to every Google account (owner decision)
+Any verified Google account can sign in. The three Owner logins still share
+`person:owner`; everyone else is `uid:<Firebase UID>`. The manual UID binding
+document is gone. Superusers view accounts, block one, or close sign-in from
+LF 全站設定 > Cozy Reader. Every person's future data must be isolated by that
+person ID. Storage and sync are still not implemented.

@@ -20,9 +20,7 @@ export default function CozyReturn() {
   }, [router]);
   return (
     <div className='flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center'>
-      <p role='status'>
-        {failed ? _('Private sign-in failed. Please try again.') : _('Signing in…')}
-      </p>
+      <p role='status'>{failed ? _('Sign-in failed. Please try again.') : _('Signing in…')}</p>
       {failed && (
         <button className='btn' onClick={() => router.replace('/auth')}>
           {_('Go Back')}
