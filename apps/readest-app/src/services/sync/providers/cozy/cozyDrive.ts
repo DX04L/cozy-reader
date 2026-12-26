@@ -8,10 +8,16 @@ import {
   type FetchFn,
 } from '@/services/sync/providers/gdrive/GoogleDriveProvider';
 import type { TokenSet } from '@/services/sync/providers/oauth/tokenEndpoint';
-import { createCozyOneDrive, renewOneDriveTokens } from './cozyOneDrive';
+import { cozyMicrosoftClientId, createCozyOneDrive, renewOneDriveTokens } from './cozyOneDrive';
 
 export const COZY_DRIVES = { gdrive: 'Google Drive', onedrive: 'OneDrive' } as const;
 export type CozyDriveKind = keyof typeof COZY_DRIVES;
+
+/** The drives people can use. OneDrive is off while its app ID is not set. */
+export const offeredCozyDrives = () =>
+  (Object.keys(COZY_DRIVES) as CozyDriveKind[]).filter(
+    (kind) => kind !== 'onedrive' || cozyMicrosoftClientId() !== undefined,
+  );
 
 const KEY = 'cozy.drive';
 const MINUTE_MS = 60 * 1000;
@@ -45,12 +51,17 @@ const readGrants = (): Grants | null => {
 const saveGrants = (grants: Grants) => localStorage.setItem(KEY, JSON.stringify(grants));
 
 const grantOf = (kind: CozyDriveKind): Grant | null => {
-  const grant = readGrants()?.[kind];
+  const grant = offeredCozyDrives().includes(kind) ? readGrants()?.[kind] : null;
   return grant && (grant.keptUntil !== undefined || Date.now() < grant.endsAt) ? grant : null;
 };
 
 /** The drive that new files go to, once one has been connected in this browser. */
-export const activeCozyDrive = (): CozyDriveKind | null => readGrants()?.active ?? null;
+export const activeCozyDrive = (): CozyDriveKind | null => {
+  const grants = readGrants();
+  const offered = offeredCozyDrives();
+  if (!grants || offered.includes(grants.active)) return grants?.active ?? null;
+  return offered.find((kind) => grants[kind]) ?? null;
+};
 
 export function isCozyDriveReady(kind = activeCozyDrive()): boolean {
   return kind !== null && grantOf(kind) !== null;

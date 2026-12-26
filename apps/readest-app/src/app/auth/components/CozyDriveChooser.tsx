@@ -16,6 +16,7 @@ import {
   dropGrant,
   isCozyDriveReady,
   isDriveKept,
+  offeredCozyDrives,
   type CozyDriveKind,
 } from '@/services/sync/providers/cozy/cozyDrive';
 import { framingSite } from '@/services/cozyHost';
@@ -48,7 +49,7 @@ export default function CozyDriveChooser({
   const _ = useTranslation();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(returnedProblem);
-  const clientId = cozyMicrosoftClientId();
+  const drives = offeredCozyDrives();
   const active = activeCozyDrive();
   // The drives the server can keep connected for every browser; undefined until it has answered.
   const [keepable, setKeepable] = useState<CozyDriveKind[]>();
@@ -81,7 +82,7 @@ export default function CozyDriveChooser({
       // Leaves this page; /onedrive-callback goes on.
       if (drive === 'onedrive')
         await beginWebOneDriveRedirect({
-          clientId: clientId!,
+          clientId: cozyMicrosoftClientId()!,
           returnPath,
           framedBy: framingSite(),
         });
@@ -109,7 +110,6 @@ export default function CozyDriveChooser({
   };
 
   const statusOf = (drive: CozyDriveKind) => {
-    if (drive === 'onedrive' && !clientId) return _('Coming soon');
     if (!isCozyDriveReady(drive)) return _('Connect');
     return drive === active ? _('Connected') : _('Connected, for earlier books');
   };
@@ -124,7 +124,7 @@ export default function CozyDriveChooser({
           'Progress and notes sync with your account. Book files and a readable copy of your notes go to your own drive.',
         )}
       </p>
-      {(Object.keys(COZY_DRIVES) as CozyDriveKind[]).map((drive) => {
+      {drives.map((drive) => {
         const Icon = ICONS[drive];
         const isActive = drive === active && isCozyDriveReady(drive);
         const owner = isActive ? cozyDriveOwner(drive) : null;
@@ -137,7 +137,7 @@ export default function CozyDriveChooser({
               // In use, not unavailable.
               isActive && 'disabled:!border-base-content disabled:!text-base-content',
             )}
-            disabled={busy || !keepable || isActive || (drive === 'onedrive' && !clientId)}
+            disabled={busy || !keepable || isActive}
             onClick={() => connect(drive)}
           >
             <span className='flex min-w-0 items-center gap-2 text-start'>
@@ -152,15 +152,17 @@ export default function CozyDriveChooser({
         );
       })}
       <p className='text-base-content/70 text-sm'>
-        {keepable?.length === Object.keys(COZY_DRIVES).length
+        {drives.length > 1 &&
+          `${_('New books go to the drive you connect last; earlier ones stay where they are.')} `}
+        {drives.every((drive) => keepable?.includes(drive))
           ? _(
-              'New books go to the drive you connect last; earlier ones stay where they are. You connect once, for every device. Cozy Reader keeps that access encrypted and can open only the files it saved itself.',
+              'You connect once, for every device. Cozy Reader keeps that access encrypted and can open only the files it saved itself.',
             )
           : _(
-              'New books go to the drive you connect last; earlier ones stay where they are. Google allows a web page about one hour at a time and Microsoft about a day. After that, connect again; anything waiting is sent then.',
+              'Google allows a web page about one hour at a time. After that, connect again; anything waiting is sent then.',
             )}
       </p>
-      {(Object.keys(COZY_DRIVES) as CozyDriveKind[]).filter(isDriveKept).map((drive) => (
+      {drives.filter(isDriveKept).map((drive) => (
         <button
           key={drive}
           type='button'
