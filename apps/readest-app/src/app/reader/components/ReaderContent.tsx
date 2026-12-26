@@ -50,7 +50,6 @@ import { writeTextToClipboard } from '@/utils/clipboard';
 
 import useBooksManager from '../hooks/useBooksManager';
 import useBookShortcuts from '../hooks/useBookShortcuts';
-import Spinner from '@/components/Spinner';
 import SideBar from './sidebar/SideBar';
 import Notebook from './notebook/Notebook';
 import LocalSendManager from '@/components/localsend/LocalSendManager';
@@ -114,8 +113,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   const showTopBar = isWebAppPlatform() && isComputer && !fullscreen;
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   const isInitiating = useRef(false);
-  const [loading, setLoading] = useState(false);
-  const [errorLoading, setErrorLoading] = useState(false);
   const [blockedNotebookBookKey, setBlockedNotebookBookKey] = useState<string | null>(null);
   const pendingNotebookTransitionRef = useRef<(() => Promise<void>) | null>(null);
 
@@ -169,7 +166,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
       if (!getViewState(key)) {
         initViewState(envConfig, id, key, isPrimary).catch((error) => {
           console.log('Error initializing book', key, error);
-          setErrorLoading(true);
           eventDispatcher.dispatch('toast', {
             message: _('Unable to open book'),
             callback: async () => {
@@ -477,22 +473,11 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     });
   };
 
-  const isWebPwa = appService?.appPlatform === 'web' && appService.hasSafeAreaInset;
   if (!bookKeys || bookKeys.length === 0) return null;
   const bookData = getBookData(bookKeys[0]!);
   const viewSettings = getViewSettings(bookKeys[0]!);
   if (!bookData || !bookData.book || !bookData.bookDoc || !viewSettings) {
-    setTimeout(() => setLoading(true), 200);
-    return (
-      loading &&
-      !errorLoading && (
-        <div
-          className={clsx('hero hero-content full-height', isWebPwa && 'bg-base-100 fixed inset-0')}
-        >
-          <Spinner loading={true} />
-        </div>
-      )
-    );
+    return null; // Reader shows the waiting screen.
   }
 
   return (
