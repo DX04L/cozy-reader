@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { FaChevronDown, FaSearch } from 'react-icons/fa';
 import { MdClose, MdHistory, MdManageSearch } from 'react-icons/md';
 import { PiPlus } from 'react-icons/pi';
@@ -30,7 +30,25 @@ import {
 import LibraryMenu from './LibraryMenu';
 import LibrarySearchOptionsMenu from './LibrarySearchOptionsMenu';
 
+/** Set by the reader's import button: the library opens its import menu when it next shows. */
+export const OPEN_IMPORT_MENU_KEY = 'openImportMenu';
+
+// The search field folds into a magnifier when it would be left with less than this.
+const MIN_READER_SEARCH_WIDTH = 240;
+// Kept for the book title and the gaps around it before the search field gets any room.
+const READER_TITLE_WIDTH = 176;
+
+/** What the reader puts in this header while a book is open on a computer. */
+interface ReaderHeaderProps {
+  title?: React.ReactNode;
+  /** Where the open book's own tools are rendered. */
+  toolsSlot: HTMLElement | null;
+  setToolsSlot: (slot: HTMLElement | null) => void;
+  onGoToLibrary: () => void;
+}
+
 interface LibraryHeaderProps {
+  reader?: ReaderHeaderProps;
   /** Opens the home side panel on narrow screens, where it is hidden. */
   onToggleSidePanel?: () => void;
   sidePanelOpen?: boolean;
@@ -39,7 +57,7 @@ interface LibraryHeaderProps {
   onPullLibrary: () => void;
   onImport: (anchor: HTMLElement) => void;
   importMenuAnchor: HTMLElement | null;
-  onToggleSelectMode: () => void;
+  onToggleSelectMode?: () => void;
   onSelectAll: () => void;
   onDeselectAll: () => void;
   searchQuery: string;
@@ -52,6 +70,7 @@ interface LibraryHeaderProps {
 }
 
 const LibraryHeader: React.FC<LibraryHeaderProps> = ({
+  reader,
   onToggleSidePanel,
   sidePanelOpen = false,
   isSelectMode,
@@ -85,7 +104,12 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
     onToggleSelectMode,
   });
 
-  const compact = useMediaQuery({ maxWidth: 767 });
+  const narrow = useMediaQuery({ maxWidth: 767 });
+  const compact = narrow && !reader;
+  const [readerSearchFolded, setReaderSearchFolded] = useState(false);
+  const folded = compact || (!!reader && readerSearchFolded);
+  const brandRef = useRef<HTMLDivElement>(null);
+  const importButtonRef = useRef<HTMLButtonElement>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const searchToggleRef = useRef<HTMLButtonElement>(null);
   const sidePanelToggleRef = useRef<HTMLButtonElement>(null);
@@ -130,7 +154,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   }, [historyOpen]);
 
   useEffect(() => {
-    if (!compact || !searchOpen) return;
+    if (!folded || !searchOpen) return;
     searchInputRef.current?.focus();
     const dismiss = (event: PointerEvent) => {
       if (
@@ -148,13 +172,44 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
       setHistoryOpen(false);
       searchToggleRef.current?.focus();
     };
+    // A press on the book lands in its iframe: only the focus leaving shows here.
+    const onWindowBlur = () => {
+      if (searchRef.current?.contains(document.activeElement)) return;
+      setSearchOpen(false);
+      setHistoryOpen(false);
+    };
+    window.addEventListener('blur', onWindowBlur);
     document.addEventListener('pointerdown', dismiss);
     document.addEventListener('keydown', onEscape);
     return () => {
+      window.removeEventListener('blur', onWindowBlur);
       document.removeEventListener('pointerdown', dismiss);
       document.removeEventListener('keydown', onEscape);
     };
-  }, [compact, searchOpen]);
+  }, [folded, searchOpen]);
+
+  const toolsSlot = reader?.toolsSlot;
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    if (!header || !toolsSlot) return;
+    const measure = () => {
+      const brandWidth = brandRef.current?.offsetWidth ?? 0;
+      const room = header.clientWidth - brandWidth - toolsSlot.offsetWidth - READER_TITLE_WIDTH;
+      setReaderSearchFolded(room < MIN_READER_SEARCH_WIDTH);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    observer.observe(toolsSlot);
+    return () => observer.disconnect();
+  }, [toolsSlot]);
+
+  useEffect(() => {
+    if (reader || !importButtonRef.current || !sessionStorage.getItem(OPEN_IMPORT_MENU_KEY)) return;
+    sessionStorage.removeItem(OPEN_IMPORT_MENU_KEY);
+    onImport(importButtonRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!insets]);
 
   const applySearch = (query: string) => {
     if (searchTarget === 'books') addLibrarySearchHistory(query, searchTarget);
@@ -173,6 +228,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
 
   const importButton = (
     <button
+      ref={importButtonRef}
       type='button'
       id={importButtonId}
       aria-label={_('Import Books')}
@@ -190,6 +246,38 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   );
 
   if (!insets) return null;
+
+  const searchToggle = (
+    <button
+      ref={searchToggleRef}
+      type='button'
+      aria-label={_('Search')}
+      title={_('Search')}
+      aria-expanded={searchOpen}
+      aria-controls={searchRowId}
+      onClick={() => {
+        if (searchOpen) setHistoryOpen(false);
+        setSearchOpen((open) => !open);
+      }}
+      className={clsx(
+        'exclude-title-bar-mousedown btn btn-ghost h-11 min-h-11 w-11 shrink-0 p-0',
+        compact && 'ms-auto',
+      )}
+    >
+      <FaSearch size={18} />
+    </button>
+  );
+
+  const brand = (
+    <>
+      <img
+        src={isDarkMode ? '/icon-dark.svg' : '/icon.svg'}
+        alt=''
+        className='h-7 w-7 shrink-0 md:h-10 md:w-10'
+      />
+      <span className='whitespace-nowrap text-sm font-semibold md:text-[22px]'>Cozy Reader</span>
+    </>
+  );
 
   return (
     <div
@@ -218,49 +306,49 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
       }}
     >
       <div
+        ref={brandRef}
         className={clsx(
           'flex shrink-0 items-center',
           compact ? 'ms-1 gap-1.5' : 'ms-2 gap-2 md:w-[184px] md:gap-3',
         )}
       >
-        <img
-          src={isDarkMode ? '/icon-dark.svg' : '/icon.svg'}
-          alt=''
-          className='h-7 w-7 shrink-0 md:h-10 md:w-10'
-        />
-        <span className='whitespace-nowrap text-sm font-semibold md:text-[22px]'>Cozy Reader</span>
+        {reader ? (
+          <button
+            type='button'
+            title={_('Go to Library')}
+            aria-label={_('Go to Library')}
+            className='focus-visible:ring-base-content/15 flex items-center gap-2 rounded-lg focus-visible:outline-hidden focus-visible:ring-2 md:gap-3'
+            onClick={reader.onGoToLibrary}
+          >
+            {brand}
+          </button>
+        ) : (
+          brand
+        )}
       </div>
-      {compact && (
-        <button
-          ref={searchToggleRef}
-          type='button'
-          aria-label={_('Search')}
-          title={_('Search')}
-          aria-expanded={searchOpen}
-          aria-controls={searchRowId}
-          onClick={() => {
-            if (searchOpen) setHistoryOpen(false);
-            setSearchOpen((open) => !open);
-          }}
-          className='exclude-title-bar-mousedown btn btn-ghost ms-auto h-11 min-h-11 w-11 shrink-0 p-0'
-        >
-          <FaSearch size={18} />
-        </button>
-      )}
+      {compact && searchToggle}
       <div
         className={
           compact
             ? 'contents'
-            : 'flex w-full min-w-0 items-center justify-between space-x-6 max-[361px]:space-x-2 sm:space-x-12'
+            : reader
+              ? clsx(
+                  'relative flex h-full w-full min-w-0 items-center gap-x-1 md:gap-x-3',
+                  folded && 'md:ps-2',
+                )
+              : 'flex w-full min-w-0 items-center justify-between space-x-6 max-[361px]:space-x-2 sm:space-x-12'
         }
       >
+        {reader && folded && searchToggle}
         <div
           ref={searchRef}
           id={searchRowId}
           className={clsx(
             'exclude-title-bar-mousedown relative w-full items-center',
             compact ? 'order-last px-2 pb-1' : 'ps-4',
-            compact && !searchOpen ? 'hidden' : 'flex',
+            // Unfolded over the title and tools, so the page below does not move.
+            reader && (folded ? 'bg-base-200 absolute! inset-0 z-30' : 'min-w-0 flex-1'),
+            folded && !searchOpen ? 'hidden' : 'flex',
           )}
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) setHistoryOpen(false);
@@ -423,7 +511,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                     aria-label={_('Clear search history')}
                     className='focus-visible:ring-base-content/15 min-h-11 shrink-0 rounded-md px-2 text-[0.85em] focus-visible:outline-hidden focus-visible:ring-2'
                     onClick={() => {
-                      if (searchTarget === 'books') onSearchQueryApply(searchQuery);
+                      if (searchTarget === 'books' && !reader) onSearchQueryApply(searchQuery);
                       clearLibrarySearchHistory(searchTarget);
                       setSearchHistory([]);
                       searchInputRef.current?.focus();
@@ -455,7 +543,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                         title={_('Remove from history')}
                         className='btn btn-ghost btn-circle h-11 min-h-11 w-11 shrink-0 p-0 focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2'
                         onClick={() => {
-                          if (searchTarget === 'books') onSearchQueryApply(searchQuery);
+                          if (searchTarget === 'books' && !reader) onSearchQueryApply(searchQuery);
                           removeLibrarySearchHistory(term, searchTarget);
                           setSearchHistory(loadLibrarySearchHistory(searchTarget));
                           searchInputRef.current?.focus();
@@ -495,7 +583,21 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
             <SidePanelIcon side={isRtl ? 'right' : 'left'} />
           </button>
         )}
-        {isSelectMode ? (
+        {reader ? (
+          <>
+            {reader.title && (
+              <div
+                className={clsx(
+                  'min-w-0 shrink-[999] max-md:hidden',
+                  folded ? 'flex-1' : 'max-w-40',
+                )}
+              >
+                {reader.title}
+              </div>
+            )}
+            <div ref={reader.setToolsSlot} className='ms-auto flex min-w-0 items-center' />
+          </>
+        ) : isSelectMode ? (
           <div
             className={clsx(
               'flex h-full items-center',
