@@ -211,6 +211,8 @@ const BookmarkPullDown: React.FC<BookmarkPullDownProps> = ({ bookKey, ribbonHidd
     const handlers: BookmarkPullHandlers = {
       onTouchStart: (doc, e) => {
         if (e.touches.length !== 1) {
+          // A second finger (a pinch) ends a pull the first one began.
+          if (activeRef.current) springBack();
           resetGesture();
           return;
         }

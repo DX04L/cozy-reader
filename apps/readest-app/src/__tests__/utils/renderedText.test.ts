@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { getRenderedRunsFromRange, getRenderedTextFromRange } from '@/utils/sel';
 
 // Quote cards (#5830) need the passage as the reader sees it, not the raw DOM text.
@@ -42,6 +42,28 @@ describe('getRenderedTextFromRange', () => {
     range.setStart(text, 4);
     range.setEnd(text, 9);
     expect(getRenderedTextFromRange(range)).toBe('can I');
+  });
+
+  test('starts after a hidden ancestor of the range start', () => {
+    document.body.innerHTML =
+      '<p><font style="display: none">你所念的，<b id="b">你明白吗？</b></font>readest?</p>';
+    const range = document.createRange();
+    range.setStart(document.getElementById('b')!.firstChild!, 2);
+    range.setEnd(document.body, 1);
+    expect(getRenderedTextFromRange(range)).toBe('readest?');
+  });
+
+  // Reading statistics read the visible text on every page turn, and a Bible
+  // book keeps thousands of verses as children of <body>.
+  test('compares only the nodes in the range, not every sibling', () => {
+    document.body.innerHTML = Array.from({ length: 1000 }, (_, i) => `<p>v${i}</p>`).join('');
+    const range = document.createRange();
+    range.setStart(document.body.children[500]!.firstChild!, 0);
+    range.setEnd(document.body.children[501]!.firstChild!, 4);
+    const comparePoint = vi.spyOn(range, 'comparePoint');
+    const intersectsNode = vi.spyOn(range, 'intersectsNode');
+    expect(getRenderedTextFromRange(range)).toBe('v500\nv501');
+    expect(comparePoint.mock.calls.length + intersectsNode.mock.calls.length).toBeLessThan(10);
   });
 
   test('keeps whitespace in preformatted text', () => {

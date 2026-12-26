@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "2fc719a359b09ace15416fb6527488c445dccbd9",
+  "source": "f7f11b3995f7afc83521da4fa4ec33e910520e28",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-26 Keep the library header above an open book on computers."
+  "requested": "2026-12-26 Show the phone reader bars on a pinch and stop page turns freezing."
 }

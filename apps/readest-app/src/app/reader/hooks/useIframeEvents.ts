@@ -204,7 +204,9 @@ const PINCH_ACTIVATION_THRESHOLD = 24;
 // two-finger scroll and stop looking for a pinch for the rest of it.
 const TWO_FINGER_PAN_THRESHOLD = 12;
 
-export const useTouchEvent = (bookKey: string) => {
+// `pinchShowsBars` (phones and tablets): only pinching the page in shows the
+// header and footer bars; a swipe up no longer does.
+export const useTouchEvent = (bookKey: string, pinchShowsBars = false) => {
   const getBookData = useBookDataStore((s) => s.getBookData);
   const { hoveredBookKey, setHoveredBookKey, getViewSettings, getView } = useReaderStore();
 
@@ -223,6 +225,8 @@ export const useTouchEvent = (bookKey: string) => {
   // single-finger arena. Keep the whole multi-touch sequence latched out until
   // every finger is up so the remaining finger cannot inherit the old start.
   const reflowableMultiTouchRef = useRef(false);
+  // The two fingers a reflowable multi-touch began with, until it is decided.
+  const reflowablePinchRef = useRef<[IframeTouch, IframeTouch] | null>(null);
 
   const isLifecycleManagedLayeredTurn = () => isLayeredTurnGestureActive(bookKey);
   const isLayeredTurnCandidate = () => {
@@ -260,6 +264,23 @@ export const useTouchEvent = (bookKey: string) => {
     const dx = t1.screenX - t0.screenX;
     const dy = t1.screenY - t0.screenY;
     return Math.sqrt(dx * dx + dy * dy);
+  };
+
+  // How far two fingers have moved apart (negative: together), and how far the
+  // pair has slid as one (midpoint travel). A pinch keeps the midpoint roughly
+  // still while the separation changes; a two-finger scroll moves the midpoint
+  // while the separation barely shifts.
+  const getPinchTravel = (
+    [init0, init1]: [IframeTouch, IframeTouch],
+    t0: IframeTouch,
+    t1: IframeTouch,
+  ) => {
+    const panX = (t0.screenX - init0.screenX + (t1.screenX - init1.screenX)) / 2;
+    const panY = (t0.screenY - init0.screenY + (t1.screenY - init1.screenY)) / 2;
+    return {
+      separation: getTouchDistance(t0, t1) - getTouchDistance(init0, init1),
+      pan: Math.sqrt(panX * panX + panY * panY),
+    };
   };
 
   const buildTouchDetail = (
@@ -320,6 +341,7 @@ export const useTouchEvent = (bookKey: string) => {
     cancelLayeredTurnTouch(bookKey);
     if (!reflowableMultiTouchRef.current) {
       reflowableMultiTouchRef.current = true;
+      reflowablePinchRef.current = [t0, t1];
       cancelClaimedSingleTouch(e, t0);
     }
     clearSingleTouchState();
@@ -355,6 +377,8 @@ export const useTouchEvent = (bookKey: string) => {
     const t1 = e.targetTouches[1] as IframeTouch | undefined;
     if (reflowableMultiTouchRef.current) {
       cancelLayeredTurnTouch(bookKey);
+      // Another finger landed: measure from where the fingers are now.
+      if (reflowablePinchRef.current && t0 && t1) reflowablePinchRef.current = [t0, t1];
       return;
     }
     // iframeEventHandlers owns the lifecycle for forwarded iframe messages.
@@ -386,25 +410,34 @@ export const useTouchEvent = (bookKey: string) => {
   const onTouchMove = (e: IframeTouchEvent | React.TouchEvent<HTMLDivElement>) => {
     const t0 = e.targetTouches[0] as IframeTouch | undefined;
     const t1 = e.targetTouches[1] as IframeTouch | undefined;
-    if (reflowableMultiTouchRef.current || latchReflowableMultiTouch(e, t0, t1)) return;
+    if (reflowableMultiTouchRef.current || latchReflowableMultiTouch(e, t0, t1)) {
+      if (pinchShowsBars && reflowablePinchRef.current && t0 && t1) {
+        const { separation, pan } = getPinchTravel(reflowablePinchRef.current, t0, t1);
+        if (-separation >= PINCH_ACTIVATION_THRESHOLD && -separation > pan) {
+          reflowablePinchRef.current = null;
+          setHoveredBookKey(bookKey);
+        }
+      }
+      return;
+    }
     if ((pinchPendingRef.current || isPinchingRef.current) && t0 && t1) {
       if (pinchPendingRef.current) {
         const init0 = initialTouch0Ref.current;
         const init1 = initialTouch1Ref.current;
         if (!init0 || !init1) return;
         const currentDist = getTouchDistance(t0, t1);
-        const separationDelta = Math.abs(currentDist - initialPinchDistRef.current);
-        // How far the finger pair has slid together (midpoint travel). A pinch
-        // keeps the midpoint roughly still while the separation changes; a
-        // two-finger scroll moves the midpoint while the separation barely
-        // shifts.
-        const panX = (t0.screenX - init0.screenX + (t1.screenX - init1.screenX)) / 2;
-        const panY = (t0.screenY - init0.screenY + (t1.screenY - init1.screenY)) / 2;
-        const panDist = Math.sqrt(panX * panX + panY * panY);
+        const { separation, pan: panDist } = getPinchTravel([init0, init1], t0, t1);
+        const separationDelta = Math.abs(separation);
         if (separationDelta >= PINCH_ACTIVATION_THRESHOLD && separationDelta > panDist) {
           // Confirmed pinch. Re-baseline the distance so the zoom starts at 1x
           // from here — the deadzone travel is absorbed rather than snapping.
           pinchPendingRef.current = false;
+          if (pinchShowsBars && separation < 0 && initialZoomRef.current <= 100) {
+            // A page that isn't zoomed in has nothing to zoom out of, so the
+            // same pinch as in other books shows the bars.
+            setHoveredBookKey(bookKey);
+            return;
+          }
           isPinchingRef.current = true;
           initialPinchDistRef.current = currentDist;
         } else if (panDist >= TWO_FINGER_PAN_THRESHOLD && panDist >= separationDelta) {
@@ -615,7 +648,7 @@ export const useTouchEvent = (bookKey: string) => {
           !viewSettings!.scrolled &&
           (!bookData.isFixedLayout || !hasVerticalPanning(getView(bookKey), viewSettings))
         ) {
-          setHoveredBookKey(hoveredBookKey ? null : bookKey);
+          setHoveredBookKey(hoveredBookKey || pinchShowsBars ? null : bookKey);
         }
       } else {
         if (hoveredBookKey) {
@@ -690,7 +723,7 @@ export const useTouchEvent = (bookKey: string) => {
       window.removeEventListener('message', handleTouch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hoveredBookKey]);
+  }, [hoveredBookKey, pinchShowsBars]);
 
   return {
     onTouchStart,
