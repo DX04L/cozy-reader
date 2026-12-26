@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import FoliateViewer from '@/app/reader/components/FoliateViewer';
@@ -121,6 +121,9 @@ vi.mock('@/app/reader/components/paragraph', () => ({ ParagraphControl: () => nu
 vi.mock('@/app/reader/components/BrightnessOverlay', () => ({ default: () => null }));
 vi.mock('@/app/reader/components/ImageViewer', () => ({ default: () => null }));
 vi.mock('@/app/reader/components/TableViewer', () => ({ default: () => null }));
+
+// A viewer left over from the test before can render late, and be taken for the new one.
+afterEach(cleanup);
 
 // Continuous scrolling keeps the neighbouring sections mounted, and they load
 // after the one being read. A horizontal front matter landing last rewrote a

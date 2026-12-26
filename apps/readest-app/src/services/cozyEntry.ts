@@ -102,7 +102,7 @@ export async function verifySiteToken(token: string, projectId: string): Promise
   return claims;
 }
 
-async function connect(account: ServiceAccount) {
+export async function connectAsServer(account: ServiceAccount) {
   const now = nowS();
   const assertion = await sign(account, {
     iss: account.client_email,
@@ -130,7 +130,7 @@ async function connect(account: ServiceAccount) {
   const accounts = `${IDENTITY}/v1/projects/${account.project_id}/accounts`;
   return { request, documents, accounts };
 }
-type Connection = Awaited<ReturnType<typeof connect>>;
+type Connection = Awaited<ReturnType<typeof connectAsServer>>;
 type StoredDocument = {
   name: string;
   updateTime: string;
@@ -207,7 +207,7 @@ async function findOrCreateUser({ request, accounts }: Connection, claims: SiteC
 /** Returns a Firebase custom token for the person `token` belongs to, or throws the reason. */
 export async function exchangeSiteLogin(origin: string, token: string): Promise<string> {
   const account = cozyServiceAccount() ?? refuse('not_configured');
-  const connection = await connect(account);
+  const connection = await connectAsServer(account);
   const site = await findTrustedSite(connection, origin);
   const claims = await verifySiteToken(token, site.projectId);
   await rememberUse(connection, `${site.id}_${claims.sub}`, claims.iat);

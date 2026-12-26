@@ -3,10 +3,14 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   activeCozyDrive,
   clearCozyDriveGrants,
+  cozyDriveFetch,
+  cozyDriveOwner,
   cozyDriveToken,
   createCozyDrive,
   isCozyDriveReady,
+  restoreKeptDrives,
   saveGoogleDriveGrant,
+  saveKeptGrant,
   saveOneDriveGrant,
 } from '@/services/sync/providers/cozy/cozyDrive';
 import { oneDrivePath } from '@/services/sync/providers/cozy/cozyOneDrive';
@@ -109,4 +113,51 @@ test('names OneDrive refuses are changed, inside the app folder', () => {
     '/Books/Why_ Part 1_ _A_ [01]/Why_ Part 1.epub',
   );
   expect(oneDrivePath('/Cozy Reader/Notes/End... ')).toBe('/Notes/End');
+});
+
+const vault = vi.hoisted(() => ({ list: vi.fn(), open: vi.fn() }));
+vi.mock('@/services/cozyDriveConnect', () => ({
+  listKeptDrives: vault.list,
+  openKeptDrive: vault.open,
+}));
+
+test('a drive the server keeps is ready in a new browser, and stays so', async () => {
+  vault.list.mockResolvedValue({
+    active: 'onedrive',
+    drives: [{ kind: 'gdrive' }, { kind: 'onedrive', owner: 'ann@outlook.com' }],
+  });
+  expect(await restoreKeptDrives('ann')).toBe(true);
+  expect(activeCozyDrive()).toBe('onedrive');
+  expect(cozyDriveOwner('onedrive')).toBe('ann@outlook.com');
+  // Files saved before are recorded without an owner for Google Drive.
+  expect(cozyDriveOwner('gdrive')).toBeNull();
+
+  vault.open.mockImplementation(async (kind) => ({
+    accessToken: `for-${kind}`,
+    expiresAt: Date.now() + HOUR,
+  }));
+  expect(
+    await Promise.all([
+      cozyDriveToken('gdrive'),
+      cozyDriveToken('onedrive'),
+      cozyDriveToken('onedrive'),
+    ]),
+  ).toEqual(['for-gdrive', 'for-onedrive', 'for-onedrive']);
+  expect(vault.open).toHaveBeenCalledTimes(2);
+  vi.advanceTimersByTime(60 * 24 * HOUR);
+  expect(isCozyDriveReady('gdrive')).toBe(true);
+  await cozyDriveToken('gdrive');
+  expect(vault.open).toHaveBeenCalledTimes(3);
+});
+
+test('a kept drive is given up only when its connection has ended', async () => {
+  saveKeptGrant('ann', 'gdrive', { accessToken: 'old', expiresAt: Date.now() + HOUR });
+  fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
+  await cozyDriveFetch('gdrive')('https://www.googleapis.com/x', {});
+  vault.open.mockReset().mockRejectedValueOnce(new Error('unavailable'));
+  await expect(cozyDriveToken('gdrive')).rejects.toMatchObject({ code: 'NETWORK' });
+  expect(isCozyDriveReady('gdrive')).toBe(true);
+  vault.open.mockRejectedValueOnce(new Error('not_connected'));
+  await expect(cozyDriveToken('gdrive')).rejects.toMatchObject({ code: 'NETWORK' });
+  expect(isCozyDriveReady('gdrive')).toBe(false);
 });

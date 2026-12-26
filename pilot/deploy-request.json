@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "d213bcd60b259c49cb099b03ff3a9ac5c3b13da7",
+  "source": "2b4e9d76542bf2eb028de297704fdcf07efbdefb",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-26 End the login with LinFamily, and use the shared verse waiting screen."
+  "requested": "2026-12-26 Connect a cloud drive once for every browser."
 }
