@@ -1,15 +1,34 @@
 import clsx from 'clsx';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
+import { startVerseWait, VERSE_WAIT_MS } from '@/services/cozyVerseWait';
 
 const Spinner: React.FC<{
   loading: boolean;
   className?: string;
-}> = ({ loading, className }) => {
+  /** Part of a page that stays usable, so the shared waiting screen must not cover it. */
+  inline?: boolean;
+}> = ({ loading, className, inline = false }) => {
   const _ = useTranslation();
   const { safeAreaInsets } = useThemeStore();
-  if (!loading) return null;
+  const shared = loading && !inline && isCozyPrivateMode();
+  // The plain spinner stands in when the shared screen cannot load or has given the page back.
+  const [plain, setPlain] = useState(false);
+
+  useEffect(() => {
+    if (!shared) return;
+    setPlain(false);
+    const timer = setTimeout(() => setPlain(true), VERSE_WAIT_MS);
+    const finish = startVerseWait(() => setPlain(true));
+    return () => {
+      clearTimeout(timer);
+      finish();
+    };
+  }, [shared]);
+
+  if (!loading || (shared && !plain)) return null;
 
   return (
     <div

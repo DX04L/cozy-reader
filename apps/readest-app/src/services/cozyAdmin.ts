@@ -113,6 +113,8 @@ export function cozyAdminCategories(viewer: CozyAccount) {
     batch.set(store.doc(store.collection(db, 'trustedSiteLog')), { site: ref.id, change, at, by });
     await batch.commit();
   };
+  // Filled in for the first site, which is LF; every later one starts empty.
+  const firstSite = ['LF', 'https://linfamily.pages.dev', 'linfamily-31cb6'];
   const sitesCategory = {
     id: 'sites',
     icon: '🔗',
@@ -138,11 +140,14 @@ export function cozyAdminCategories(viewer: CozyAccount) {
         placeholder: 'linfamily-31cb6',
       },
       { key: 'enabled', label: '允許帶入登入', type: 'switch', def: true },
-    ],
+    ] as Array<{ key: string; def?: string | boolean; [option: string]: unknown }>,
     async load() {
       const { db, store } = await cozyFirebase();
       const { docs } = await store.getDocs(store.collection(db, 'trustedSites'));
       sites = docs.map((doc) => ({ ...(doc.data() as TrustedSite), id: doc.id }));
+      firstSite.forEach((value, field) => {
+        sitesCategory.schema[field]!.def = sites.length ? '' : value;
+      });
       return sites;
     },
     // The switch in the list sends only the id and its new state.

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { HOST_ORIGINS } from '@/services/cozyHost';
 import { isCozyPrivateMode } from '@/services/cozyPrivacy';
 
 const allowedOrigins = [
@@ -77,6 +78,8 @@ export function middleware(request: NextRequest) {
   // route keeps the stricter require-corp.
   const coep = path === '/s' || path.startsWith('/s/') ? 'credentialless' : 'require-corp';
   response.headers.set('Cross-Origin-Embedder-Policy', coep);
+  if (path === '/clc-logout')
+    response.headers.set('Content-Security-Policy', `frame-ancestors ${HOST_ORIGINS.join(' ')}`);
   return response;
 }
 

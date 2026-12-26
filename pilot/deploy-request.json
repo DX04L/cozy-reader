@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "8d649460a49492f28611f5ef9efe8163e64b5339",
+  "source": "d213bcd60b259c49cb099b03ff3a9ac5c3b13da7",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-26 Open inside LinFamily with its login, and accept a returning LinFamily login every time."
+  "requested": "2026-12-26 End the login with LinFamily, and use the shared verse waiting screen."
 }

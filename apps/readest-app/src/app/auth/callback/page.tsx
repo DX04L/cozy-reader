@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Spinner from '@/components/Spinner';
 import { useAuth } from '@/context/AuthContext';
 import { handleAuthCallback } from '@/helpers/auth';
 
@@ -36,7 +37,7 @@ export default function AuthCallback() {
 
   return (
     <div className='fixed inset-0 z-50 flex items-center justify-center'>
-      <span className='loading loading-infinity loading-xl w-20' />
+      <Spinner loading />
     </div>
   );
 }
