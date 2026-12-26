@@ -71,7 +71,7 @@ beforeEach(() => {
     }
     if (url.includes('/drive/v3/about'))
       return Response.json({ user: { emailAddress: drive.email } }, { status: drive.status });
-    if (url.includes('graph.microsoft.com'))
+    if (new URL(url).hostname === 'graph.microsoft.com')
       return Response.json({ userPrincipalName: 'ann@outlook.com' });
     throw new Error(`Unexpected request: ${url}`);
   });
