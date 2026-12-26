@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "f7f11b3995f7afc83521da4fa4ec33e910520e28",
+  "source": "c547ecdcb66b48b69fd1c14c78a9597903370170",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-26 Show the phone reader bars on a pinch and stop page turns freezing."
+  "requested": "2026-12-26 Show one waiting screen when a book opens."
 }
