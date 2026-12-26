@@ -14,6 +14,7 @@ import { useDrag } from '@/hooks/useDrag';
 import { getGridTemplate, getInsetEdges } from '@/utils/grid';
 import { getDirFromUILanguage } from '@/utils/rtl';
 import { getRendererLayout, isRendererSpread } from '@/utils/duo';
+import { useWebFullscreen } from '@/hooks/useWebFullscreen';
 import { useDuoPose } from '@/hooks/useDuoPose';
 import {
   getPageAreaInsets,
@@ -52,6 +53,8 @@ import ReadingStatsTracker from './ReadingStatsTracker';
 
 interface BooksGridProps {
   bookKeys: string[];
+  /** The app header's place for the open book's tools, when it is shown above the book. */
+  toolsSlot?: HTMLElement | null;
   onCloseBook: (bookKey: string) => void;
   onGoToLibrary: () => void;
 }
@@ -88,6 +91,7 @@ interface BooksGridProps {
  */
 interface BookCellProps {
   bookKey: string;
+  toolsSlot: HTMLElement | null;
   gridInsets: Insets;
   // The cell's insets for the toolbar chrome that shows with the status bar:
   // on iPhone Duo those recorded with the status bar shown, elsewhere the live
@@ -111,6 +115,7 @@ interface BookCellProps {
 
 const BookCellInner: React.FC<BookCellProps> = ({
   bookKey,
+  toolsSlot,
   gridInsets: cellInsets,
   chromeInsets: chromeCellInsets,
   spansWidth,
@@ -202,14 +207,7 @@ const BookCellInner: React.FC<BookCellProps> = ({
     [bookKey, setDropdownOpenForBook],
   );
 
-  const [fullscreen, setFullscreen] = useState(false);
-  useEffect(() => {
-    if (!isWebAppPlatform()) return;
-    const updateFullscreen = () => setFullscreen(!!document.fullscreenElement);
-    updateFullscreen();
-    document.addEventListener('fullscreenchange', updateFullscreen);
-    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
-  }, []);
+  const fullscreen = useWebFullscreen();
   // On phones a page tap reveals the reader chrome; the page itself is full-screen.
   const readerChromePinned = isWebAppPlatform() && !fullscreen && windowWidth >= 640;
 
@@ -252,6 +250,8 @@ const BookCellInner: React.FC<BookCellProps> = ({
       )}
     >
       <HeaderBar
+        key={toolsSlot ? 'app-header' : 'book'}
+        toolsSlot={toolsSlot}
         bookKey={bookKey}
         gridInsets={chromeGridInsets}
         screenInsets={screenInsets}
@@ -276,7 +276,7 @@ const BookCellInner: React.FC<BookCellProps> = ({
         className={clsx(
           'bg-base-100 absolute inset-x-0',
           readerChromePinned && !usePageMarginsForChrome
-            ? 'top-11 bottom-24 sm:bottom-11'
+            ? [toolsSlot ? 'top-0' : 'top-11', 'bottom-24 sm:bottom-11']
             : 'inset-y-0',
         )}
       >
@@ -437,7 +437,12 @@ const MIN_SPLIT = 20;
 const clampSplit = (percent: number) =>
   Math.round(Math.min(100 - MIN_SPLIT, Math.max(MIN_SPLIT, percent)));
 
-const BooksGrid: React.FC<BooksGridProps> = ({ bookKeys, onCloseBook, onGoToLibrary }) => {
+const BooksGrid: React.FC<BooksGridProps> = ({
+  bookKeys,
+  toolsSlot = null,
+  onCloseBook,
+  onGoToLibrary,
+}) => {
   const _ = useTranslation();
   const { appService } = useEnv();
   // Per-field selectors — see store/readerProgressStore.ts header. The grid
@@ -610,6 +615,8 @@ const BooksGrid: React.FC<BooksGridProps> = ({ bookKeys, onCloseBook, onGoToLibr
         <BookCell
           key={bookKey}
           bookKey={bookKey}
+          // Books side by side each keep their own bar.
+          toolsSlot={bookKeys.length === 1 ? toolsSlot : null}
           gridInsets={perBookGridInsets[index]!}
           chromeInsets={perBookChromeInsets[index]!}
           spansWidth={cellSpansWidth(index, bookKeys.length, aspectRatio)}

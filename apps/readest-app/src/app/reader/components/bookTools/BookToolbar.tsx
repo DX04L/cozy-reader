@@ -90,7 +90,7 @@ const BookToolbar: React.FC<{
         toggleButton={
           <span className='flex items-center gap-1 text-sm'>
             <Icon size={iconSize} />
-            <span className='hidden sm:inline'>{_(provider.label)}</span>
+            <span className='hidden whitespace-nowrap sm:inline'>{_(provider.label)}</span>
           </span>
         }
         onToggle={onToggle}
