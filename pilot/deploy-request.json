@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "391665d24ef3a8125a040def7f97b509fbfb1c1e",
+  "source": "f7f11b3995f7afc83521da4fa4ec33e910520e28",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-26 Offer only Google Drive for now."
+  "requested": "2026-12-26 Show the phone reader bars on a pinch and stop page turns freezing."
 }
