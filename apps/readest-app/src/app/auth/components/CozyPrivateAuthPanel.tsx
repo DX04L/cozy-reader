@@ -18,24 +18,15 @@ import {
   type CozySignInError,
 } from '@/services/cozyAccount';
 import { cozyFirebase } from '@/services/cozyFirebase';
+import { handoverPage, takeEntryToken } from '@/services/cozyHost';
 import { enterProfile, isNewProfile, pageProfileId } from '@/services/cozyProfile';
 import { clearCozyDriveGrants, isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
 import CozyDriveChooser from './CozyDriveChooser';
 
 // A fixed list, so a crafted sign-in link cannot send anyone to another site.
 const RETURN_PAGES = ['/library', '/admin'];
-// Pages of sites that link here with ?from=<name> and then hand over their login. This page has
-// to open first: a site installed as an app would show an address bar over ours in its window.
-const HANDOVER_PAGES: Record<string, string> = { lf: 'https://linfamily.pages.dev/cozy-auth/' };
 const query = (name: string) => new URLSearchParams(window.location.search).get(name);
-const handoverPage = () => HANDOVER_PAGES[query('from') ?? ''];
 const returnPath = () => RETURN_PAGES.find((page) => page === query('redirect')) ?? '/library';
-
-/** The login a trusted site handed to our server for this browser (api/cozy/entry). */
-const takeEntryToken = async () => {
-  const response = await fetch('/api/cozy/entry', { method: 'PUT' });
-  return ((await response.json()) as { token: string | null }).token;
-};
 
 // Starter books come back by themselves; the Bible counts once it has been read.
 const isOwnBook = (book: Book) =>
@@ -85,7 +76,7 @@ export default function CozyPrivateAuthPanel() {
   useEffect(() => {
     if (!enabled || started.current) return;
     started.current = true;
-    const handover = handoverPage();
+    const handover = handoverPage(query('from'));
     if (handover) {
       window.location.replace(handover);
       return;
@@ -100,7 +91,7 @@ export default function CozyPrivateAuthPanel() {
     cozyFirebase()
       .then(async ({ auth }) => {
         await auth.authStateReady();
-        const token = query('entry') === 'ready' ? await takeEntryToken() : null;
+        const token = query('entry') === 'ready' ? takeEntryToken() : null;
         if (token) await arrive(() => signInToCozyWithToken(token));
         else if (query('entry') && auth.currentUser) return window.location.assign(returnPath());
         setLoaded(true);
@@ -115,6 +106,13 @@ export default function CozyPrivateAuthPanel() {
     closed: _('Sign-in is currently closed.'),
     failed: _('Sign-in failed. Please try again.'),
   };
+  // Why a trusted site's login did not get here (api/cozy/entry and the site's own page).
+  const entryProblems: Record<string, string> = {
+    absent: _('You are not signed in to LinFamily in this browser. Please sign in here.'),
+    setup: _('LinFamily is not on the list of trusted sites yet. An administrator can add it.'),
+    refused: _('The LinFamily login was not accepted. Please sign in here.'),
+  };
+  const entryProblem = !account && !error && !busy && entryProblems[query('entry') ?? ''];
   const signOut = async () => {
     try {
       await signOutOfCozy();
@@ -202,6 +200,7 @@ export default function CozyPrivateAuthPanel() {
             {_('Private sign-in is not configured. You can continue reading on this device.')}
           </p>
         )}
+        {entryProblem && <p role='status'>{entryProblem}</p>}
         {error && <p role='alert'>{messages[error]}</p>}
       </div>
     </div>

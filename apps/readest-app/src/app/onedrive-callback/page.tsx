@@ -17,14 +17,17 @@ import {
   saveWebOneDriveToken,
 } from '@/services/sync/providers/onedrive/webAuthCodeFlow';
 import { recordCozyDrive } from '@/services/cozyAccount';
+import { framePageForState } from '@/services/cozyHost';
 import { isCozyPrivateMode } from '@/services/cozyPrivacy';
 import { pageProfileId } from '@/services/cozyProfile';
-import { saveOneDriveGrant } from '@/services/sync/providers/cozy/cozyDrive';
+import { isCozyDriveReady, saveOneDriveGrant } from '@/services/sync/providers/cozy/cozyDrive';
 import { takeOneDriveTokens } from '@/services/sync/providers/cozy/cozyOneDrive';
 import { persistCloudProviderEnabled } from '@/components/settings/integrations/cloudSync';
 
 /** Cozy Reader: keeps the books of the signed-in account in the OneDrive just chosen. */
 const connectCozyOneDrive = async () => {
+  const framePage = framePageForState(new URLSearchParams(window.location.search).get('state'));
+  if (framePage) return window.location.replace(framePage);
   const returnPath = consumeReturnPath();
   try {
     const uid = pageProfileId();
@@ -37,6 +40,9 @@ const connectCozyOneDrive = async () => {
     saveOneDriveGrant(uid, tokens, owner ?? undefined);
     window.location.replace(returnPath);
   } catch (error) {
+    // This page was loaded again after it had done its work, such as by reloading the framing site.
+    if ((error as Error).message === 'state mismatch' && isCozyDriveReady('onedrive'))
+      return window.location.replace('/library');
     console.warn('[cozy] OneDrive connection failed', error);
     const problem = (error as Error).message === 'cancelled' ? 'cancelled' : 'failed';
     window.location.replace(

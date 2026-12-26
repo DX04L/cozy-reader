@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "02833f18ce782edb62b801b854952e1466741e3e",
+  "source": "8d649460a49492f28611f5ef9efe8163e64b5339",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-26 Turn on OneDrive with Cozy Reader's own Microsoft app registration."
+  "requested": "2026-12-26 Open inside LinFamily with its login, and accept a returning LinFamily login every time."
 }

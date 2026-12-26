@@ -50,12 +50,15 @@ export const oneDriveWebRedirectUri = (): string =>
 export const beginWebOneDriveRedirect = async ({
   clientId,
   returnPath,
+  framedBy,
 }: {
   clientId: string;
   returnPath: string;
+  /** Cozy Reader: the site whose frame we are in. Microsoft then opens in the whole window. */
+  framedBy?: string | null;
 }): Promise<void> => {
   const { verifier, challenge } = await createPkcePair();
-  const state = crypto.randomUUID();
+  const state = crypto.randomUUID() + (framedBy ? `.${framedBy}` : '');
   window.sessionStorage.setItem(VERIFIER_KEY, verifier);
   window.sessionStorage.setItem(STATE_KEY, state);
   window.sessionStorage.setItem(RETURN_KEY, returnPath);
@@ -68,7 +71,9 @@ export const beginWebOneDriveRedirect = async ({
     authEndpoint: MICROSOFT_AUTH_ENDPOINT,
     extraParams: { prompt: 'select_account' },
   });
-  window.location.assign(url);
+  // Another site's window lets us set its address, but not call assign().
+  if (framedBy) window.top!.location.href = url;
+  else window.location.assign(url);
   return new Promise<void>(() => {});
 };
 

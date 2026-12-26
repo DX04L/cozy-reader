@@ -16,6 +16,9 @@ Cozy Reader signs people in with Google through its own Firebase project.
   redirect URI and no client secret. Its public Application (client) ID goes in
   `NEXT_PUBLIC_MICROSOFT_CLIENT_ID` in the same workflow; while that is empty, OneDrive is shown as
   coming soon. The app sees only its own folder, `Apps/Cozy Reader`.
+- LinFamily can show Cozy Reader in its own frame (`src/services/cozyHost.ts`). Browsers keep that
+  copy's storage apart from the direct site, so it signs in and connects its drive separately;
+  Brave empties it when LinFamily is closed.
 - Logins from trusted sites need the Worker secret `COZY_FIREBASE_SERVICE_ACCOUNT` (the whole JSON
   key of the Firebase Admin service account). Without it those logins are refused and people sign in
   with Google as usual. Never commit it.
