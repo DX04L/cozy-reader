@@ -1,26 +1,39 @@
 import clsx from 'clsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RiGoogleLine, RiMicrosoftLine } from 'react-icons/ri';
 import { useTranslation } from '@/hooks/useTranslation';
-import { connectCozyDrive, type CozyDriveError } from '@/services/cozyAccount';
+import { connectCozyDrive, currentCozyAccount, type CozyDriveError } from '@/services/cozyAccount';
+import {
+  beginDriveConnect,
+  forgetKeptDrive,
+  isCozyDriveKind,
+  keepableCozyDrives,
+} from '@/services/cozyDriveConnect';
 import {
   activeCozyDrive,
   COZY_DRIVES,
   cozyDriveOwner,
+  dropGrant,
   isCozyDriveReady,
+  isDriveKept,
   type CozyDriveKind,
 } from '@/services/sync/providers/cozy/cozyDrive';
 import { framingSite } from '@/services/cozyHost';
 import { cozyMicrosoftClientId } from '@/services/sync/providers/cozy/cozyOneDrive';
 import { beginWebOneDriveRedirect } from '@/services/sync/providers/onedrive/webAuthCodeFlow';
 
-type Problem = { drive: CozyDriveKind; reason: CozyDriveError };
+type Problem = { drive: CozyDriveKind; reason: CozyDriveError | 'disconnect' };
+const REASONS = ['cancelled', 'mismatch', 'refused'] as const;
 
 const ICONS = { gdrive: RiGoogleLine, onedrive: RiMicrosoftLine };
 
-/** Microsoft returns through its own page, which reports a problem in the address. */
+/** Google and Microsoft return through a page of ours, which reports a problem in the address. */
 const returnedProblem = (): Problem | null => {
-  const reason = new URLSearchParams(window.location.search).get('onedrive');
+  const params = new URLSearchParams(window.location.search);
+  const drive = params.get('drive');
+  if (isCozyDriveKind(drive))
+    return { drive, reason: REASONS.find((name) => name === params.get('problem')) ?? 'failed' };
+  const reason = params.get('onedrive');
   return reason ? { drive: 'onedrive', reason: reason === 'cancelled' ? reason : 'failed' } : null;
 };
 
@@ -37,6 +50,11 @@ export default function CozyDriveChooser({
   const [problem, setProblem] = useState(returnedProblem);
   const clientId = cozyMicrosoftClientId();
   const active = activeCozyDrive();
+  // The drives the server can keep connected for every browser; undefined until it has answered.
+  const [keepable, setKeepable] = useState<CozyDriveKind[]>();
+  useEffect(() => {
+    keepableCozyDrives().then(setKeepable, () => setKeepable([]));
+  }, []);
 
   const messageOf = ({ drive, reason }: Problem) =>
     ({
@@ -44,12 +62,22 @@ export default function CozyDriveChooser({
       mismatch: _('Please choose the same Google account you signed in with.'),
       refused: _('Google Drive access was not granted. Please tick the Google Drive box.'),
       failed: _('Could not connect {{drive}}. Please try again.', { drive: COZY_DRIVES[drive] }),
+      disconnect: _('Could not disconnect {{drive}}. Please try again.', {
+        drive: COZY_DRIVES[drive],
+      }),
     })[reason];
 
   const connect = async (drive: CozyDriveKind) => {
     setBusy(true);
     setProblem(null);
     try {
+      // Leaves this page; /drive-callback goes on.
+      if (keepable?.includes(drive))
+        await beginDriveConnect(drive, {
+          returnPath,
+          email: currentCozyAccount()?.email ?? '',
+          framedBy: framingSite(),
+        });
       // Leaves this page; /onedrive-callback goes on.
       if (drive === 'onedrive')
         await beginWebOneDriveRedirect({
@@ -62,6 +90,19 @@ export default function CozyDriveChooser({
     } catch (error) {
       const reason = (error as Error).message as CozyDriveError;
       setProblem({ drive, reason: drive === 'onedrive' ? 'failed' : reason });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disconnect = async (drive: CozyDriveKind) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await forgetKeptDrive(drive);
+      dropGrant(drive);
+    } catch {
+      setProblem({ drive, reason: 'disconnect' });
     } finally {
       setBusy(false);
     }
@@ -96,7 +137,7 @@ export default function CozyDriveChooser({
               // In use, not unavailable.
               isActive && 'disabled:!border-base-content disabled:!text-base-content',
             )}
-            disabled={busy || isActive || (drive === 'onedrive' && !clientId)}
+            disabled={busy || !keepable || isActive || (drive === 'onedrive' && !clientId)}
             onClick={() => connect(drive)}
           >
             <span className='flex min-w-0 items-center gap-2 text-start'>
@@ -111,10 +152,25 @@ export default function CozyDriveChooser({
         );
       })}
       <p className='text-base-content/70 text-sm'>
-        {_(
-          'New books go to the drive you connect last; earlier ones stay where they are. Google allows a web page about one hour at a time and Microsoft about a day. After that, connect again; anything waiting is sent then.',
-        )}
+        {keepable?.length === Object.keys(COZY_DRIVES).length
+          ? _(
+              'New books go to the drive you connect last; earlier ones stay where they are. You connect once, for every device. Cozy Reader keeps that access encrypted and can open only the files it saved itself.',
+            )
+          : _(
+              'New books go to the drive you connect last; earlier ones stay where they are. Google allows a web page about one hour at a time and Microsoft about a day. After that, connect again; anything waiting is sent then.',
+            )}
       </p>
+      {(Object.keys(COZY_DRIVES) as CozyDriveKind[]).filter(isDriveKept).map((drive) => (
+        <button
+          key={drive}
+          type='button'
+          className='link self-center text-sm'
+          disabled={busy}
+          onClick={() => disconnect(drive)}
+        >
+          {_('Disconnect {{drive}}', { drive: COZY_DRIVES[drive] })}
+        </button>
+      ))}
       {problem && <p role='alert'>{messageOf(problem)}</p>}
     </section>
   );

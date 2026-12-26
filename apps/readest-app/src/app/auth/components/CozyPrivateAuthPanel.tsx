@@ -22,7 +22,7 @@ import { handoverPage, isFramed, takeEntryToken } from '@/services/cozyHost';
 import { enterProfile, isNewProfile, pageProfileId } from '@/services/cozyProfile';
 import { carryVerse } from '@/services/cozyVerseWait';
 import { endCozySession } from '@/services/cozySession';
-import { isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
+import { isCozyDriveReady, restoreKeptDrives } from '@/services/sync/providers/cozy/cozyDrive';
 import CozyDriveChooser from './CozyDriveChooser';
 
 // A fixed list, so a crafted sign-in link cannot send anyone to another site.
@@ -52,13 +52,16 @@ export default function CozyPrivateAuthPanel() {
   const started = useRef(false);
 
   // A full load, so the next page shows this account's own data and is isolated again.
-  const enter = (signedIn: CozyAccount, adopt: boolean) => {
+  const enter = async (signedIn: CozyAccount, adopt: boolean) => {
     setPassing(true);
+    // Drives connected once stay connected, whichever browser this is.
+    const kept = await restoreKeptDrives(signedIn.uid).catch(() => false);
     carryVerse();
     const switched = enterProfile(signedIn.uid, { adopt });
     // Someone coming from a trusted site wants to read, not to answer the drive question again.
     const driveAnswered = signedIn.drive && query('entry');
-    if (driveAnswered || (!switched && isCozyDriveReady())) window.location.assign(returnPath());
+    if (kept || driveAnswered || (!switched && isCozyDriveReady()))
+      window.location.assign(returnPath());
     else window.location.assign(`/auth?${new URLSearchParams({ redirect: returnPath() })}`);
   };
   const arrive = async (open: () => Promise<CozyAccount>) => {

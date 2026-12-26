@@ -16,8 +16,17 @@ Cozy Reader signs people in with Google through its own Firebase project.
   redirect URI and no client secret. Its public Application (client) ID goes in
   `NEXT_PUBLIC_MICROSOFT_CLIENT_ID` in the same workflow; while that is empty, OneDrive is shown as
   coming soon. The app sees only its own folder, `Apps/Cozy Reader`.
+- With the two Worker secrets below, a drive is connected once per account, for every browser
+  (`src/services/cozyDriveVault.ts`). The lasting access is kept encrypted in `driveGrants/{uid}`,
+  which no rule opens; browsers get access for about an hour at a time, and none while the account
+  is blocked. A drive whose secret is missing is connected per browser, as described above. Both
+  need `https://<this site>/drive-callback` as a redirect URI:
+  - `COZY_GOOGLE_CLIENT_SECRET`: of the web client in `NEXT_PUBLIC_COZY_GOOGLE_CLIENT_ID`.
+  - `COZY_MICROSOFT_CLIENT_SECRET`: of the Microsoft app above. The redirect URI goes under its
+    "Web" platform. The secret expires after two years at most; people connect again once when
+    either secret is replaced.
 - LinFamily can show Cozy Reader in its own frame (`src/services/cozyHost.ts`). Browsers keep that
-  copy's storage apart from the direct site, so it signs in and connects its drive separately;
+  copy's storage apart from the direct site, so it signs in separately;
   Brave empties it when LinFamily is closed.
 - Signing out of LinFamily also ends that copy's login: LinFamily loads `/clc-logout` in a hidden
   frame. The direct site's login stays, because LinFamily cannot reach it.
@@ -30,7 +39,7 @@ Cozy Reader signs people in with Google through its own Firebase project.
 Data: `users/{uid}` (email, name, role, active, sign-in times, drive) with the account's library in
 `files`, `folders`, `trash` and `notes` below it; `config/access` (`signInOpen`; sign-in is open when
 the document is missing); `trustedSites` and its log `trustedSiteLog`; `siteEntries` (server only:
-the last login used from each site, so none works twice).
+the last login used from each site, so none works twice); `driveGrants` (server only).
 
 Test the rules, with Java 21, in an empty folder that holds a copy of this one:
 

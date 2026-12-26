@@ -24,6 +24,8 @@ jobs:
       # Application (client) ID of Cozy Reader's Microsoft app; public. While empty, OneDrive is
       # shown as coming soon.
       NEXT_PUBLIC_MICROSOFT_CLIENT_ID: 'fd6b708f-4b47-410d-aaa3-5625650ab1ca'
+      # The web client Firebase made for Google sign-in; public. Used to connect Google Drive.
+      NEXT_PUBLIC_COZY_GOOGLE_CLIENT_ID: '915874071477-oujamh9as2navrt1ubu90odrkmcuue4d.apps.googleusercontent.com'
       NEXT_PUBLIC_SOURCE_URL: https://github.com/${{ github.repository }}/tree/${{ github.sha }}
       NEXT_PUBLIC_SUPABASE_URL: https://pilot-auth.invalid
       NEXT_PUBLIC_SUPABASE_ANON_KEY: pilot-local-placeholder-not-a-secret

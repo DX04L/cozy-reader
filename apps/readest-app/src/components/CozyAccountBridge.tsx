@@ -5,7 +5,7 @@ import { useCozyAccount } from '@/hooks/useCozyAccount';
 import { enterProfile, onProfileSwitchedElsewhere, pageProfileId } from '@/services/cozyProfile';
 import { persistCloudProviderEnabled } from '@/services/sync/cloudSyncActivation';
 import { catchUpCozyDrive } from '@/services/sync/providers/cozy/CozyProvider';
-import { isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
+import { isCozyDriveReady, restoreKeptDrives } from '@/services/sync/providers/cozy/cozyDrive';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -48,7 +48,11 @@ export default function CozyAccountBridge() {
 
   useEffect(() => {
     if (!uid || uid !== pageProfileId()) return;
-    catchUpCozyDrive().catch((error) => console.warn('[cozy] drive catch-up failed', error));
+    // Connected in another browser since the last visit here.
+    const restored = isCozyDriveReady() ? Promise.resolve(true) : restoreKeptDrives(uid);
+    restored
+      .then(catchUpCozyDrive)
+      .catch((error) => console.warn('[cozy] drive catch-up failed', error));
   }, [uid]);
 
   useEffect(() => {

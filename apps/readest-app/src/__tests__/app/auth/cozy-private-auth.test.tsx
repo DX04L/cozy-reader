@@ -16,6 +16,7 @@ const signIn = vi.hoisted(() => ({
   books: [] as object[],
   currentUser: null as object | null,
   framed: false,
+  kept: false,
   signOut: vi.fn(async () => {}),
   withToken: vi.fn(async (_: string) => ({
     uid: 'ann',
@@ -31,6 +32,7 @@ const profile = vi.hoisted(() => ({
 vi.mock('@/services/cozyProfile', () => profile);
 vi.mock('@/services/sync/providers/cozy/cozyDrive', () => ({
   isCozyDriveReady: () => false,
+  restoreKeptDrives: async () => signIn.kept,
   clearCozyDriveGrants: () => {},
 }));
 vi.mock('@/app/auth/components/CozyDriveChooser', () => ({ default: () => null }));
@@ -67,6 +69,7 @@ afterEach(() => {
   signIn.books = [];
   signIn.currentUser = null;
   signIn.framed = false;
+  signIn.kept = false;
   signIn.signOut.mockClear();
   profile.enterProfile.mockClear();
   vi.restoreAllMocks();
@@ -106,7 +109,17 @@ test.each([
   const answer = await screen.findByRole('button', { name: choice });
   expect(profile.enterProfile).not.toHaveBeenCalled();
   fireEvent.click(answer);
-  expect(profile.enterProfile).toHaveBeenCalledWith('ann', { adopt });
+  await waitFor(() => expect(profile.enterProfile).toHaveBeenCalledWith('ann', { adopt }));
+});
+
+test('with a drive kept by the server, sign-in goes straight to the library', async () => {
+  signIn.enabled = true;
+  signIn.kept = true;
+  window.history.replaceState(null, '', '/auth');
+  const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+  render(<CozyPrivateAuthPanel />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in with Google' }));
+  await waitFor(() => expect(assign).toHaveBeenCalledWith('/library'));
 });
 
 test('a login handed over by a trusted site opens the library without a click', async () => {
