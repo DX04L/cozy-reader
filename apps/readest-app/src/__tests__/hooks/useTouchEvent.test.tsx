@@ -67,10 +67,10 @@ const directTouchEvent = (touches: Touch[], timeStamp = 0, changedTouches: Touch
 
 type Handlers = ReturnType<typeof useTouchEvent>;
 
-const renderTouchHook = () => {
+const renderTouchHook = (pinchShowsBars?: boolean) => {
   const ref: { current: Handlers | null } = { current: null };
   function Wrapper() {
-    ref.current = useTouchEvent('book-1');
+    ref.current = useTouchEvent('book-1', pinchShowsBars);
     return null;
   }
   render(<Wrapper />);
@@ -987,5 +987,72 @@ describe('useTouchEvent swipe-up bar toggle on vertical writing', () => {
     h.current.onTouchMove(touchEvent([touch(100, 505)], 50));
 
     expect(mocks.setHoveredBookKey).toHaveBeenCalledWith(null);
+  });
+});
+
+describe('useTouchEvent pinch shows the bars on phones', () => {
+  const pinchZoom = vi.fn();
+  const pinchEnd = vi.fn();
+
+  beforeEach(() => {
+    mocks.hoveredBookKey = null;
+    mocks.getBookData.mockReturnValue({ isFixedLayout: false });
+    mocks.getViewSettings.mockReturnValue({ zoomLevel: 100, scrolled: false, vertical: false });
+    mocks.getView.mockReturnValue({ renderer: { pinchZoom, pinchEnd } });
+  });
+
+  afterEach(() => {
+    cancelLayeredTurnTouch('book-1');
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  const gesture = (h: { current: Handlers }, from: Touch[], to: Touch[]) => {
+    h.current.onTouchStart(touchEvent([from[0]!], 0));
+    h.current.onTouchStart(touchEvent(from, 8));
+    h.current.onTouchMove(touchEvent(to, 16));
+    h.current.onTouchEnd(touchEvent([to[0]!], 32, [to[1]!]));
+    h.current.onTouchEnd(touchEvent([], 40, [to[0]!]));
+  };
+  const apart = [touch(100, 300), touch(300, 300)];
+  const together = [touch(150, 300), touch(250, 300)];
+
+  test('pinching in shows the bars', () => {
+    gesture(renderTouchHook(true), apart, together);
+    expect(mocks.setHoveredBookKey).toHaveBeenCalledExactlyOnceWith('book-1');
+  });
+
+  test('spreading or sliding two fingers does not', () => {
+    const h = renderTouchHook(true);
+    gesture(h, together, apart);
+    gesture(h, apart, [touch(105, 200), touch(275, 200)]);
+    expect(mocks.setHoveredBookKey).not.toHaveBeenCalled();
+  });
+
+  test('a swipe up does not', () => {
+    const h = renderTouchHook(true);
+    h.current.onTouchStart(touchEvent([touch(200, 400)], 0));
+    h.current.onTouchMove(touchEvent([touch(200, 300)], 16));
+    h.current.onTouchEnd(touchEvent([], 32, [touch(200, 300)]));
+    expect(mocks.setHoveredBookKey).not.toHaveBeenCalledWith('book-1');
+  });
+
+  test('a computer keeps ignoring the pinch in a reflowable book', () => {
+    gesture(renderTouchHook(), apart, together);
+    expect(mocks.setHoveredBookKey).not.toHaveBeenCalled();
+  });
+
+  test('on a PDF it shows the bars at 100% and zooms out a zoomed page', () => {
+    mocks.getBookData.mockReturnValue({ isFixedLayout: true });
+    gesture(renderTouchHook(true), apart, together);
+    expect(mocks.setHoveredBookKey).toHaveBeenCalledExactlyOnceWith('book-1');
+    expect(mocks.dispatch).not.toHaveBeenCalledWith('pinch-zoom', expect.anything());
+
+    cleanup();
+    vi.clearAllMocks();
+    mocks.getViewSettings.mockReturnValue({ zoomLevel: 200, scrolled: false, vertical: false });
+    gesture(renderTouchHook(true), apart, together);
+    expect(mocks.setHoveredBookKey).not.toHaveBeenCalled();
+    expect(mocks.dispatch).toHaveBeenCalledWith('pinch-zoom', expect.anything());
   });
 });

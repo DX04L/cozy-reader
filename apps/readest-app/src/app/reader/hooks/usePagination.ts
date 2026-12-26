@@ -306,6 +306,8 @@ export const usePagination = (
   containerRef: React.RefObject<HTMLDivElement | null>,
 ) => {
   const { appService } = useEnv();
+  // On phones and tablets a two-finger pinch shows the bars (useTouchEvent).
+  const pinchShowsBars = !!appService?.isMobile;
   const getBookData = useBookDataStore((s) => s.getBookData);
   const { getViewSettings, getViewState } = useReaderStore();
   const { hoveredBookKey, setHoveredBookKey } = useReaderStore();
@@ -401,8 +403,9 @@ export const usePagination = (
                   );
                   return;
                 }
-                // toggle visibility of the header bar and the footer bar
-                setHoveredBookKey(hoveredBookKey ? null : bookKey);
+                // toggle visibility of the header bar and the footer bar; on a
+                // phone a tap only hides them
+                setHoveredBookKey(hoveredBookKey || pinchShowsBars ? null : bookKey);
                 return;
               }
 
@@ -518,7 +521,7 @@ export const usePagination = (
       if (!viewSettings || !viewRect) return;
       const { zoneStartX, zoneCenterX, zoneWidth } = getClickZone(clientX, viewRect, 1);
       if (viewSettings.disableClick || isCenterZone(clientX, zoneStartX, zoneWidth)) {
-        setHoveredBookKey(hoveredBookKey ? null : bookKey);
+        setHoveredBookKey(hoveredBookKey || pinchShowsBars ? null : bookKey);
         return;
       }
       if (hoveredBookKey) {

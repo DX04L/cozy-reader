@@ -96,7 +96,8 @@ const SectionInfo: React.FC<SectionInfoProps> = ({
 
   const handleSectionClick = () => {
     if (eventDispatcher.dispatchSync('iframe-single-click')) return;
-    setHoveredBookKey(bookKey);
+    // Phones and tablets show the bars on a pinch (useTouchEvent), not a tap.
+    if (!appService?.isMobile) setHoveredBookKey(bookKey);
   };
 
   return (

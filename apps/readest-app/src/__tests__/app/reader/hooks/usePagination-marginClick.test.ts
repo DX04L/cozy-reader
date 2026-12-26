@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   viewSettings: { scrolled: false } as Record<string, unknown>,
   bookData: {} as Record<string, unknown>,
   hoveredBookKey: null as string | null,
+  isMobile: false,
   setHoveredBookKey: vi.fn(),
 }));
 
@@ -19,7 +20,7 @@ vi.mock('@/services/environment', () => ({
   isTauriAppPlatform: () => false,
 }));
 vi.mock('@/context/EnvContext', () => ({
-  useEnv: () => ({ appService: { isMobileApp: false } }),
+  useEnv: () => ({ appService: { isMobileApp: false, isMobile: h.isMobile } }),
 }));
 vi.mock('@/store/readerStore', () => ({
   useReaderStore: Object.assign(
@@ -99,6 +100,7 @@ const consume = vi.fn(() => true);
 beforeEach(() => {
   h.viewSettings = { scrolled: false };
   h.hoveredBookKey = null;
+  h.isMobile = false;
   h.setHoveredBookKey.mockClear();
   consume.mockClear();
 });
@@ -140,6 +142,20 @@ describe('usePagination click zones outside the page iframes', () => {
     expect(h.setHoveredBookKey).toHaveBeenCalledWith(BOOK_KEY);
     expect(view.prev).not.toHaveBeenCalled();
     expect(view.next).not.toHaveBeenCalled();
+  });
+
+  test('on a phone a tap in the middle never shows the bars, only hides them', async () => {
+    h.isMobile = true;
+    const { view, click, tap } = setup();
+    await tap(500, 500);
+    await click(500);
+    expect(h.setHoveredBookKey).not.toHaveBeenCalledWith(BOOK_KEY);
+    expect(view.next).not.toHaveBeenCalled();
+
+    cleanup();
+    h.hoveredBookKey = BOOK_KEY;
+    await setup().tap(500, 500);
+    expect(h.setHoveredBookKey).toHaveBeenLastCalledWith(null);
   });
 
   test('the outer bands still turn the page', async () => {

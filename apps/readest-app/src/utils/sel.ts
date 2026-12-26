@@ -1248,28 +1248,51 @@ export const getRenderedRunsFromRange = (range: Range, excludeSelector?: string)
 
   const root = range.commonAncestorContainer;
   const rootElement = root.nodeType === Node.ELEMENT_NODE ? (root as Element) : root.parentElement;
+  if (range.collapsed) return runs;
   if (excludeSelector && rootElement?.closest(excludeSelector)) return runs;
   if (root.nodeType === Node.TEXT_NODE) {
     addText(root as Text);
     return runs;
   }
+  const isSkipped = (el: Element) =>
+    (!!excludeSelector && el.matches(excludeSelector)) ||
+    /^(rt|rp)$/i.test(el.tagName) ||
+    styleOf(el).display === 'none';
+  // Comparing a node with the range costs as much as the node's index among its
+  // siblings, so walk only from the range's start to the first node past its
+  // end. Testing every child of the common ancestor froze each page turn for
+  // half a second in a Bible book, whose verses are all children of <body>.
+  let past = false;
   const walker = doc.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode: (node) => {
-      if (!range.intersectsNode(node)) return NodeFilter.FILTER_REJECT;
-      if (node.nodeType === Node.ELEMENT_NODE) {
-        const el = node as Element;
-        if (
-          (excludeSelector && el.matches(excludeSelector)) ||
-          /^(rt|rp)$/i.test(el.tagName) ||
-          styleOf(el).display === 'none'
-        ) {
-          return NodeFilter.FILTER_REJECT;
-        }
+      if (range.comparePoint(node, 0) > 0) {
+        past = true;
+        return NodeFilter.FILTER_ACCEPT;
       }
-      return NodeFilter.FILTER_ACCEPT;
+      return node.nodeType === Node.ELEMENT_NODE && isSkipped(node as Element)
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT;
     },
   });
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+  const { startContainer, startOffset } = range;
+  const deepestLast = (node: Node) => {
+    while (node.lastChild) node = node.lastChild;
+    return node;
+  };
+  const start = startContainer.hasChildNodes()
+    ? startContainer.childNodes[startOffset]
+    : startContainer;
+  // The walker continues with the node after this one.
+  let before: Node = deepestLast(startContainer);
+  if (start)
+    before = start.previousSibling ? deepestLast(start.previousSibling) : start.parentNode!;
+  for (let node: Node | null = startContainer; node && node !== root; node = node.parentNode) {
+    if (node.nodeType === Node.ELEMENT_NODE && isSkipped(node as Element)) {
+      before = deepestLast(node);
+    }
+  }
+  walker.currentNode = before;
+  for (let node = walker.nextNode(); node && !past; node = walker.nextNode()) {
     if (node.nodeType === Node.TEXT_NODE) addText(node as Text);
     else if ((node as Element).tagName.toLowerCase() === 'br') {
       const last = runs.at(-1);
