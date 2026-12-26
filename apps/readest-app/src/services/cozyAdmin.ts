@@ -113,14 +113,14 @@ export function cozyAdminCategories(viewer: CozyAccount) {
     batch.set(store.doc(store.collection(db, 'trustedSiteLog')), { site: ref.id, change, at, by });
     await batch.commit();
   };
-  // Filled in for the first site, which is LF; every later one starts empty.
+  // Filled in while the list is empty, to put LF back after deleting it.
   const firstSite = ['LF', 'https://linfamily.pages.dev', 'linfamily-31cb6'];
   const sitesCategory = {
     id: 'sites',
     icon: '🔗',
     title: '跨站登入授權',
     type: 'list',
-    desc: '從這些網站打開 Cozy Reader 時，會直接帶入那邊的 Google 登入。沒有列出或已關閉的網站都會被拒絕；關閉後，從那裡帶進來的登入也會立刻失效。那邊的管理員權限不會帶過來。',
+    desc: '從這些網站打開 Cozy Reader 時，會直接帶入那邊的 Google 登入。LF 預設信任，第一次從 LF 進來時會自動列在這裡；其他網站要在這裡新增。沒有列出或已關閉的網站都會被拒絕；關閉後，從那裡帶進來的登入也會立刻失效。那邊的管理員權限不會帶過來。',
     itemName: '網站',
     toggleKey: 'enabled',
     schema: [

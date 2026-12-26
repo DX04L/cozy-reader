@@ -78,7 +78,8 @@ service cloud.firestore {
       }
     }
 
-    // Sites whose login is accepted (src/services/cozyEntry.ts). None until a Superuser adds one.
+    // Sites whose login is accepted (src/services/cozyEntry.ts). The server
+    // adds LF once; every other site is added by a Superuser.
     match /trustedSites/{id} {
       allow read, delete: if isSuper();
       allow create, update: if isSuper()

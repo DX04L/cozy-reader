@@ -3,6 +3,8 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { exchangeSiteLogin } from '@/services/cozyEntry';
 
 const SITE = 'https://site.example';
+const LF = 'https://linfamily.pages.dev';
+const LF_CLAIMS = { iss: 'https://securetoken.google.com/linfamily-31cb6', aud: 'linfamily-31cb6' };
 const CONFIG = { apiKey: 'k', authDomain: 'd', projectId: 'cozy-test', appId: 'a' };
 const RSA = {
   name: 'RSASSA-PKCS1-v1_5',
@@ -37,6 +39,7 @@ const siteToken = async (claims: object = {}, key = siteKeys.privateKey) => {
 let siteEnabled: boolean;
 let accounts: { localId: string; rawId: string; email: string }[];
 let entries: Map<string, string>;
+let added: Map<string, object>;
 const google = async (input: string | URL | Request, init?: RequestInit) => {
   const url = String(input);
   const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
@@ -57,6 +60,9 @@ const google = async (input: string | URL | Request, init?: RequestInit) => {
             enabled: { booleanValue: siteEnabled },
           },
         },
+        ...[...added].flatMap(([name, fields]) =>
+          name.includes('/trustedSites/') ? [{ name, fields }] : [],
+        ),
       ],
     });
   if (url.includes('/siteEntries/')) {
@@ -67,6 +73,15 @@ const google = async (input: string | URL | Request, init?: RequestInit) => {
       : new Response(null, { status: 404 });
   }
   if (url.endsWith('/documents:commit')) {
+    if (body.writes.length > 1) {
+      const names: string[] = body.writes.map((write: { update: { name: string } }) => {
+        expect(write).toMatchObject({ currentDocument: { exists: false } });
+        return write.update.name;
+      });
+      if (names.some((name) => added.has(name))) return new Response('{}', { status: 409 });
+      for (const { update } of body.writes) added.set(update.name, update.fields);
+      return Response.json({});
+    }
     const [{ update, currentDocument }] = body.writes;
     const id = update.name.split('/siteEntries/')[1];
     const met = entries.has(id)
@@ -97,6 +112,7 @@ beforeEach(async () => {
   siteEnabled = true;
   accounts = [];
   entries = new Map();
+  added = new Map();
   const pkcs8 = await crypto.subtle.exportKey('pkcs8', serverKeys.privateKey);
   vi.stubEnv('NEXT_PUBLIC_COZY_PRIVATE_MODE', 'true');
   vi.stubEnv('NEXT_PUBLIC_COZY_FIREBASE_CONFIG', JSON.stringify(CONFIG));
@@ -137,6 +153,21 @@ test('unknown and switched-off sites are refused', async () => {
   await expect(exchangeSiteLogin('null', await siteToken())).rejects.toThrow('site_not_trusted');
   siteEnabled = false;
   await expect(exchangeSiteLogin(SITE, await siteToken())).rejects.toThrow('site_not_trusted');
+});
+
+test('LF is trusted without being added, until a Superuser switches it off or deletes it', async () => {
+  const iat = Math.floor(Date.now() / 1000);
+  const enter = async (later: number) =>
+    exchangeSiteLogin(LF, await siteToken({ ...LF_CLAIMS, iat: iat + later }));
+  expect(payload(await enter(0))).toMatchObject({ claims: { site: 'lf' } });
+  await enter(1);
+  const root = 'projects/cozy-test/databases/(default)/documents';
+  const site = `${root}/trustedSites/lf`;
+  expect([...added.keys()]).toEqual([site, `${root}/trustedSiteLog/default-lf`]);
+  added.set(site, { ...added.get(site), enabled: { booleanValue: false } });
+  await expect(enter(2)).rejects.toThrow('site_not_trusted');
+  added.delete(site);
+  await expect(enter(3)).rejects.toThrow('site_not_trusted');
 });
 
 test.each([
