@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "3fc3d22982161d1da452cfd060c524fe17304832",
+  "source": "02833f18ce782edb62b801b854952e1466741e3e",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-25 Regroup the library menu, open from LinFamily without an address bar, and prepare OneDrive."
+  "requested": "2026-12-26 Turn on OneDrive with Cozy Reader's own Microsoft app registration."
 }

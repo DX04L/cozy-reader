@@ -23,7 +23,7 @@ jobs:
       NEXT_PUBLIC_COZY_FIREBASE_CONFIG: '{"apiKey":"AIzaSyCtxz8naEZ12i9f5rywJAiqO50JD2Ttzcc","authDomain":"cozy-reader-4a402.firebaseapp.com","projectId":"cozy-reader-4a402","storageBucket":"cozy-reader-4a402.firebasestorage.app","messagingSenderId":"915874071477","appId":"1:915874071477:web:f2fe536c375e8054448ffc"}'
       # Application (client) ID of Cozy Reader's Microsoft app; public. While empty, OneDrive is
       # shown as coming soon.
-      NEXT_PUBLIC_MICROSOFT_CLIENT_ID: ''
+      NEXT_PUBLIC_MICROSOFT_CLIENT_ID: 'fd6b708f-4b47-410d-aaa3-5625650ab1ca'
       NEXT_PUBLIC_SOURCE_URL: https://github.com/${{ github.repository }}/tree/${{ github.sha }}
       NEXT_PUBLIC_SUPABASE_URL: https://pilot-auth.invalid
       NEXT_PUBLIC_SUPABASE_ANON_KEY: pilot-local-placeholder-not-a-secret
