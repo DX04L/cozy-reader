@@ -1,8 +1,9 @@
 import clsx from 'clsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { PiScribbleLoop } from 'react-icons/pi';
 import { VscLibrary } from 'react-icons/vsc';
-import { LuArrowLeft, LuMaximize, LuSearch, LuType } from 'react-icons/lu';
+import { LuArrowLeft, LuMaximize, LuSearch, LuTextSearch, LuType } from 'react-icons/lu';
 import { isWebAppPlatform } from '@/services/environment';
 import { canToggleFullScreen, toggleFullScreen } from '@/utils/window';
 import { MdOutlineMenu } from 'react-icons/md';
@@ -48,6 +49,8 @@ import ReaderAssistantPanel from './ReaderAssistantPanel';
 import SyncInfoDialog from './SyncInfoDialog';
 
 interface HeaderBarProps {
+  /** Where the app header takes this book's tools. The bar then has no logo or title of its own. */
+  toolsSlot?: HTMLElement | null;
   bookKey: string;
   bookTitle: string;
   isTopLeft: boolean;
@@ -61,6 +64,7 @@ interface HeaderBarProps {
 }
 
 const HeaderBar: React.FC<HeaderBarProps> = ({
+  toolsSlot,
   bookKey,
   bookTitle,
   isTopLeft,
@@ -199,6 +203,284 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const windowButtonVisible =
     appService?.hasWindowBar && !isTrafficLightVisible && !trafficLightInHeader;
 
+  const header = (
+    <div
+      ref={headerRef}
+      role='banner'
+      aria-label={_('Header Bar')}
+      className={clsx(
+        'header-bar flex items-center',
+        toolsSlot ? 'min-w-0' : 'bg-base-100 absolute top-0 w-full',
+        phoneHeader ? 'h-[88px] flex-wrap content-start' : 'h-11',
+        // The desktop wrapper has no z-index, so at z-10 the open menu ties
+        // with the page chrome rendered later (the footer's tap strip) and
+        // loses where they overlap (#7966).
+        isDropdownOpen ? 'z-20' : 'z-10',
+        !toolsSlot &&
+          'shadow-xs eink:border-b eink:border-base-content transition-[opacity,margin-top] duration-300',
+        // The traffic lights sit on the left: the header's start, or its end
+        // in an RTL UI.
+        trafficLightInHeader && !uiRtl ? 'pl-20' : isSideBarVisible ? 'ps-4' : 'ps-4 sm:ps-1.5',
+        trafficLightInHeader && uiRtl ? 'pl-20' : 'pe-4',
+        appService?.hasRoundedWindow &&
+          (uiRtl ? 'rounded-window-top-left' : 'rounded-window-top-right'),
+        !isSideBarVisible &&
+          appService?.hasRoundedWindow &&
+          (uiRtl ? 'rounded-window-top-right' : 'rounded-window-top-left'),
+        isHoveredAnim && 'hover-bar-anim',
+        isWeb && (toolsSlot ? 'px-0!' : 'px-2 sm:px-3'),
+        isHeaderVisible ? 'pointer-events-auto visible' : 'pointer-events-none opacity-0',
+        isDropdownOpen && 'header-bar-pinned',
+      )}
+      style={{
+        marginTop: systemUIVisible
+          ? `${Math.max(insets.top, statusBarHeight)}px`
+          : `${insets.top}px`,
+        // iPhone Duo's status-bar strip reports as a large left/right inset
+        // (#6307); clear it without losing the header's own ps-4/pr-4 padding.
+        ...getHorizontalInsetStyle(insets, isIPhoneDuo, 16),
+      }}
+      onFocus={() => !appService?.isMobile && !isWindowFocusRestore() && setHoveredBookKey(bookKey)}
+      onMouseLeave={(e) => {
+        if (!appService?.isMobile && isMouseOutsideHeader(e.clientX, e.clientY)) {
+          setHoveredBookKey('');
+        }
+      }}
+    >
+      {isWeb && !toolsSlot && (
+        <div
+          className={clsx(
+            'flex h-11 min-w-0 items-center gap-2',
+            phoneHeader ? 'w-full' : 'flex-1',
+          )}
+        >
+          <button
+            type='button'
+            title={_('Go to Library')}
+            aria-label={_('Go to Library')}
+            className='btn btn-ghost exclude-title-bar-mousedown h-10 min-h-10 w-10 shrink-0 p-0'
+            onClick={onGoToLibrary}
+          >
+            {phoneHeader ? (
+              <LuArrowLeft size={22} />
+            ) : (
+              <BrandLogo alt='Cozy Reader' width={30} height={30} unoptimized />
+            )}
+          </button>
+          <div
+            role='contentinfo'
+            aria-label={_('Title') + ' - ' + bookTitle}
+            title={bookTitle}
+            className='header-title min-w-0 truncate text-start text-sm font-semibold'
+            {...getBookDataAttributes(bookTitle, bookData?.book?.metadata)}
+          >
+            {bookTitle}
+          </div>
+        </div>
+      )}
+      <div
+        className={clsx(
+          'header-tools-start sidebar-bookmark-toggler z-20 flex h-11 min-w-0 items-center pe-2 max-[350px]:gap-x-2',
+          toolsSlot ? 'gap-x-2' : 'gap-x-4',
+          !toolsSlot && 'bg-base-100',
+          phoneHeader && 'flex-1 gap-x-1 pe-1',
+        )}
+      >
+        {/* h-full so this scroller spans the whole bar: `overflow-x-auto`
+              also clips vertically, and shrink-wrapped to the 32px icons it
+              cut the buttons' touch halos back down to 32px (#5401). */}
+        {/* no-scrollbar: the overlay scrollbar of `overflow-x-auto` owns a
+              hit-test strip at the scroller's bottom edge on Android, which
+              cut the touch halos short of the 44px target (#5401) —
+              `scrollbar-width: none` alone does not remove that strip.
+              px-1.5 reserves the 6px each 44px halo extends past its 32px
+              button, so the halos do not create a draggable scroll range. */}
+        <div
+          className={clsx(
+            'no-scrollbar flex h-full min-w-0 items-center overflow-x-auto px-1.5 max-[350px]:gap-x-2',
+            toolsSlot ? 'gap-x-3' : 'gap-x-4',
+          )}
+        >
+          {/* Tablets keep the toggle top-left in every orientation, where
+                it sits on desktop, so it is not mistaken for Go to Library
+                (#7292). Phones are hidden by `sm:`; iPhone Duo keeps the
+                phone bars, whose TOC tab opens this sidebar (#5634). */}
+          {!isSideBarVisible && !(forceMobileLayout && isIPhoneDuo) && (
+            <div className='hidden sm:flex'>
+              <SidebarToggler bookKey={bookKey} />
+            </div>
+          )}
+          {!isWeb && (
+            <button
+              title={_('Go to Library')}
+              className='btn btn-ghost hidden h-8 min-h-8 w-8 p-0 sm:flex'
+              onClick={onGoToLibrary}
+            >
+              <VscLibrary size={iconSize18} className='fill-base-content' />
+            </button>
+          )}
+          <BookmarkToggler bookKey={bookKey} />
+          <DuoBookModeToggler bookKey={bookKey} />
+          {/* Last in the scroller, so it sits beside the Quick Action
+                button: the two instant tools stay together (#8044). */}
+          {!isWeb && (
+            <Button
+              icon={<PiScribbleLoop size={iconSize18} />}
+              label={_('Instant {{action}}', { action: _('Draw') })}
+              onClick={() => eventDispatcher.dispatch('handwriting', { action: 'toggle', bookKey })}
+            />
+          )}
+        </div>
+        {/* Outside the scroller above, which would clip its menu. */}
+        <BookToolbar bookKey={bookKey} onToggle={handleToggleDropdown} />
+        {enableAnnotationQuickActions && (
+          <Dropdown
+            label={
+              annotationQuickAction
+                ? _('Disable Quick Action')
+                : _('Enable Quick Action on Selection')
+            }
+            className='exclude-title-bar-mousedown dropdown-bottom dropdown-center'
+            menuClassName='relative!'
+            buttonClassName={clsx(
+              'btn btn-ghost h-8 min-h-8 w-8 p-0',
+              viewSettings?.annotationQuickAction && 'bg-base-300/50',
+            )}
+            toggleButton={
+              annotationQuickAction === 'highlight' || annotationQuickAction === null ? (
+                <HighlighterIcon
+                  size={iconSize18}
+                  tipColor={annotationQuickAction === null ? '#8F8F8F' : highlightHexColor}
+                  tipStyle={{
+                    opacity: annotationQuickAction === null ? 0.5 : 0.8,
+                    mixBlendMode: isDarkMode ? 'screen' : 'multiply',
+                  }}
+                />
+              ) : (
+                <AnnotationToolQuickActionIcon size={iconSize18} />
+              )
+            }
+            onToggle={handleToggleDropdown}
+          >
+            <QuickActionMenu
+              bookKey={bookKey}
+              selectedAction={viewSettings.annotationQuickAction}
+              onActionSelect={handleAnnotationQuickActionSelect}
+            />
+          </Dropdown>
+        )}
+      </div>
+
+      {!isWeb && (
+        <div
+          role='contentinfo'
+          aria-label={_('Title') + ' - ' + bookTitle}
+          className={clsx(
+            'header-title z-15 bg-base-100 pointer-events-none hidden flex-1 items-center justify-center sm:flex',
+            !windowButtonVisible && 'absolute inset-0',
+            isHeaderCompact && 'hidden!',
+          )}
+          {...getBookDataAttributes(bookTitle, bookData?.book?.metadata)}
+        >
+          <div
+            aria-hidden='true'
+            className={clsx(
+              'line-clamp-1 text-center text-xs font-semibold',
+              !windowButtonVisible && 'max-w-[50%]',
+            )}
+          >
+            {bookTitle}
+          </div>
+        </div>
+      )}
+      <div
+        className={clsx(
+          'header-tools-end z-20 ms-auto flex h-11 shrink-0 min-w-max items-center gap-x-2 max-[350px]:gap-x-1',
+          toolsSlot ? 'md:gap-x-3 md:ps-2' : 'bg-base-100 ps-2 sm:gap-x-3',
+        )}
+      >
+        {isWeb ? (
+          <>
+            <Button
+              // The app header has a magnifier of its own, for the library.
+              icon={toolsSlot ? <LuTextSearch size={iconSize18} /> : <LuSearch size={iconSize18} />}
+              label={_('Search in Book')}
+              onClick={() => {
+                const { getConfig, setConfig } = useBookDataStore.getState();
+                const current = getConfig(bookKey)?.viewSettings;
+                if (current?.sideBarTab === 'annotations') {
+                  setConfig(bookKey, { viewSettings: { ...current, sideBarTab: 'toc' } });
+                }
+                void eventDispatcher.dispatch('search-term', { bookKey, term: null });
+              }}
+            />
+            <Button
+              icon={<LuType size={iconSize18} />}
+              label={_('Display Settings')}
+              onClick={() => {
+                setSettingsDialogBookKey(bookKey);
+                setRequestedPanel(bookData?.isFixedLayout ? 'Layout' : 'Font');
+                setSettingsDialogOpen(true);
+              }}
+            />
+            {canToggleFullScreen(appService) && (
+              <Button
+                className='hidden sm:flex'
+                icon={<LuMaximize size={iconSize18} />}
+                label={_('Full Screen')}
+                onClick={() => void toggleFullScreen(appService)}
+              />
+            )}
+            <ReaderAssistantPanel bookKey={bookKey} bookTitle={bookTitle} />
+          </>
+        ) : (
+          <TranslationToggler bookKey={bookKey} />
+        )}
+        <NotebookToggler bookKey={bookKey} />
+        <Dropdown
+          label={_('View Options')}
+          containerClassName='h-8'
+          className='exclude-title-bar-mousedown dropdown-bottom dropdown-end'
+          buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0 mt-0'
+          toggleButton={<MdOutlineMenu />}
+          onToggle={handleToggleDropdown}
+        >
+          <ViewMenu
+            bookKey={bookKey}
+            showWebTools={isWeb}
+            onShowMetaHashDialog={() => setIsMetaHashDialogOpen(true)}
+          />
+        </Dropdown>
+        {isMetaHashDialogOpen && (
+          <ModalPortal showOverlay={false}>
+            <SyncInfoDialog
+              isOpen={isMetaHashDialogOpen}
+              bookKey={bookKey}
+              metadata={bookData?.bookDoc?.metadata ?? bookData?.book?.metadata}
+              storedMetaHash={bookData?.book?.metaHash}
+              nativeLastSyncedAt={nativeLastSyncedAt}
+              onClose={() => setIsMetaHashDialogOpen(false)}
+            />
+          </ModalPortal>
+        )}
+        <WindowButtons
+          className='window-buttons flex items-center'
+          headerRef={headerRef}
+          showMinimize={bookKeys.length == 1 && windowButtonVisible}
+          showMaximize={bookKeys.length == 1 && windowButtonVisible}
+          showClose={!isWeb || bookKeys.length > 1}
+          closeButtonLabel={_('Close Book')}
+          onClose={() => {
+            setHoveredBookKey(null);
+            onCloseBook(bookKey);
+          }}
+        />
+      </div>
+    </div>
+  );
+
+  if (toolsSlot) return createPortal(header, toolsSlot);
+
   return (
     <div
       className={clsx(
@@ -254,268 +536,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           height: systemUIVisible ? `${Math.max(insets.top, statusBarHeight)}px` : '0px',
         }}
       />
-      <div
-        ref={headerRef}
-        role='banner'
-        aria-label={_('Header Bar')}
-        className={clsx(
-          'header-bar bg-base-100 absolute top-0 flex w-full items-center',
-          phoneHeader ? 'h-[88px] flex-wrap content-start' : 'h-11',
-          // The desktop wrapper has no z-index, so at z-10 the open menu ties
-          // with the page chrome rendered later (the footer's tap strip) and
-          // loses where they overlap (#7966).
-          isDropdownOpen ? 'z-20' : 'z-10',
-          `shadow-xs eink:border-b eink:border-base-content transition-[opacity,margin-top] duration-300`,
-          // The traffic lights sit on the left: the header's start, or its end
-          // in an RTL UI.
-          trafficLightInHeader && !uiRtl ? 'pl-20' : isSideBarVisible ? 'ps-4' : 'ps-4 sm:ps-1.5',
-          trafficLightInHeader && uiRtl ? 'pl-20' : 'pe-4',
-          appService?.hasRoundedWindow &&
-            (uiRtl ? 'rounded-window-top-left' : 'rounded-window-top-right'),
-          !isSideBarVisible &&
-            appService?.hasRoundedWindow &&
-            (uiRtl ? 'rounded-window-top-right' : 'rounded-window-top-left'),
-          isHoveredAnim && 'hover-bar-anim',
-          isWeb && 'px-2 sm:px-3',
-          isHeaderVisible ? 'pointer-events-auto visible' : 'pointer-events-none opacity-0',
-          isDropdownOpen && 'header-bar-pinned',
-        )}
-        style={{
-          marginTop: systemUIVisible
-            ? `${Math.max(insets.top, statusBarHeight)}px`
-            : `${insets.top}px`,
-          // iPhone Duo's status-bar strip reports as a large left/right inset
-          // (#6307); clear it without losing the header's own ps-4/pr-4 padding.
-          ...getHorizontalInsetStyle(insets, isIPhoneDuo, 16),
-        }}
-        onFocus={() =>
-          !appService?.isMobile && !isWindowFocusRestore() && setHoveredBookKey(bookKey)
-        }
-        onMouseLeave={(e) => {
-          if (!appService?.isMobile && isMouseOutsideHeader(e.clientX, e.clientY)) {
-            setHoveredBookKey('');
-          }
-        }}
-      >
-        {isWeb && (
-          <div
-            className={clsx(
-              'flex h-11 min-w-0 items-center gap-2',
-              phoneHeader ? 'w-full' : 'flex-1',
-            )}
-          >
-            <button
-              type='button'
-              title={_('Go to Library')}
-              aria-label={_('Go to Library')}
-              className='btn btn-ghost exclude-title-bar-mousedown h-10 min-h-10 w-10 shrink-0 p-0'
-              onClick={onGoToLibrary}
-            >
-              {phoneHeader ? (
-                <LuArrowLeft size={22} />
-              ) : (
-                <BrandLogo alt='Cozy Reader' width={30} height={30} unoptimized />
-              )}
-            </button>
-            <div
-              role='contentinfo'
-              aria-label={_('Title') + ' - ' + bookTitle}
-              title={bookTitle}
-              className='header-title min-w-0 truncate text-start text-sm font-semibold'
-              {...getBookDataAttributes(bookTitle, bookData?.book?.metadata)}
-            >
-              {bookTitle}
-            </div>
-          </div>
-        )}
-        <div
-          className={clsx(
-            'header-tools-start bg-base-100 sidebar-bookmark-toggler z-20 flex h-11 min-w-0 items-center gap-x-4 pe-2 max-[350px]:gap-x-2',
-            phoneHeader && 'flex-1 gap-x-1 pe-1',
-          )}
-        >
-          {/* h-full so this scroller spans the whole bar: `overflow-x-auto`
-              also clips vertically, and shrink-wrapped to the 32px icons it
-              cut the buttons' touch halos back down to 32px (#5401). */}
-          {/* no-scrollbar: the overlay scrollbar of `overflow-x-auto` owns a
-              hit-test strip at the scroller's bottom edge on Android, which
-              cut the touch halos short of the 44px target (#5401) —
-              `scrollbar-width: none` alone does not remove that strip.
-              px-1.5 reserves the 6px each 44px halo extends past its 32px
-              button, so the halos do not create a draggable scroll range. */}
-          <div className='no-scrollbar flex h-full min-w-0 items-center gap-x-4 overflow-x-auto px-1.5 max-[350px]:gap-x-2'>
-            {/* Tablets keep the toggle top-left in every orientation, where
-                it sits on desktop, so it is not mistaken for Go to Library
-                (#7292). Phones are hidden by `sm:`; iPhone Duo keeps the
-                phone bars, whose TOC tab opens this sidebar (#5634). */}
-            {!isSideBarVisible && !(forceMobileLayout && isIPhoneDuo) && (
-              <div className='hidden sm:flex'>
-                <SidebarToggler bookKey={bookKey} />
-              </div>
-            )}
-            {!isWeb && (
-              <button
-                title={_('Go to Library')}
-                className='btn btn-ghost hidden h-8 min-h-8 w-8 p-0 sm:flex'
-                onClick={onGoToLibrary}
-              >
-                <VscLibrary size={iconSize18} className='fill-base-content' />
-              </button>
-            )}
-            <BookmarkToggler bookKey={bookKey} />
-            <DuoBookModeToggler bookKey={bookKey} />
-            {/* Last in the scroller, so it sits beside the Quick Action
-                button: the two instant tools stay together (#8044). */}
-            {!isWeb && (
-              <Button
-                icon={<PiScribbleLoop size={iconSize18} />}
-                label={_('Instant {{action}}', { action: _('Draw') })}
-                onClick={() =>
-                  eventDispatcher.dispatch('handwriting', { action: 'toggle', bookKey })
-                }
-              />
-            )}
-          </div>
-          {/* Outside the scroller above, which would clip its menu. */}
-          <BookToolbar bookKey={bookKey} onToggle={handleToggleDropdown} />
-          {enableAnnotationQuickActions && (
-            <Dropdown
-              label={
-                annotationQuickAction
-                  ? _('Disable Quick Action')
-                  : _('Enable Quick Action on Selection')
-              }
-              className='exclude-title-bar-mousedown dropdown-bottom dropdown-center'
-              menuClassName='relative!'
-              buttonClassName={clsx(
-                'btn btn-ghost h-8 min-h-8 w-8 p-0',
-                viewSettings?.annotationQuickAction && 'bg-base-300/50',
-              )}
-              toggleButton={
-                annotationQuickAction === 'highlight' || annotationQuickAction === null ? (
-                  <HighlighterIcon
-                    size={iconSize18}
-                    tipColor={annotationQuickAction === null ? '#8F8F8F' : highlightHexColor}
-                    tipStyle={{
-                      opacity: annotationQuickAction === null ? 0.5 : 0.8,
-                      mixBlendMode: isDarkMode ? 'screen' : 'multiply',
-                    }}
-                  />
-                ) : (
-                  <AnnotationToolQuickActionIcon size={iconSize18} />
-                )
-              }
-              onToggle={handleToggleDropdown}
-            >
-              <QuickActionMenu
-                bookKey={bookKey}
-                selectedAction={viewSettings.annotationQuickAction}
-                onActionSelect={handleAnnotationQuickActionSelect}
-              />
-            </Dropdown>
-          )}
-        </div>
-
-        {!isWeb && (
-          <div
-            role='contentinfo'
-            aria-label={_('Title') + ' - ' + bookTitle}
-            className={clsx(
-              'header-title z-15 bg-base-100 pointer-events-none hidden flex-1 items-center justify-center sm:flex',
-              !windowButtonVisible && 'absolute inset-0',
-              isHeaderCompact && 'hidden!',
-            )}
-            {...getBookDataAttributes(bookTitle, bookData?.book?.metadata)}
-          >
-            <div
-              aria-hidden='true'
-              className={clsx(
-                'line-clamp-1 text-center text-xs font-semibold',
-                !windowButtonVisible && 'max-w-[50%]',
-              )}
-            >
-              {bookTitle}
-            </div>
-          </div>
-        )}
-        <div className='header-tools-end bg-base-100 z-20 ms-auto flex h-11 shrink-0 min-w-max items-center gap-x-2 ps-2 sm:gap-x-3 max-[350px]:gap-x-1'>
-          {isWeb ? (
-            <>
-              <Button
-                icon={<LuSearch size={iconSize18} />}
-                label={_('Search in Book')}
-                onClick={() => {
-                  const { getConfig, setConfig } = useBookDataStore.getState();
-                  const current = getConfig(bookKey)?.viewSettings;
-                  if (current?.sideBarTab === 'annotations') {
-                    setConfig(bookKey, { viewSettings: { ...current, sideBarTab: 'toc' } });
-                  }
-                  void eventDispatcher.dispatch('search-term', { bookKey, term: null });
-                }}
-              />
-              <Button
-                icon={<LuType size={iconSize18} />}
-                label={_('Display Settings')}
-                onClick={() => {
-                  setSettingsDialogBookKey(bookKey);
-                  setRequestedPanel(bookData?.isFixedLayout ? 'Layout' : 'Font');
-                  setSettingsDialogOpen(true);
-                }}
-              />
-              {canToggleFullScreen(appService) && (
-                <Button
-                  className='hidden sm:flex'
-                  icon={<LuMaximize size={iconSize18} />}
-                  label={_('Full Screen')}
-                  onClick={() => void toggleFullScreen(appService)}
-                />
-              )}
-              <ReaderAssistantPanel bookKey={bookKey} bookTitle={bookTitle} />
-            </>
-          ) : (
-            <TranslationToggler bookKey={bookKey} />
-          )}
-          <NotebookToggler bookKey={bookKey} />
-          <Dropdown
-            label={_('View Options')}
-            containerClassName='h-8'
-            className='exclude-title-bar-mousedown dropdown-bottom dropdown-end'
-            buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0 mt-0'
-            toggleButton={<MdOutlineMenu />}
-            onToggle={handleToggleDropdown}
-          >
-            <ViewMenu
-              bookKey={bookKey}
-              showWebTools={isWeb}
-              onShowMetaHashDialog={() => setIsMetaHashDialogOpen(true)}
-            />
-          </Dropdown>
-          {isMetaHashDialogOpen && (
-            <ModalPortal showOverlay={false}>
-              <SyncInfoDialog
-                isOpen={isMetaHashDialogOpen}
-                bookKey={bookKey}
-                metadata={bookData?.bookDoc?.metadata ?? bookData?.book?.metadata}
-                storedMetaHash={bookData?.book?.metaHash}
-                nativeLastSyncedAt={nativeLastSyncedAt}
-                onClose={() => setIsMetaHashDialogOpen(false)}
-              />
-            </ModalPortal>
-          )}
-          <WindowButtons
-            className='window-buttons flex items-center'
-            headerRef={headerRef}
-            showMinimize={bookKeys.length == 1 && windowButtonVisible}
-            showMaximize={bookKeys.length == 1 && windowButtonVisible}
-            showClose={!isWeb || bookKeys.length > 1}
-            closeButtonLabel={_('Close Book')}
-            onClose={() => {
-              setHoveredBookKey(null);
-              onCloseBook(bookKey);
-            }}
-          />
-        </div>
-      </div>
+      {header}
     </div>
   );
 };

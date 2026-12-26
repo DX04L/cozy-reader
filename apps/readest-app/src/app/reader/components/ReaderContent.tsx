@@ -3,6 +3,7 @@
 import clsx from 'clsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useMediaQuery } from 'react-responsive';
 
 import { Book } from '@/types/book';
 import { useEnv } from '@/context/EnvContext';
@@ -14,14 +15,16 @@ import { useSidebarStore } from '@/store/sidebarStore';
 import { useAndroidGamepadConnection } from '@/hooks/useAndroidGamepadConnection';
 import { useGamepad } from '@/hooks/useGamepad';
 import { useTranslation } from '@/hooks/useTranslation';
+import { useWebFullscreen } from '@/hooks/useWebFullscreen';
 import { SystemSettings } from '@/types/settings';
 import { parseOpenWithFiles } from '@/helpers/openWith';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { UnlistenFn } from '@tauri-apps/api/event';
 import { tauriHandleClose, tauriHandleOnCloseWindow } from '@/utils/window';
-import { isTauriAppPlatform } from '@/services/environment';
+import { isTauriAppPlatform, isWebAppPlatform } from '@/services/environment';
 import { ttsSessionManager } from '@/services/tts/TTSSessionManager';
 import { splitLibraryOpenIds } from '@/utils/audiobook';
+import { getBookDataAttributes } from '@/utils/book';
 import { uniqueId } from '@/utils/misc';
 import { eventDispatcher } from '@/utils/event';
 import { transitionAway } from '@/utils/viewTransition';
@@ -52,6 +55,7 @@ import SideBar from './sidebar/SideBar';
 import Notebook from './notebook/Notebook';
 import LocalSendManager from '@/components/localsend/LocalSendManager';
 import BooksGrid from './BooksGrid';
+import ReaderTopBar from './ReaderTopBar';
 import SettingsDialog from '@/components/settings/SettingsDialog';
 import AudiobookPairingDialog from './audiobook/AudiobookPairingDialog';
 import HardcoverLinkDialog from './hardcover/HardcoverLinkDialog';
@@ -101,6 +105,14 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     cfi: string | null;
   } | null>(null);
   const { user } = useAuth();
+  // On a computer the library's header stays above the book. Phones and tablets,
+  // whose main pointer is a finger, keep the reader's own bars.
+  const isComputer = useMediaQuery({
+    query: '(min-width: 640px) and (hover: hover) and (pointer: fine)',
+  });
+  const fullscreen = useWebFullscreen();
+  const showTopBar = isWebAppPlatform() && isComputer && !fullscreen;
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   const isInitiating = useRef(false);
   const [loading, setLoading] = useState(false);
   const [errorLoading, setErrorLoading] = useState(false);
@@ -320,13 +332,13 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     clearViewState(bookKey);
   };
 
-  const navigateBackToLibrary = () => {
+  const navigateBackToLibrary = (libraryParams?: string) => {
     // A reader window never mounted the library, so its launch-only restores
     // are still armed and would reopen the book just closed.
     const { setCheckOpenWithBooks, setCheckLastOpenBooks } = useLibraryStore.getState();
     setCheckOpenWithBooks(false);
     setCheckLastOpenBooks(false);
-    navigateToLibrary(router, '', undefined, true);
+    navigateToLibrary(router, libraryParams ?? '', undefined, libraryParams === undefined);
   };
 
   // Closing tears the book down before the library mounts, which flashed a
@@ -396,7 +408,7 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     return closingBooksRef.current;
   };
 
-  const handleCloseBooksToLibrary = async () => {
+  const handleCloseBooksToLibrary = async (libraryParams?: string) => {
     // SPA navigation in the main window (or on web) keeps the webview alive:
     // TTS may continue headless. Non-main Tauri windows close their webview
     // below, unless Read Aloud is live: its session and mini player belong to
@@ -415,7 +427,7 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
       } else {
         await leaveToLibrary(async () => {
           await closeBooks(true);
-          navigateBackToLibrary();
+          navigateBackToLibrary(libraryParams);
         });
       }
     });
@@ -484,86 +496,116 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   }
 
   return (
-    <div className='reader-content full-height flex'>
-      <SideBar />
-      {/* A book type's pane (e.g. Bible compare) sits beside the books, or
-          below them on phones. */}
-      <div className='flex h-full min-w-0 grow flex-col sm:flex-row'>
-        <BooksGrid
-          bookKeys={bookKeys}
-          onCloseBook={handleCloseBook}
+    <div className='reader-content full-height flex flex-col'>
+      {showTopBar && (
+        <ReaderTopBar
+          title={
+            bookKeys.length === 1 && (
+              <div
+                role='contentinfo'
+                aria-label={_('Title') + ' - ' + bookData.book.title}
+                title={bookData.book.title}
+                className='header-title truncate text-sm font-semibold'
+                {...getBookDataAttributes(bookData.book.title, bookData.book.metadata)}
+              >
+                {bookData.book.title}
+              </div>
+            )
+          }
+          toolsSlot={toolsSlot}
+          setToolsSlot={setToolsSlot}
           onGoToLibrary={handleCloseBooksToLibrary}
         />
-        <BookToolPane />
-      </div>
-      {isSettingsDialogOpen && <SettingsDialog bookKey={settingsDialogBookKey} />}
-      {audiobookBookKey && getBookData(audiobookBookKey)?.bookDoc && (
-        <AudiobookPairingDialog
-          bookKey={audiobookBookKey}
-          bookDoc={getBookData(audiobookBookKey)!.bookDoc!}
-          onClose={() => setAudiobookBookKey(null)}
-        />
       )}
-      {hardcoverLinkBookKey && (
-        <HardcoverLinkDialog
-          bookKey={hardcoverLinkBookKey}
-          onClose={() => setHardcoverLinkBookKey(null)}
-        />
-      )}
-      {pageboundLinkBookKey && (
-        <PageboundLinkDialog
-          bookKey={pageboundLinkBookKey}
-          onClose={() => setPageboundLinkBookKey(null)}
-        />
-      )}
-      <Notebook />
-      <LocalSendManager />
-      {showDetailsBook && (
-        <BookDetailModal
-          isOpen={!!showDetailsBook}
-          book={showDetailsBook}
-          onClose={() => setShowDetailsBook(null)}
-          handleBookMetadataUpdate={(book, metadata, tags) =>
-            saveBookMetadataEdit(envConfig, book, metadata, tags, !!user)
-          }
-        />
-      )}
-      <ShareBookDialog
-        isOpen={!!shareDialogState}
-        book={shareDialogState?.book ?? null}
-        cfi={shareDialogState?.cfi ?? null}
-        onClose={() => setShareDialogState(null)}
-      />
-      {blockedNotebookBookKey && (
-        <ModalPortal>
-          <NotebookTransitionAlert
-            onKeepOpen={() => {
-              pendingNotebookTransitionRef.current = null;
-              setBlockedNotebookBookKey(null);
-            }}
-            onCopy={() => {
-              const bookHash = blockedNotebookBookKey.split('-')[0]!;
-              const content = useNotebookDocumentStore.getState().sessions[bookHash]?.content ?? '';
-              void writeTextToClipboard(content);
-              eventDispatcher.dispatch('toast', {
-                type: 'info',
-                message: _('Notebook draft copied to clipboard'),
-                timeout: 2000,
-              });
-            }}
-            onDiscard={() => {
-              const pending = pendingNotebookTransitionRef.current;
-              discardNotebookDocument(blockedNotebookBookKey);
-              setBlockedNotebookBookKey(null);
-              if (pending) void pending();
-            }}
-            onRetry={() => {
-              const pending = pendingNotebookTransitionRef.current;
-              if (pending) void pending();
-            }}
+      <div
+        className={clsx(
+          'flex min-h-0 w-full grow',
+          // The side panels are a screen high by default; here they end with the book.
+          showTopBar && 'relative [&>.full-height]:h-full!',
+        )}
+      >
+        <SideBar />
+        {/* A book type's pane (e.g. Bible compare) sits beside the books, or
+          below them on phones. */}
+        <div className='flex h-full min-w-0 grow flex-col sm:flex-row'>
+          <BooksGrid
+            bookKeys={bookKeys}
+            onCloseBook={handleCloseBook}
+            onGoToLibrary={() => handleCloseBooksToLibrary()}
+            toolsSlot={showTopBar ? toolsSlot : null}
           />
-        </ModalPortal>
-      )}
+          <BookToolPane />
+        </div>
+        {isSettingsDialogOpen && <SettingsDialog bookKey={settingsDialogBookKey} />}
+        {audiobookBookKey && getBookData(audiobookBookKey)?.bookDoc && (
+          <AudiobookPairingDialog
+            bookKey={audiobookBookKey}
+            bookDoc={getBookData(audiobookBookKey)!.bookDoc!}
+            onClose={() => setAudiobookBookKey(null)}
+          />
+        )}
+        {hardcoverLinkBookKey && (
+          <HardcoverLinkDialog
+            bookKey={hardcoverLinkBookKey}
+            onClose={() => setHardcoverLinkBookKey(null)}
+          />
+        )}
+        {pageboundLinkBookKey && (
+          <PageboundLinkDialog
+            bookKey={pageboundLinkBookKey}
+            onClose={() => setPageboundLinkBookKey(null)}
+          />
+        )}
+        <Notebook />
+        <LocalSendManager />
+        {showDetailsBook && (
+          <BookDetailModal
+            isOpen={!!showDetailsBook}
+            book={showDetailsBook}
+            onClose={() => setShowDetailsBook(null)}
+            handleBookMetadataUpdate={(book, metadata, tags) =>
+              saveBookMetadataEdit(envConfig, book, metadata, tags, !!user)
+            }
+          />
+        )}
+        <ShareBookDialog
+          isOpen={!!shareDialogState}
+          book={shareDialogState?.book ?? null}
+          cfi={shareDialogState?.cfi ?? null}
+          onClose={() => setShareDialogState(null)}
+        />
+        {blockedNotebookBookKey && (
+          <ModalPortal>
+            <NotebookTransitionAlert
+              onKeepOpen={() => {
+                pendingNotebookTransitionRef.current = null;
+                setBlockedNotebookBookKey(null);
+              }}
+              onCopy={() => {
+                const bookHash = blockedNotebookBookKey.split('-')[0]!;
+                const content =
+                  useNotebookDocumentStore.getState().sessions[bookHash]?.content ?? '';
+                void writeTextToClipboard(content);
+                eventDispatcher.dispatch('toast', {
+                  type: 'info',
+                  message: _('Notebook draft copied to clipboard'),
+                  timeout: 2000,
+                });
+              }}
+              onDiscard={() => {
+                const pending = pendingNotebookTransitionRef.current;
+                discardNotebookDocument(blockedNotebookBookKey);
+                setBlockedNotebookBookKey(null);
+                if (pending) void pending();
+              }}
+              onRetry={() => {
+                const pending = pendingNotebookTransitionRef.current;
+                if (pending) void pending();
+              }}
+            />
+          </ModalPortal>
+        )}
+      </div>
     </div>
   );
 };
