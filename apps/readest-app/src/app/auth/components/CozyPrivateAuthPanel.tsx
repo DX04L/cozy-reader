@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { FcGoogle } from 'react-icons/fc';
 import { IoArrowBack } from 'react-icons/io5';
 import BrandLogo from '@/components/BrandLogo';
+import Spinner from '@/components/Spinner';
 import { isManagedBible } from '@/services/bible/libraryBible';
 import { isDemoBook } from '@/services/demoBooks';
 import type { Book } from '@/types/book';
@@ -13,14 +14,15 @@ import {
   isCozyAccountEnabled,
   signInToCozy,
   signInToCozyWithToken,
-  signOutOfCozy,
   type CozyAccount,
   type CozySignInError,
 } from '@/services/cozyAccount';
 import { cozyFirebase } from '@/services/cozyFirebase';
-import { handoverPage, takeEntryToken } from '@/services/cozyHost';
+import { handoverPage, isFramed, takeEntryToken } from '@/services/cozyHost';
 import { enterProfile, isNewProfile, pageProfileId } from '@/services/cozyProfile';
-import { clearCozyDriveGrants, isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
+import { carryVerse } from '@/services/cozyVerseWait';
+import { endCozySession } from '@/services/cozySession';
+import { isCozyDriveReady } from '@/services/sync/providers/cozy/cozyDrive';
 import CozyDriveChooser from './CozyDriveChooser';
 
 // A fixed list, so a crafted sign-in link cannot send anyone to another site.
@@ -42,12 +44,17 @@ export default function CozyPrivateAuthPanel() {
   const [error, setError] = useState<CozySignInError | null>(null);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // Nothing to decide here yet: a login is on its way in, or the next page is loading.
+  const [passing, setPassing] = useState(enabled);
+  const [returning, setReturning] = useState(false);
   // Set while asking what to do with the books read here before signing in.
   const [arrival, setArrival] = useState<{ account: CozyAccount; books: number } | null>(null);
   const started = useRef(false);
 
   // A full load, so the next page shows this account's own data and is isolated again.
   const enter = (signedIn: CozyAccount, adopt: boolean) => {
+    setPassing(true);
+    carryVerse();
     const switched = enterProfile(signedIn.uid, { adopt });
     // Someone coming from a trusted site wants to read, not to answer the drive question again.
     const driveAnswered = signedIn.drive && query('entry');
@@ -64,12 +71,15 @@ export default function CozyPrivateAuthPanel() {
         const library = await (await envConfig.getAppService()).loadLibraryBooks();
         books = library.filter(isOwnBook).length;
       }
-      if (books > 0) setArrival({ account: signedIn, books });
-      else enter(signedIn, false);
+      if (books > 0) {
+        setArrival({ account: signedIn, books });
+        setPassing(false);
+      } else enter(signedIn, false);
     } catch (reason) {
       const code = (reason as Error).message as CozySignInError;
       setError(code in messages ? code : 'failed');
       setBusy(false);
+      setPassing(false);
     }
   };
 
@@ -93,10 +103,19 @@ export default function CozyPrivateAuthPanel() {
         await auth.authStateReady();
         const token = query('entry') === 'ready' ? takeEntryToken() : null;
         if (token) await arrive(() => signInToCozyWithToken(token));
-        else if (query('entry') && auth.currentUser) return window.location.assign(returnPath());
+        else {
+          // Inside a site's frame we follow that site: without its login, ours ends too.
+          if (query('entry') === 'absent' && isFramed() && auth.currentUser) await endCozySession();
+          else if (query('entry') && auth.currentUser) return window.location.assign(returnPath());
+          setReturning(!!auth.currentUser);
+          setPassing(false);
+        }
         setLoaded(true);
       })
-      .catch(() => setError('failed'));
+      .catch(() => {
+        setError('failed');
+        setPassing(false);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 
@@ -115,9 +134,7 @@ export default function CozyPrivateAuthPanel() {
   const entryProblem = !account && !error && !busy && entryProblems[query('entry') ?? ''];
   const signOut = async () => {
     try {
-      await signOutOfCozy();
-      clearCozyDriveGrants();
-      enterProfile('');
+      await endCozySession();
       window.location.assign('/auth');
     } catch {
       setError('failed');
@@ -126,6 +143,12 @@ export default function CozyPrivateAuthPanel() {
   const leave = () =>
     enabled ? window.location.assign(returnPath()) : router.replace(returnPath());
 
+  if (passing || (returning && account === undefined))
+    return (
+      <div className='bg-base-100 min-h-screen'>
+        <Spinner loading />
+      </div>
+    );
   return (
     <div className='bg-base-100 flex min-h-screen flex-col items-center px-6 pb-12 pt-20'>
       <button

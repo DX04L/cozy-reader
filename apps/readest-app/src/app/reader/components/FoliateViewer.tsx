@@ -1815,7 +1815,7 @@ const FoliateViewer: React.FC<{
       <ParagraphControl bookKey={bookKey} viewRef={viewRef} gridInsets={gridInsets} />
       {((!docLoaded.current && loading) || navigating || viewState?.loading) && (
         <div className='absolute left-0 top-0 z-10 flex h-full w-full items-center justify-center'>
-          <Spinner loading={true} />
+          <Spinner loading={true} inline={docLoaded.current} />
         </div>
       )}
       <PositionFollowers bookKey={bookKey} viewRef={viewRef} />

@@ -5,6 +5,7 @@ export const ENTRY_TOKEN_KEY = 'cozy.entry';
 const HOST_KEY = 'cozy.host';
 
 type Host = {
+  origin: string;
   /** Fetches the site's login and posts it to api/cozy/entry. */
   handover: string;
   /** The site's page that shows an address of ours in its frame. */
@@ -15,6 +16,7 @@ const HOSTS = new Map<string, Host>([
   [
     'lf',
     {
+      origin: 'https://linfamily.pages.dev',
       handover: 'https://linfamily.pages.dev/cozy-auth/',
       frame: (address) =>
         `https://linfamily.pages.dev/open.html?${new URLSearchParams({ u: address, n: 'Cozy Reader', layout: 'app' })}`,
@@ -23,6 +25,9 @@ const HOSTS = new Map<string, Host>([
 ]);
 
 export const isFramed = () => window.self !== window.top;
+
+/** Sites that may load /clc-logout in a hidden frame to pass their logout on. */
+export const HOST_ORIGINS = [...HOSTS.values()].map(({ origin }) => origin);
 
 /** The page to fetch the login from when we were opened with ?from=<site>. */
 export const handoverPage = (from: string | null): string | undefined => {

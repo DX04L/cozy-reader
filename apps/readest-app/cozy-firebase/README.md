@@ -19,6 +19,10 @@ Cozy Reader signs people in with Google through its own Firebase project.
 - LinFamily can show Cozy Reader in its own frame (`src/services/cozyHost.ts`). Browsers keep that
   copy's storage apart from the direct site, so it signs in and connects its drive separately;
   Brave empties it when LinFamily is closed.
+- Signing out of LinFamily also ends that copy's login: LinFamily loads `/clc-logout` in a hidden
+  frame. The direct site's login stays, because LinFamily cannot reach it.
+- Waiting screens use the shared `verse-wait.js` (`src/services/cozyVerseWait.ts`), loaded from its
+  one source, so a change there shows here as well.
 - Logins from trusted sites need the Worker secret `COZY_FIREBASE_SERVICE_ACCOUNT` (the whole JSON
   key of the Firebase Admin service account). Without it those logins are refused and people sign in
   with Google as usual. Never commit it.

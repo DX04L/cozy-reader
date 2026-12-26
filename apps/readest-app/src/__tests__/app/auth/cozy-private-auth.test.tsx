@@ -14,6 +14,9 @@ const signIn = vi.hoisted(() => ({
   enabled: false,
   drive: undefined as string | undefined,
   books: [] as object[],
+  currentUser: null as object | null,
+  framed: false,
+  signOut: vi.fn(async () => {}),
   withToken: vi.fn(async (_: string) => ({
     uid: 'ann',
     email: 'ann@example.com',
@@ -40,10 +43,21 @@ vi.mock('@/services/cozyAccount', () => ({
   watchCozyAccount: () => () => {},
   signInToCozy: async () => ({ uid: 'ann', email: 'ann@example.com', drive: signIn.drive }),
   signInToCozyWithToken: signIn.withToken,
-  signOutOfCozy: async () => {},
+  signOutOfCozy: signIn.signOut,
+}));
+vi.mock('@/services/cozyHost', async (original) => ({
+  ...(await original<typeof import('@/services/cozyHost')>()),
+  isFramed: () => signIn.framed,
 }));
 vi.mock('@/services/cozyFirebase', () => ({
-  cozyFirebase: async () => ({ auth: { authStateReady: async () => {} } }),
+  cozyFirebase: async () => ({
+    auth: {
+      authStateReady: async () => {},
+      get currentUser() {
+        return signIn.currentUser;
+      },
+    },
+  }),
 }));
 
 afterEach(() => {
@@ -51,6 +65,9 @@ afterEach(() => {
   signIn.enabled = false;
   signIn.drive = undefined;
   signIn.books = [];
+  signIn.currentUser = null;
+  signIn.framed = false;
+  signIn.signOut.mockClear();
   profile.enterProfile.mockClear();
   vi.restoreAllMocks();
 });
@@ -65,7 +82,7 @@ test.each([
   window.history.replaceState(null, '', `/auth?redirect=${encodeURIComponent(redirect)}`);
   const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
   render(<CozyPrivateAuthPanel />);
-  const button = screen.getByRole('button', { name: 'Sign in with Google' });
+  const button = await screen.findByRole('button', { name: 'Sign in with Google' });
   await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(button);
   await waitFor(() =>
@@ -83,7 +100,7 @@ test.each([
   window.history.replaceState(null, '', '/auth');
   vi.spyOn(window.location, 'assign').mockImplementation(() => {});
   render(<CozyPrivateAuthPanel />);
-  const button = screen.getByRole('button', { name: 'Sign in with Google' });
+  const button = await screen.findByRole('button', { name: 'Sign in with Google' });
   await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(button);
   const answer = await screen.findByRole('button', { name: choice });
@@ -103,12 +120,31 @@ test('a login handed over by a trusted site opens the library without a click', 
   expect(sessionStorage.getItem('cozy.entry')).toBeNull();
 });
 
-test('a trusted site that is not set up yet is explained, with Google still offered', () => {
+test('a trusted site that is not set up yet is explained, with Google still offered', async () => {
   signIn.enabled = true;
   window.history.replaceState(null, '', '/auth?entry=setup');
   render(<CozyPrivateAuthPanel />);
-  expect(screen.getByRole('status').textContent).toContain('list of trusted sites');
+  expect(await screen.findByText(/list of trusted sites/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeTruthy();
+});
+
+test.each([
+  ['absent', true, true],
+  ['absent', false, false],
+  ['refused', true, false],
+])('entry=%s, framed: %s, ends the login kept here: %s', async (entry, framed, ends) => {
+  signIn.enabled = true;
+  signIn.framed = framed;
+  signIn.currentUser = { uid: 'ann' };
+  signIn.signOut.mockImplementation(async () => {
+    signIn.currentUser = null;
+  });
+  window.history.replaceState(null, '', `/auth?entry=${entry}`);
+  const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+  render(<CozyPrivateAuthPanel />);
+  if (ends) await screen.findByRole('button', { name: 'Sign in with Google' });
+  else await waitFor(() => expect(assign).toHaveBeenCalledWith('/library'));
+  expect(signIn.signOut).toHaveBeenCalledTimes(ends ? 1 : 0);
 });
 
 test.each([

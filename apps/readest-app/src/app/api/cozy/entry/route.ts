@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ENTRY_TOKEN_KEY } from '@/services/cozyHost';
 import { exchangeSiteLogin } from '@/services/cozyEntry';
+import { VERSE_KEY } from '@/services/cozyVerseWait';
 
 /** Refusals an administrator has to fix; the person's own login is fine. */
 const SETUP_REASONS = ['not_configured', 'service_account_refused', 'site_not_trusted'];
@@ -11,8 +12,11 @@ const SETUP_REASONS = ['not_configured', 'service_account_refused', 'site_not_tr
  */
 export async function POST(request: NextRequest) {
   let customToken: string;
+  let verse = '';
   try {
-    const token = (await request.formData()).get('token');
+    const form = await request.formData();
+    const token = form.get('token');
+    verse = String(form.get('verse') ?? '');
     if (typeof token !== 'string') throw new Error('token_format');
     customToken = await exchangeSiteLogin(request.headers.get('origin') ?? '', token);
   } catch (error) {
@@ -26,7 +30,11 @@ export async function POST(request: NextRequest) {
   }
   // Session storage rather than a cookie: inside the trusted site's frame, browsers drop ours.
   const nonce = crypto.randomUUID();
-  const script = `sessionStorage.setItem(${JSON.stringify(ENTRY_TOKEN_KEY)},${JSON.stringify(customToken)});location.replace('/auth?entry=ready')`;
+  // The waiting screen goes on with the verse that the site's page was showing.
+  const carry = /^\d{1,3}$/.test(verse)
+    ? `sessionStorage.setItem(${JSON.stringify(VERSE_KEY)},'${verse}:'+Date.now());`
+    : '';
+  const script = `${carry}sessionStorage.setItem(${JSON.stringify(ENTRY_TOKEN_KEY)},${JSON.stringify(customToken)});location.replace('/auth?entry=ready')`;
   return new NextResponse(
     `<!doctype html><meta charset="utf-8"><title>Cozy Reader</title><script nonce="${nonce}">${script}</script>`,
     {
