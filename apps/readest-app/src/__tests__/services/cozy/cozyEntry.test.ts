@@ -61,14 +61,19 @@ const google = async (input: string | URL | Request, init?: RequestInit) => {
     });
   if (url.includes('/siteEntries/')) {
     const id = url.split('/').pop()!.split('?')[0]!;
-    if (init?.method === 'PATCH') {
-      entries.set(id, body.fields.issuedAt.integerValue);
-      return Response.json({});
-    }
     const issuedAt = entries.get(id);
     return issuedAt
       ? Response.json({ updateTime: 'u', fields: { issuedAt: { integerValue: issuedAt } } })
       : new Response(null, { status: 404 });
+  }
+  if (url.endsWith('/documents:commit')) {
+    const [{ update, currentDocument }] = body.writes;
+    const id = update.name.split('/siteEntries/')[1];
+    const met = entries.has(id)
+      ? currentDocument.updateTime === 'u'
+      : currentDocument.exists === false;
+    if (met) entries.set(id, update.fields.issuedAt.integerValue);
+    return new Response('{}', { status: met ? 200 : 400 });
   }
   if (url.endsWith(':lookup')) {
     const rawId = body.federatedUserId?.[0].rawId;

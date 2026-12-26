@@ -120,9 +120,9 @@ async function connect(account: ServiceAccount) {
   });
   if (!grant.ok) refuse('service_account_refused');
   const { access_token: accessToken } = (await grant.json()) as { access_token: string };
-  const request = (url: string, body?: Json, method = body ? 'POST' : 'GET') =>
+  const request = (url: string, body?: Json) =>
     fetch(url, {
-      method,
+      method: body ? 'POST' : 'GET',
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
       body: body && JSON.stringify(body),
     });
@@ -157,14 +157,18 @@ async function rememberUse({ request, documents }: Connection, id: string, issue
   if (!response.ok && response.status !== 404) refuse('entries_unavailable');
   const last = response.ok ? ((await response.json()) as StoredDocument) : null;
   if (last && Number(last.fields['issuedAt']?.integerValue) >= issuedAt) refuse('token_used');
-  const condition = last
-    ? `currentDocument.updateTime=${encodeURIComponent(last.updateTime)}`
-    : 'currentDocument.exists=false';
-  const saved = await request(
-    `${url}?${condition}`,
-    { fields: { issuedAt: { integerValue: String(issuedAt) } } },
-    'PATCH',
-  );
+  const name = `${documents.slice(documents.indexOf('projects/'))}/siteEntries/${id}`;
+  const saved = await request(`${documents}:commit`, {
+    writes: [
+      {
+        update: {
+          name,
+          fields: { issuedAt: { integerValue: String(issuedAt) } },
+        },
+        currentDocument: last ? { updateTime: last.updateTime } : { exists: false },
+      },
+    ],
+  });
   if (!saved.ok) refuse('token_used');
 }
 

@@ -10,6 +10,7 @@ import {
   isCozyDriveReady,
   type CozyDriveKind,
 } from '@/services/sync/providers/cozy/cozyDrive';
+import { framingSite } from '@/services/cozyHost';
 import { cozyMicrosoftClientId } from '@/services/sync/providers/cozy/cozyOneDrive';
 import { beginWebOneDriveRedirect } from '@/services/sync/providers/onedrive/webAuthCodeFlow';
 
@@ -50,7 +51,12 @@ export default function CozyDriveChooser({
     setProblem(null);
     try {
       // Leaves this page; /onedrive-callback goes on.
-      if (drive === 'onedrive') await beginWebOneDriveRedirect({ clientId: clientId!, returnPath });
+      if (drive === 'onedrive')
+        await beginWebOneDriveRedirect({
+          clientId: clientId!,
+          returnPath,
+          framedBy: framingSite(),
+        });
       await connectCozyDrive();
       onConnected();
     } catch (error) {

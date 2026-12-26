@@ -1,0 +1,53 @@
+// Sites that hand their login over to Cozy Reader and can show it in a frame of their own page.
+
+/** Where api/cozy/entry leaves the login for /auth, which takes it once. */
+export const ENTRY_TOKEN_KEY = 'cozy.entry';
+const HOST_KEY = 'cozy.host';
+
+type Host = {
+  /** Fetches the site's login and posts it to api/cozy/entry. */
+  handover: string;
+  /** The site's page that shows an address of ours in its frame. */
+  frame: (address: string) => string;
+};
+// Fixed, so a crafted link cannot send anyone to another site.
+const HOSTS = new Map<string, Host>([
+  [
+    'lf',
+    {
+      handover: 'https://linfamily.pages.dev/cozy-auth/',
+      frame: (address) =>
+        `https://linfamily.pages.dev/open.html?${new URLSearchParams({ u: address, n: 'Cozy Reader', layout: 'app' })}`,
+    },
+  ],
+]);
+
+export const isFramed = () => window.self !== window.top;
+
+/** The page to fetch the login from when we were opened with ?from=<site>. */
+export const handoverPage = (from: string | null): string | undefined => {
+  const host = HOSTS.get(from ?? '');
+  if (host && isFramed()) sessionStorage.setItem(HOST_KEY, from!);
+  return host?.handover;
+};
+
+export const takeEntryToken = (): string | null => {
+  const token = sessionStorage.getItem(ENTRY_TOKEN_KEY);
+  sessionStorage.removeItem(ENTRY_TOKEN_KEY);
+  return token;
+};
+
+/** The site whose frame we are in, to be remembered in an OAuth `state`. */
+export const framingSite = (): string | null => {
+  const name = isFramed() ? sessionStorage.getItem(HOST_KEY) : null;
+  return name && HOSTS.has(name) ? name : null;
+};
+
+/**
+ * Microsoft refuses to be framed, so its sign-in takes over the whole window and comes back
+ * outside the frame. The sign-in was started, and can only be finished, inside it.
+ */
+export const framePageForState = (state: string | null): string | null => {
+  const host = isFramed() ? undefined : HOSTS.get(state?.split('.')[1] ?? '');
+  return host?.frame(window.location.href) ?? null;
+};

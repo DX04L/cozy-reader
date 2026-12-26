@@ -95,12 +95,20 @@ test.each([
 test('a login handed over by a trusted site opens the library without a click', async () => {
   signIn.enabled = true;
   window.history.replaceState(null, '', '/auth?entry=ready');
-  vi.stubGlobal('fetch', async () => Response.json({ token: 'one-time' }));
+  sessionStorage.setItem('cozy.entry', 'one-time');
   const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
   render(<CozyPrivateAuthPanel />);
   await waitFor(() => expect(assign).toHaveBeenCalledWith('/library'));
   expect(signIn.withToken).toHaveBeenCalledWith('one-time');
-  vi.unstubAllGlobals();
+  expect(sessionStorage.getItem('cozy.entry')).toBeNull();
+});
+
+test('a trusted site that is not set up yet is explained, with Google still offered', () => {
+  signIn.enabled = true;
+  window.history.replaceState(null, '', '/auth?entry=setup');
+  render(<CozyPrivateAuthPanel />);
+  expect(screen.getByRole('status').textContent).toContain('list of trusted sites');
+  expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeTruthy();
 });
 
 test.each([
