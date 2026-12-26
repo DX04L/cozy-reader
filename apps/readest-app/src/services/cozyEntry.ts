@@ -137,13 +137,60 @@ type StoredDocument = {
   fields: Record<string, { stringValue?: string; booleanValue?: boolean; integerValue?: string }>;
 };
 
-async function findTrustedSite({ request, documents }: Connection, origin: string) {
+/** The owner's own site, trusted without anyone adding it. Every other site is refused until a
+ * Superuser adds it. */
+const OWN_SITE = {
+  id: 'lf',
+  name: 'LF',
+  origin: 'https://linfamily.pages.dev',
+  projectId: 'linfamily-31cb6',
+};
+
+/** Puts the own site on the list once. The log entry marks that this was done, so a site that a
+ * Superuser deletes stays deleted. */
+async function addOwnSite({ request, documents }: Connection) {
+  const { id, name, origin, projectId } = OWN_SITE;
+  const root = documents.slice(documents.indexOf('projects/'));
+  const at = { timestampValue: new Date().toISOString() };
+  const by = { stringValue: 'default' };
+  const site = {
+    name: { stringValue: name },
+    origin: { stringValue: origin },
+    projectId: { stringValue: projectId },
+    enabled: { booleanValue: true },
+    updatedAt: at,
+    updatedBy: by,
+  };
+  const change = JSON.stringify({ name, origin, projectId, enabled: true });
+  const log = { site: { stringValue: id }, change: { stringValue: change }, at, by };
+  // Both or neither: a refused commit means it was done before.
+  await request(`${documents}:commit`, {
+    writes: [
+      { path: `trustedSites/${id}`, fields: site },
+      { path: `trustedSiteLog/default-${id}`, fields: log },
+    ].map(({ path, fields }) => ({
+      update: { name: `${root}/${path}`, fields },
+      currentDocument: { exists: false },
+    })),
+  });
+}
+
+async function listSites({ request, documents }: Connection) {
   const response = await request(`${documents}/trustedSites?pageSize=100`);
   if (!response.ok) refuse('sites_unavailable');
   const { documents: sites = [] } = (await response.json()) as { documents?: StoredDocument[] };
+  return sites;
+}
+
+async function findTrustedSite(connection: Connection, origin: string) {
+  const isOrigin = ({ fields }: StoredDocument) => fields['origin']?.stringValue === origin;
+  let sites = await listSites(connection);
+  if (origin === OWN_SITE.origin && !sites.some(isOrigin)) {
+    await addOwnSite(connection);
+    sites = await listSites(connection);
+  }
   const site = sites.find(
-    ({ fields }) =>
-      fields['origin']?.stringValue === origin && fields['enabled']?.booleanValue === true,
+    (item) => isOrigin(item) && item.fields['enabled']?.booleanValue === true,
   );
   const projectId = site?.fields['projectId']?.stringValue;
   if (!site || !projectId) return refuse('site_not_trusted');

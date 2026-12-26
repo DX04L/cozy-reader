@@ -32,6 +32,9 @@ Cozy Reader signs people in with Google through its own Firebase project.
   frame. The direct site's login stays, because LinFamily cannot reach it.
 - Waiting screens use the shared `verse-wait.js` (`src/services/cozyVerseWait.ts`), loaded from its
   one source, so a change there shows here as well.
+- LinFamily is trusted by default: the server adds it to `trustedSites` the first time someone comes
+  from it. A Superuser can switch it off or delete it, and it is not added again. Every other site is
+  refused until a Superuser adds it.
 - Logins from trusted sites need the Worker secret `COZY_FIREBASE_SERVICE_ACCOUNT` (the whole JSON
   key of the Firebase Admin service account). Without it those logins are refused and people sign in
   with Google as usual. Never commit it.
