@@ -48,6 +48,20 @@ test('the drive connected last gets new files, and both stay readable', () => {
   expect(isCozyDriveReady('onedrive')).toBe(true);
 });
 
+test('without its app ID, OneDrive is off and Google Drive gets new files', async () => {
+  saveOneDriveGrant('ann', tokens());
+  vi.stubEnv('NEXT_PUBLIC_MICROSOFT_CLIENT_ID', '');
+  expect(activeCozyDrive()).toBeNull();
+  expect(isCozyDriveReady()).toBe(false);
+  await expect(cozyDriveToken('onedrive')).rejects.toMatchObject({ code: 'NETWORK' });
+  saveGoogleDriveGrant('ann', 'google');
+  vi.stubEnv('NEXT_PUBLIC_MICROSOFT_CLIENT_ID', 'cozy-app');
+  saveOneDriveGrant('ann', tokens());
+  vi.stubEnv('NEXT_PUBLIC_MICROSOFT_CLIENT_ID', '');
+  expect(activeCozyDrive()).toBe('gdrive');
+  expect(isCozyDriveReady()).toBe(true);
+});
+
 test('another account in the same browser cannot use the drive', async () => {
   saveOneDriveGrant('ann', tokens());
   profile.uid = 'ben';

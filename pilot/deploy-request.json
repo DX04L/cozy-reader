@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "0fd436080d42fc059689b08f70c267e3662c9b2f",
+  "source": "391665d24ef3a8125a040def7f97b509fbfb1c1e",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-26 Trust the LinFamily site without adding it by hand."
+  "requested": "2026-12-26 Offer only Google Drive for now."
 }

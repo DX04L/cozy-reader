@@ -14,8 +14,9 @@ Cozy Reader signs people in with Google through its own Firebase project.
 - The OneDrive button needs an app registration of its own in Microsoft Entra: any organization and
   personal accounts, with `https://<this site>/onedrive-callback` as a single-page application
   redirect URI and no client secret. Its public Application (client) ID goes in
-  `NEXT_PUBLIC_MICROSOFT_CLIENT_ID` in the same workflow; while that is empty, OneDrive is shown as
-  coming soon. The app sees only its own folder, `Apps/Cozy Reader`.
+  `NEXT_PUBLIC_MICROSOFT_CLIENT_ID` in the same workflow; while that is empty, as it is now,
+  OneDrive is not offered and books kept there cannot be opened. The app sees only its
+  own folder, `Apps/Cozy Reader`.
 - With the two Worker secrets below, a drive is connected once per account, for every browser
   (`src/services/cozyDriveVault.ts`). The lasting access is kept encrypted in `driveGrants/{uid}`,
   which no rule opens; browsers get access for about an hour at a time, and none while the account
