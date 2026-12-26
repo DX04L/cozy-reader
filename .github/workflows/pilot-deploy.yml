@@ -21,9 +21,9 @@ jobs:
       # Public web config of Cozy Reader's own Firebase project, as one-line JSON.
       # Access is protected by apps/readest-app/cozy-firebase/firestore.rules.
       NEXT_PUBLIC_COZY_FIREBASE_CONFIG: '{"apiKey":"AIzaSyCtxz8naEZ12i9f5rywJAiqO50JD2Ttzcc","authDomain":"cozy-reader-4a402.firebaseapp.com","projectId":"cozy-reader-4a402","storageBucket":"cozy-reader-4a402.firebasestorage.app","messagingSenderId":"915874071477","appId":"1:915874071477:web:f2fe536c375e8054448ffc"}'
-      # Application (client) ID of Cozy Reader's Microsoft app; public. While empty, OneDrive is
-      # shown as coming soon.
-      NEXT_PUBLIC_MICROSOFT_CLIENT_ID: 'fd6b708f-4b47-410d-aaa3-5625650ab1ca'
+      # Application (client) ID of Cozy Reader's Microsoft app; public. Empty means OneDrive is off.
+      # To offer it again: 'fd6b708f-4b47-410d-aaa3-5625650ab1ca'
+      NEXT_PUBLIC_MICROSOFT_CLIENT_ID: ''
       # The web client Firebase made for Google sign-in; public. Used to connect Google Drive.
       NEXT_PUBLIC_COZY_GOOGLE_CLIENT_ID: '915874071477-oujamh9as2navrt1ubu90odrkmcuue4d.apps.googleusercontent.com'
       NEXT_PUBLIC_SOURCE_URL: https://github.com/${{ github.repository }}/tree/${{ github.sha }}
