@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "c547ecdcb66b48b69fd1c14c78a9597903370170",
+  "source": "161666cc33b14871b31bcfba6588a23749d280e1",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-26 Show one waiting screen when a book opens."
+  "requested": "2026-12-27 Show one waiting screen when a book opens, and open pages faster."
 }
