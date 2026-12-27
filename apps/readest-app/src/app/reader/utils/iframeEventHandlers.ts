@@ -970,7 +970,11 @@ export const handleTouchStart = (bookKey: string, event: TouchEvent) => {
   target.addEventListener('touchcancel', release);
 };
 
-export const handleTouchMove = (bookKey: string, event: TouchEvent) => {
+export const handleTouchMove = (bookKey: string, event: TouchEvent, isFixedLayout = false) => {
+  // Left to the browser, two fingers on a phone scroll or zoom the page and
+  // the pinch that shows the bars is cut short. Two-finger scrolling stays on
+  // fixed layouts, where a zoomed page needs it.
+  if (!isFixedLayout && event.touches.length > 1 && event.cancelable) event.preventDefault();
   handleTouchEv(bookKey, event, 'iframe-touchmove');
 };
 
@@ -981,3 +985,6 @@ export const handleTouchEnd = (bookKey: string, event: TouchEvent) => {
 export const handleTouchCancel = (bookKey: string, event: TouchEvent) => {
   handleTouchEv(bookKey, event, 'iframe-touchcancel');
 };
+
+/** Safari zooms the page on a pinch whatever the viewport says, unless told not to here. */
+export const handleGestureStart = (event: Event) => event.preventDefault();

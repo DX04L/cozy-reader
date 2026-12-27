@@ -94,6 +94,7 @@ import {
   handleTouchMove,
   handleTouchEnd,
   handleTouchCancel,
+  handleGestureStart,
   resolveImageViewerGesture,
   setImageViewerGesture,
 } from '../utils/iframeEventHandlers';
@@ -821,9 +822,12 @@ const FoliateViewer: React.FC<{
         );
         detail.doc.addEventListener('wheel', handleWheel.bind(null, bookKey));
         detail.doc.addEventListener('touchstart', handleTouchStart.bind(null, bookKey));
-        detail.doc.addEventListener('touchmove', handleTouchMove.bind(null, bookKey), {
-          passive: false,
-        });
+        detail.doc.addEventListener(
+          'touchmove',
+          (event: TouchEvent) => handleTouchMove(bookKey, event, !!bookData?.isFixedLayout),
+          { passive: false },
+        );
+        detail.doc.addEventListener('gesturestart', handleGestureStart, { passive: false });
         detail.doc.addEventListener('touchend', handleTouchEnd.bind(null, bookKey), {
           passive: false,
         });
@@ -986,7 +990,12 @@ const FoliateViewer: React.FC<{
 
   const { handlePageFlip } = usePagination(bookKey, viewRef, containerRef);
   const mouseHandlers = useMouseEvent(bookKey, handlePageFlip);
-  const touchHandlers = useTouchEvent(bookKey, !!appService?.isMobile);
+  const touchHandlers = useTouchEvent(
+    bookKey,
+    // A tablet, or a phone asking for desktop sites, doesn't say it is mobile.
+    !!appService?.isMobile || navigator.maxTouchPoints > 1,
+    !appService?.isMobile,
+  );
   const autoscrollAnchor = useMiddleClickAutoscroll(bookKey, viewRef, containerRef);
 
   const [selectedImage, setSelectedImage] = useState<string | null>(null);

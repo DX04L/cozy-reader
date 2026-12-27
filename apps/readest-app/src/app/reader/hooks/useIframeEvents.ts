@@ -203,10 +203,25 @@ const PINCH_ACTIVATION_THRESHOLD = 24;
 // Once the pair has translated this far together we lock the gesture as a
 // two-finger scroll and stop looking for a pinch for the rest of it.
 const TWO_FINGER_PAN_THRESHOLD = 12;
+// Closing the fingers by this share of their distance is a pinch even when the
+// hand drifts further than that across the page, as it does on a phone.
+const PINCH_CLOSE_RATIO = 0.25;
 
-// `pinchShowsBars` (phones and tablets): only pinching the page in shows the
-// header and footer bars; a swipe up no longer does.
-export const useTouchEvent = (bookKey: string, pinchShowsBars = false) => {
+// Forwarded iframe messages already carry every finger on the page. A React
+// event's `targetTouches` has only those on one element of the margins, so a
+// pinch across two of them would look like one finger.
+const getActiveTouches = (
+  e: IframeTouchEvent | React.TouchEvent<HTMLDivElement>,
+): ArrayLike<IframeTouch> => ('touches' in e && e.touches ? e.touches : e.targetTouches);
+
+// `pinchShowsBars`: pinching the page in shows the header and footer bars. On
+// phones and tablets that is the only gesture that does; elsewhere a swipe up
+// still works beside it.
+export const useTouchEvent = (
+  bookKey: string,
+  pinchShowsBars = false,
+  swipeUpShowsBars = !pinchShowsBars,
+) => {
   const getBookData = useBookDataStore((s) => s.getBookData);
   const { hoveredBookKey, setHoveredBookKey, getViewSettings, getView } = useReaderStore();
 
@@ -281,6 +296,27 @@ export const useTouchEvent = (bookKey: string, pinchShowsBars = false) => {
       separation: getTouchDistance(t0, t1) - getTouchDistance(init0, init1),
       pan: Math.sqrt(panX * panX + panY * panY),
     };
+  };
+
+  /** Shows the bars once two fingers have closed far enough on a reflowable page. */
+  const showBarsOnPinch = (t0: IframeTouch | undefined, t1: IframeTouch | undefined) => {
+    const start = reflowablePinchRef.current;
+    if (!pinchShowsBars || !start || !t0 || !t1) return;
+    const { separation, pan } = getPinchTravel(start, t0, t1);
+    const closed = -separation;
+    if (closed < PINCH_ACTIVATION_THRESHOLD) return;
+    if (closed <= pan && closed < getTouchDistance(...start) * PINCH_CLOSE_RATIO) return;
+    reflowablePinchRef.current = null;
+    setHoveredBookKey(bookKey);
+  };
+
+  /** Where both fingers were as one or both of them left the page. */
+  const getReleasedPair = (e: IframeTouchEvent | React.TouchEvent<HTMLDivElement>) => {
+    const pair = [
+      ...Array.from(getActiveTouches(e)),
+      ...Array.from((e.changedTouches ?? []) as ArrayLike<IframeTouch>),
+    ];
+    return pair.length === 2 ? pair : [];
   };
 
   const buildTouchDetail = (
@@ -373,12 +409,15 @@ export const useTouchEvent = (bookKey: string, pinchShowsBars = false) => {
   const onTouchStart = (e: IframeTouchEvent | React.TouchEvent<HTMLDivElement>) => {
     layeredTurnOwnedRef.current = false;
     layeredTurnCandidateRef.current = false;
-    const t0 = e.targetTouches[0] as IframeTouch | undefined;
-    const t1 = e.targetTouches[1] as IframeTouch | undefined;
+    const t0 = getActiveTouches(e)[0];
+    const t1 = getActiveTouches(e)[1];
+    // One finger on the page means the last gesture is over, even if its
+    // release never got here (the page it was on may be gone).
+    if (t0 && !t1) reflowableMultiTouchRef.current = false;
     if (reflowableMultiTouchRef.current) {
       cancelLayeredTurnTouch(bookKey);
       // Another finger landed: measure from where the fingers are now.
-      if (reflowablePinchRef.current && t0 && t1) reflowablePinchRef.current = [t0, t1];
+      if (t0 && t1) reflowablePinchRef.current = [t0, t1];
       return;
     }
     // iframeEventHandlers owns the lifecycle for forwarded iframe messages.
@@ -408,16 +447,10 @@ export const useTouchEvent = (bookKey: string, pinchShowsBars = false) => {
   };
 
   const onTouchMove = (e: IframeTouchEvent | React.TouchEvent<HTMLDivElement>) => {
-    const t0 = e.targetTouches[0] as IframeTouch | undefined;
-    const t1 = e.targetTouches[1] as IframeTouch | undefined;
+    const t0 = getActiveTouches(e)[0];
+    const t1 = getActiveTouches(e)[1];
     if (reflowableMultiTouchRef.current || latchReflowableMultiTouch(e, t0, t1)) {
-      if (pinchShowsBars && reflowablePinchRef.current && t0 && t1) {
-        const { separation, pan } = getPinchTravel(reflowablePinchRef.current, t0, t1);
-        if (-separation >= PINCH_ACTIVATION_THRESHOLD && -separation > pan) {
-          reflowablePinchRef.current = null;
-          setHoveredBookKey(bookKey);
-        }
-      }
+      showBarsOnPinch(t0, t1);
       return;
     }
     if ((pinchPendingRef.current || isPinchingRef.current) && t0 && t1) {
@@ -524,7 +557,9 @@ export const useTouchEvent = (bookKey: string, pinchShowsBars = false) => {
   const onTouchEnd = (e: IframeTouchEvent | React.TouchEvent<HTMLDivElement>) => {
     layeredTurnCandidateRef.current = false;
     if (reflowableMultiTouchRef.current) {
-      if (e.targetTouches.length === 0) {
+      const [t0, t1] = getReleasedPair(e);
+      showBarsOnPinch(t0, t1);
+      if (getActiveTouches(e).length === 0) {
         reflowableMultiTouchRef.current = false;
         cancelLayeredTurnTouch(bookKey);
         clearSingleTouchState();
@@ -532,8 +567,8 @@ export const useTouchEvent = (bookKey: string, pinchShowsBars = false) => {
       return;
     }
     if (isPinchingRef.current || pinchPendingRef.current) {
-      const t0 = e.targetTouches[0] as IframeTouch | undefined;
-      const t1 = e.targetTouches[1] as IframeTouch | undefined;
+      const t0 = getActiveTouches(e)[0];
+      const t1 = getActiveTouches(e)[1];
       if (t0 && t1) return; // still two fingers down
       const wasPinching = isPinchingRef.current;
       isPinchingRef.current = false;
@@ -555,7 +590,7 @@ export const useTouchEvent = (bookKey: string, pinchShowsBars = false) => {
       cancelLayeredTurnTouch(bookKey);
       return;
     }
-    if (e.targetTouches.length === 0) endLayeredTurnTouch(bookKey);
+    if (getActiveTouches(e).length === 0) endLayeredTurnTouch(bookKey);
     if (!touchStartRef.current) {
       layeredTurnOwnedRef.current = false;
       return;
@@ -564,7 +599,7 @@ export const useTouchEvent = (bookKey: string, pinchShowsBars = false) => {
     // A single-finger touchend has no active targetTouches. changedTouches
     // carries the actual release point; using the last move instead made fast
     // and slow curls commit differently and under-reported the gesture time.
-    const touch = e.changedTouches?.[0] ?? e.targetTouches[0];
+    const touch = e.changedTouches?.[0] ?? getActiveTouches(e)[0];
     if (touch) {
       touchEndRef.current = touch;
     }
@@ -648,7 +683,7 @@ export const useTouchEvent = (bookKey: string, pinchShowsBars = false) => {
           !viewSettings!.scrolled &&
           (!bookData.isFixedLayout || !hasVerticalPanning(getView(bookKey), viewSettings))
         ) {
-          setHoveredBookKey(hoveredBookKey || pinchShowsBars ? null : bookKey);
+          setHoveredBookKey(hoveredBookKey || !swipeUpShowsBars ? null : bookKey);
         }
       } else {
         if (hoveredBookKey) {
@@ -669,7 +704,9 @@ export const useTouchEvent = (bookKey: string, pinchShowsBars = false) => {
     cancelLayeredTurnTouch(bookKey);
     if (preventCompatibilityClick) preventDirectTouchDefault(e);
     if (reflowableMultiTouchRef.current) {
-      if (e.targetTouches.length === 0) reflowableMultiTouchRef.current = false;
+      const [t0, t1] = getReleasedPair(e);
+      showBarsOnPinch(t0, t1);
+      if (getActiveTouches(e).length === 0) reflowableMultiTouchRef.current = false;
       clearSingleTouchState();
       return;
     }
@@ -684,7 +721,7 @@ export const useTouchEvent = (bookKey: string, pinchShowsBars = false) => {
     const touchStart = touchStartRef.current;
     const touch =
       (e.changedTouches?.[0] as IframeTouch | undefined) ??
-      (e.targetTouches[0] as IframeTouch | undefined) ??
+      getActiveTouches(e)[0] ??
       touchEndRef.current ??
       touchStart;
     const endTime = 'timeStamp' in e ? e.timeStamp : Date.now();
@@ -723,7 +760,7 @@ export const useTouchEvent = (bookKey: string, pinchShowsBars = false) => {
       window.removeEventListener('message', handleTouch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hoveredBookKey, pinchShowsBars]);
+  }, [hoveredBookKey, pinchShowsBars, swipeUpShowsBars]);
 
   return {
     onTouchStart,
