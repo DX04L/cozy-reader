@@ -30,7 +30,8 @@ const stubEngine = ({
 
 const makeView = () => {
   const renderer = document.createElement('foliate-paginator');
-  return { view: { renderer } as unknown as FoliateView, renderer };
+  const view = Object.assign(document.createElement('div'), { renderer });
+  return { view: view as unknown as FoliateView, renderer };
 };
 
 const settings = (pageTurnStyle: ViewSettings['pageTurnStyle']) =>
@@ -167,6 +168,10 @@ describe('Page Flip', () => {
     const { view, renderer } = makeView();
     applyPageTurnAttributes(view, settings('flip'), false, false);
     expect(renderer.getAttribute('turn-style')).toBe('curl');
+    // globals.css tells the flip from the curl by this.
+    expect(view.hasAttribute('data-flip-turn')).toBe(true);
+    applyPageTurnAttributes(view, settings('curl'), false, false);
+    expect(view.hasAttribute('data-flip-turn')).toBe(false);
   });
 });
 

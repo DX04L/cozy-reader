@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "bdc8f95ee89a92ff6b8116ae7efd0cd1df9f08e8",
+  "source": "1645ed0e03b32e07b4533a14ffc900c2861558bb",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-27 Have the waiting screen ready from the second visit on."
+  "requested": "2026-12-27 Declutter the reader, page animations to choose from, and a more reliable pinch for the bars."
 }

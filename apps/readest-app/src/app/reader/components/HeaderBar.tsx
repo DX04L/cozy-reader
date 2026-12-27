@@ -3,10 +3,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PiScribbleLoop } from 'react-icons/pi';
 import { VscLibrary } from 'react-icons/vsc';
-import { LuArrowLeft, LuMaximize, LuSearch, LuTextSearch, LuType } from 'react-icons/lu';
+import { LuALargeSmall, LuArrowLeft, LuSearch } from 'react-icons/lu';
 import { isWebAppPlatform } from '@/services/environment';
-import { canToggleFullScreen, toggleFullScreen } from '@/utils/window';
-import { MdOutlineMenu } from 'react-icons/md';
+import { MdMoreVert } from 'react-icons/md';
 
 import { Insets } from '@/types/misc';
 import { useEnv } from '@/context/EnvContext';
@@ -16,34 +15,30 @@ import { useBookData, useBookDataStore } from '@/store/bookDataStore';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useNotebookStore } from '@/store/notebookStore';
 import { useTranslation } from '@/hooks/useTranslation';
-import { useSettingsStore } from '@/store/settingsStore';
 import { useTrafficLightStore } from '@/store/trafficLightStore';
 import { useTrafficLight } from '@/hooks/useTrafficLight';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useSpatialNavigation } from '@/app/reader/hooks/useSpatialNavigation';
 import { useWindowFocusRestore } from '@/app/reader/hooks/useWindowFocusRestore';
-import { getHighlightColorHex } from '../utils/annotatorUtil';
-import { annotationToolQuickActions } from './annotator/AnnotationTools';
-import { AnnotationToolType } from '@/types/annotator';
-import { saveViewSettings } from '@/helpers/settings';
 import { getHeaderTriggerHeight, getHorizontalInsetStyle } from '@/utils/insets';
 import { getBookDataAttributes } from '@/utils/book';
 import { eventDispatcher } from '@/utils/event';
 import { getDirFromUILanguage } from '@/utils/rtl';
 import { isForcedMobileLayout } from '../utils/mobileLayout';
-import { HighlighterIcon } from '@/components/HighlighterIcon';
+import { searchInBook } from '../utils/searchInBook';
 import Button from '@/components/Button';
 import BrandLogo from '@/components/BrandLogo';
 import Dropdown from '@/components/Dropdown';
 import BookToolbar from './bookTools/BookToolbar';
+import { useBookToolProvider } from './bookTools/useBookToolProvider';
 import ModalPortal from '@/components/ModalPortal';
 import WindowButtons from '@/components/WindowButtons';
-import QuickActionMenu from './annotator/QuickActionMenu';
 import SidebarToggler from './SidebarToggler';
 import BookmarkToggler from './BookmarkToggler';
 import NotebookToggler from './NotebookToggler';
 import TranslationToggler from './TranslationToggler';
 import DuoBookModeToggler from './DuoBookModeToggler';
+import DisplayPanel from './DisplayPanel';
 import ViewMenu from './ViewMenu';
 import ReaderAssistantPanel from './ReaderAssistantPanel';
 import SyncInfoDialog from './SyncInfoDialog';
@@ -77,15 +72,13 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   pinned,
 }) => {
   const _ = useTranslation();
-  const { envConfig, appService } = useEnv();
-  const { settings, setSettingsDialogOpen, setSettingsDialogBookKey, setRequestedPanel } =
-    useSettingsStore();
+  const { appService } = useEnv();
   const isWeb = isWebAppPlatform();
   const headerRef = useRef<HTMLDivElement>(null);
   const { isTrafficLightVisible } = useTrafficLight(headerRef);
   const { trafficLightInFullscreen, setTrafficLightVisibility } = useTrafficLightStore();
   const { bookKeys, hoveredBookKey } = useReaderStore();
-  const { isDarkMode, systemUIVisible, statusBarHeight, isIPhoneDuo } = useThemeStore();
+  const { systemUIVisible, statusBarHeight, isIPhoneDuo } = useThemeStore();
   const { isSideBarVisible, getIsSideBarVisible } = useSidebarStore();
   const { isNotebookVisible, getIsNotebookVisible } = useNotebookStore();
   // macOS draws the traffic lights at the window's top left, over the panel
@@ -95,6 +88,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const { getView, getViewSettings, setHoveredBookKey } = useReaderStore();
   const viewSettings = getViewSettings(bookKey);
   const bookData = useBookData(bookKey);
+  const BookHeading = useBookToolProvider(bookKey)?.Heading;
   // Readest Cloud's per-book stamps. Includes the PUSH stamps so this agrees
   // with the View menu's sync row, which has always counted them — otherwise
   // the row could read "Synced 2 minutes ago" while this dialog said "Never
@@ -117,31 +111,16 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const [headerWidth, setHeaderWidth] = useState(0);
   const view = getView(bookKey);
   const iconSize18 = useResponsiveSize(18);
+  const iconSize22 = useResponsiveSize(22);
 
   const docs = view?.renderer.getContents() ?? [];
   const pointerInDoc = docs.some(({ doc }) => doc?.body?.style.cursor === 'pointer');
   const isWindowFocusRestore = useWindowFocusRestore();
 
-  const enableAnnotationQuickActions = viewSettings?.enableAnnotationQuickActions;
-  const annotationQuickActionButton =
-    annotationToolQuickActions.find(
-      (button) => button.type === viewSettings?.annotationQuickAction,
-    ) || annotationToolQuickActions[0]!;
-  const annotationQuickAction = viewSettings?.annotationQuickAction;
-  const AnnotationToolQuickActionIcon = annotationQuickActionButton.Icon;
-  const highlightStyle = settings.globalReadSettings.highlightStyle;
-  const highlightColor = settings.globalReadSettings.highlightStyles[highlightStyle];
-  const highlightHexColor = getHighlightColorHex(settings, highlightColor);
-
   const handleToggleDropdown = (isOpen: boolean) => {
     setIsDropdownOpen(isOpen);
     onDropdownOpenChange?.(isOpen);
     if (!isOpen) setHoveredBookKey('');
-  };
-
-  const handleAnnotationQuickActionSelect = (action: AnnotationToolType | null) => {
-    if (viewSettings?.annotationQuickAction === action) action = null;
-    saveViewSettings(envConfig, bookKey, 'annotationQuickAction', action, false, true);
   };
 
   useEffect(() => {
@@ -195,6 +174,8 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const isMobile = appService?.isMobile || window.innerWidth < 640;
   const phoneHeader = isWeb && window.innerWidth < 640;
   const forceMobileLayout = isForcedMobileLayout(appService?.isMobile, isIPhoneDuo);
+  // The phone's bottom bar has these controls in its own panels.
+  const showDisplayPanel = !forceMobileLayout && window.innerWidth >= 640;
   const triggerHeight = viewSettings ? getHeaderTriggerHeight(gridInsets.top, viewSettings) : 0;
 
   useSpatialNavigation(headerRef, isHeaderVisible);
@@ -267,15 +248,19 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
               <BrandLogo alt='Cozy Reader' width={30} height={30} unoptimized />
             )}
           </button>
-          <div
-            role='contentinfo'
-            aria-label={_('Title') + ' - ' + bookTitle}
-            title={bookTitle}
-            className='header-title min-w-0 truncate text-start text-sm font-semibold'
-            {...getBookDataAttributes(bookTitle, bookData?.book?.metadata)}
-          >
-            {bookTitle}
-          </div>
+          {BookHeading ? (
+            <BookHeading bookKey={bookKey} />
+          ) : (
+            <div
+              role='contentinfo'
+              aria-label={_('Title') + ' - ' + bookTitle}
+              title={bookTitle}
+              className='header-title min-w-0 truncate text-start text-sm font-semibold'
+              {...getBookDataAttributes(bookTitle, bookData?.book?.metadata)}
+            >
+              {bookTitle}
+            </div>
+          )}
         </div>
       )}
       <div
@@ -286,6 +271,8 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           phoneHeader && 'flex-1 gap-x-1 pe-1',
         )}
       >
+        {/* Outside the scroller below, which would clip its menu. */}
+        <BookToolbar bookKey={bookKey} onToggle={handleToggleDropdown} />
         {/* h-full so this scroller spans the whole bar: `overflow-x-auto`
               also clips vertically, and shrink-wrapped to the 32px icons it
               cut the buttons' touch halos back down to 32px (#5401). */}
@@ -331,44 +318,6 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
             />
           )}
         </div>
-        {/* Outside the scroller above, which would clip its menu. */}
-        <BookToolbar bookKey={bookKey} onToggle={handleToggleDropdown} />
-        {enableAnnotationQuickActions && (
-          <Dropdown
-            label={
-              annotationQuickAction
-                ? _('Disable Quick Action')
-                : _('Enable Quick Action on Selection')
-            }
-            className='exclude-title-bar-mousedown dropdown-bottom dropdown-center'
-            menuClassName='relative!'
-            buttonClassName={clsx(
-              'btn btn-ghost h-8 min-h-8 w-8 p-0',
-              viewSettings?.annotationQuickAction && 'bg-base-300/50',
-            )}
-            toggleButton={
-              annotationQuickAction === 'highlight' || annotationQuickAction === null ? (
-                <HighlighterIcon
-                  size={iconSize18}
-                  tipColor={annotationQuickAction === null ? '#8F8F8F' : highlightHexColor}
-                  tipStyle={{
-                    opacity: annotationQuickAction === null ? 0.5 : 0.8,
-                    mixBlendMode: isDarkMode ? 'screen' : 'multiply',
-                  }}
-                />
-              ) : (
-                <AnnotationToolQuickActionIcon size={iconSize18} />
-              )
-            }
-            onToggle={handleToggleDropdown}
-          >
-            <QuickActionMenu
-              bookKey={bookKey}
-              selectedAction={viewSettings.annotationQuickAction}
-              onActionSelect={handleAnnotationQuickActionSelect}
-            />
-          </Dropdown>
-        )}
       </div>
 
       {!isWeb && (
@@ -399,36 +348,26 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           toolsSlot ? 'md:gap-x-3 md:ps-2' : 'bg-base-100 ps-2 sm:gap-x-3',
         )}
       >
+        {showDisplayPanel && (
+          <Dropdown
+            label={_('Display')}
+            containerClassName='h-8'
+            className='exclude-title-bar-mousedown dropdown-bottom dropdown-end'
+            buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0 mt-0'
+            toggleButton={<LuALargeSmall size={iconSize22} />}
+            onToggle={handleToggleDropdown}
+          >
+            <DisplayPanel bookKey={bookKey} />
+          </Dropdown>
+        )}
         {isWeb ? (
           <>
-            <Button
-              // The app header has a magnifier of its own, for the library.
-              icon={toolsSlot ? <LuTextSearch size={iconSize18} /> : <LuSearch size={iconSize18} />}
-              label={_('Search in Book')}
-              onClick={() => {
-                const { getConfig, setConfig } = useBookDataStore.getState();
-                const current = getConfig(bookKey)?.viewSettings;
-                if (current?.sideBarTab === 'annotations') {
-                  setConfig(bookKey, { viewSettings: { ...current, sideBarTab: 'toc' } });
-                }
-                void eventDispatcher.dispatch('search-term', { bookKey, term: null });
-              }}
-            />
-            <Button
-              icon={<LuType size={iconSize18} />}
-              label={_('Display Settings')}
-              onClick={() => {
-                setSettingsDialogBookKey(bookKey);
-                setRequestedPanel(bookData?.isFixedLayout ? 'Layout' : 'Font');
-                setSettingsDialogOpen(true);
-              }}
-            />
-            {canToggleFullScreen(appService) && (
+            {/* The app header has the search field; without it, this opens the sidebar's. */}
+            {!toolsSlot && (
               <Button
-                className='hidden sm:flex'
-                icon={<LuMaximize size={iconSize18} />}
-                label={_('Full Screen')}
-                onClick={() => void toggleFullScreen(appService)}
+                icon={<LuSearch size={iconSize18} />}
+                label={_('Search in Book')}
+                onClick={() => searchInBook(bookKey)}
               />
             )}
             <ReaderAssistantPanel bookKey={bookKey} bookTitle={bookTitle} />
@@ -442,7 +381,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           containerClassName='h-8'
           className='exclude-title-bar-mousedown dropdown-bottom dropdown-end'
           buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0 mt-0'
-          toggleButton={<MdOutlineMenu />}
+          toggleButton={<MdMoreVert size={iconSize18} />}
           onToggle={handleToggleDropdown}
         >
           <ViewMenu

@@ -9,14 +9,15 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { saveViewSettings } from '@/helpers/settings';
 import Slider from '@/components/Slider';
+import DisplayControls from '../DisplayControls';
 
-const FONT_SIZE_LIMITS = {
+export const FONT_SIZE_LIMITS = {
   MIN: 8,
   MAX: 30,
   DEFAULT: 16,
 } as const;
 
-const LINE_HEIGHT_LIMITS = {
+export const LINE_HEIGHT_LIMITS = {
   MIN: 8,
   MAX: 24,
   DEFAULT: 16,
@@ -118,10 +119,10 @@ export const FontLayoutPanel: React.FC<FontLayoutPanelProps> = ({
     // Paddings stay constant in both states (the slide is transform-only) so
     // offsetHeight always reports the panel's settled height; the TTS mini
     // player measures it to stack above the expanded panel.
-    'pb-4 pt-8',
+    'max-h-[calc(100dvh-10rem)] overflow-y-auto pb-4 pt-8',
     actionTab === 'font'
       ? 'pointer-events-auto translate-y-0 ease-out'
-      : 'pointer-events-none invisible translate-y-full overflow-hidden ease-in',
+      : 'pointer-events-none invisible translate-y-full overflow-hidden! ease-in',
   );
 
   return (
@@ -169,6 +170,9 @@ export const FontLayoutPanel: React.FC<FontLayoutPanelProps> = ({
           max={LINE_HEIGHT_LIMITS.MAX}
           onChange={handleLineHeightChange}
         />
+      </div>
+      <div className='-mt-2 flex w-full flex-col gap-4'>
+        <DisplayControls bookKey={bookKey} />
       </div>
       {/* -mt-4 halves the container's gap-y-8 above this row: the sliders are
           peers of each other, this is a trailing escape hatch and reads better

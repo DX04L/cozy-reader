@@ -16,9 +16,9 @@ import { saveSysSettings, saveViewSettings } from '@/helpers/settings';
 import { ImageViewerGesture, PageTurnStyle } from '@/types/book';
 import { SettingsPanelPanelProp } from './SettingsDialog';
 import { getOfferedQuickActions } from '@/app/reader/components/annotator/AnnotationTools';
+import { getPageTurnStyleOptions, getShownPageTurnStyle } from '@/app/reader/utils/pageTurnStyles';
 import { applyPageTurnAttributes } from '@/app/reader/hooks/useCapturedTurn';
 import { resolveImageViewerGesture } from '@/app/reader/utils/iframeEventHandlers';
-import { isTauriAppPlatform } from '@/services/environment';
 import { DEFAULT_SYSTEM_SETTINGS } from '@/services/constants';
 import {
   BoxedList,
@@ -150,22 +150,7 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
   const pageTurnerResetRef = useRef<() => void>(() => {});
   const canShare = canShareText(appService);
 
-  // The layered styles need an engine with full View Transitions support or
-  // the Tauri captured-turn fallback; engines like iOS 18 WebKit crash on
-  // the VT turns, so on the web they only get Push (readest#555).
-  const turnStyleOptions = [
-    { value: 'push', label: _('Push') },
-    ...(appService?.supportsViewTransitionGroup || isTauriAppPlatform()
-      ? [
-          { value: 'slide', label: _('Slide') },
-          { value: 'curl', label: _('Page Curl') },
-        ]
-      : []),
-    // Only the captured and native turns draw the flip.
-    ...(isTauriAppPlatform() ? [{ value: 'flip', label: _('Page Flip') }] : []),
-  ];
-  // On the web a synced flip turns as a curl.
-  const shownTurnStyle = pageTurnStyle === 'flip' && !isTauriAppPlatform() ? 'curl' : pageTurnStyle;
+  const turnStyleOptions = getPageTurnStyleOptions(_, !!appService?.supportsViewTransitionGroup);
 
   const einkAutoRefreshIntervalOptions = [
     { value: '0', label: _('Off') },
@@ -736,11 +721,7 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
         />
         <SettingsRow label={_('Animation Style')} data-setting-id='settings.control.pageTurnStyle'>
           <SettingsSelect
-            // A synced slide/curl setting from another device still reads as
-            // push here when this engine cannot animate it.
-            value={
-              turnStyleOptions.some((opt) => opt.value === shownTurnStyle) ? shownTurnStyle : 'push'
-            }
+            value={getShownPageTurnStyle(pageTurnStyle, turnStyleOptions)}
             onChange={(e) => setPageTurnStyle(e.target.value as PageTurnStyle)}
             ariaLabel={_('Animation Style')}
             options={turnStyleOptions}

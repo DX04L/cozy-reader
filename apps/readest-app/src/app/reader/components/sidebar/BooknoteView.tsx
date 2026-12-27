@@ -386,12 +386,14 @@ const BooknoteView: React.FC<{
     >
       {type === 'annotation' && (
         <AnnotationsToolbar
+          bookKey={bookKey}
           filterKind={filterKind}
           searchInput={searchInput}
           isSearchVisible={isSearchBarVisible}
           annotationCount={counts.annotations}
           matchCount={filteredNotes.length}
           isFiltering={isFiltering}
+          onOpenSearch={() => setSearchBarVisible(true)}
           onCloseSearch={() => setSearchBarVisible(false)}
           colors={facets.colors}
           styles={facets.styles}

@@ -193,6 +193,7 @@ import { eventDispatcher } from '@/utils/event';
 const makeView = () =>
   ({
     renderer: h.renderer,
+    toggleAttribute: vi.fn(),
     lastLocation: { cfi: 'current-page' },
     prev: vi.fn(),
     next: vi.fn(),

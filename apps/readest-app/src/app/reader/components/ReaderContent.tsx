@@ -62,6 +62,8 @@ import PageboundLinkDialog from './pagebound/PageboundLinkDialog';
 import ModalPortal from '@/components/ModalPortal';
 import NotebookTransitionAlert from './notebook/NotebookTransitionAlert';
 import BookToolPane from './bookTools/BookToolPane';
+import { getBookToolProvider } from './bookTools/registry';
+import { useBookToolProvider } from './bookTools/useBookToolProvider';
 
 /**
  * How long the close path waits for the Notion flush before giving up on it.
@@ -112,6 +114,8 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   const fullscreen = useWebFullscreen();
   const showTopBar = isWebAppPlatform() && isComputer && !fullscreen;
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
+  const bookToolProvider = useBookToolProvider(bookKeys?.[0] ?? null);
+  const BookHeading = bookToolProvider?.Heading;
   const isInitiating = useRef(false);
   const [blockedNotebookBookKey, setBlockedNotebookBookKey] = useState<string | null>(null);
   const pendingNotebookTransitionRef = useRef<(() => Promise<void>) | null>(null);
@@ -429,6 +433,15 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     });
   };
 
+  useEffect(() => {
+    const handleSearchLibrary = (event: CustomEvent) => {
+      const term = (event.detail as { term?: string } | undefined)?.term?.trim();
+      if (term) void handleCloseBooksToLibrary(new URLSearchParams({ q: term }).toString());
+    };
+    eventDispatcher.on('search-library', handleSearchLibrary);
+    return () => eventDispatcher.off('search-library', handleSearchLibrary);
+  });
+
   const handleCloseBook = async (bookKey: string) => {
     // Header X / pane close: an SPA-side close on web and the main window.
     // The Tauri window branches below destroy their webview, so they are
@@ -485,7 +498,10 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
       {showTopBar && (
         <ReaderTopBar
           title={
-            bookKeys.length === 1 && (
+            bookKeys.length === 1 &&
+            (BookHeading ? (
+              <BookHeading bookKey={bookKeys[0]!} />
+            ) : (
               <div
                 role='contentinfo'
                 aria-label={_('Title') + ' - ' + bookData.book.title}
@@ -495,7 +511,10 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
               >
                 {bookData.book.title}
               </div>
-            )
+            ))
+          }
+          bookKey={
+            sideBarBookKey && bookKeys.includes(sideBarBookKey) ? sideBarBookKey : bookKeys[0]!
           }
           toolsSlot={toolsSlot}
           setToolsSlot={setToolsSlot}
@@ -548,6 +567,12 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
             isOpen={!!showDetailsBook}
             book={showDetailsBook}
             onClose={() => setShowDetailsBook(null)}
+            aboutLink={
+              getBookToolProvider({
+                identifier: showDetailsBook.metadata?.identifier,
+                title: showDetailsBook.title,
+              })?.aboutLink
+            }
             handleBookMetadataUpdate={(book, metadata, tags) =>
               saveBookMetadataEdit(envConfig, book, metadata, tags, !!user)
             }

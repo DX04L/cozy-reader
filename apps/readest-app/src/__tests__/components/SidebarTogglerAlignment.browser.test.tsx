@@ -117,14 +117,7 @@ describe('sidebar toggler stays put when the sidebar opens', () => {
 
     render(
       <div className='w-80'>
-        <SidebarHeader
-          bookKey='book-1'
-          isPinned={false}
-          isSearchBarVisible={false}
-          onClose={vi.fn()}
-          onTogglePin={vi.fn()}
-          onToggleSearchBar={vi.fn()}
-        />
+        <SidebarHeader bookKey='book-1' isPinned={false} onClose={vi.fn()} onTogglePin={vi.fn()} />
       </div>,
     );
     expect(togglerLeft()).toBe(closedLeft);

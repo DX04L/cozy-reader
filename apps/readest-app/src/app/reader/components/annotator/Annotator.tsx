@@ -95,7 +95,6 @@ import {
 import { AnnotationToolType } from '@/types/annotator';
 import {
   TEXT_SELECTION_MENU,
-  getTextSelectionMenuOrder,
   getTextSelectionMenuGrid,
   planTextAnnotationChanges,
 } from '@/vendor/shared-engines/text-annotation/engine.mjs';
@@ -430,15 +429,12 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   );
   const annotPopupToolSize = useResponsiveSize(44);
   const annotPopupSeparatorSize = useResponsiveSize(12);
-  const configuredToolbarToolTypes = getToolbarToolTypes(
+  const toolbarToolTypes = getToolbarToolTypes(
     viewSettings.annotationToolbarItems,
     canShare,
     isSystemDictionarySupported(),
   );
   const assistantSelection = isWebAppPlatform() && selection?.text.trim() ? selection : null;
-  const selectionMenuOrder = getTextSelectionMenuOrder(configuredToolbarToolTypes, {
-    assistant: !!assistantSelection,
-  });
   // The book type's own tool; a footnote window isn't part of the book's text.
   const { selectionTool } =
     getBookToolProvider({
@@ -446,9 +442,6 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
       title: bookData.book?.title,
     }) ?? {};
   const bookToolCount = Number(!!selectionTool && !!selection && !selection.popup);
-  const toolbarToolTypes = cozySelectionMenu
-    ? selectionMenuOrder.filter((type): type is AnnotationToolType => type !== 'assistant')
-    : configuredToolbarToolTypes;
   const toolbarGroupStarts = getToolbarGroupStarts(
     viewSettings.annotationToolbarItems,
     canShare,
@@ -470,7 +463,9 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const toolbarGrid = showsNotes
     ? { rows: 1, columns: 0 }
     : cozySelectionMenu
-      ? getTextSelectionMenuGrid(selectionMenuOrder.length + bookToolCount)
+      ? getTextSelectionMenuGrid(
+          toolbarToolTypes.length + Number(!!assistantSelection) + bookToolCount,
+        )
       : getToolbarGrid(
           toolbarToolTypes.length + Number(!!assistantSelection) + bookToolCount,
           annotPopupMaxWidth,
@@ -3124,8 +3119,23 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     })
     .filter((button): button is NonNullable<typeof button> => button !== null);
 
+  if (selectionTool && selection && bookToolCount) {
+    const run = selectionTool.prepare(bookKey, selection.segments ?? [selection]);
+    toolButtons.push({
+      tooltipText: _(selectionTool.label),
+      Icon: selectionTool.Icon,
+      separatorBefore: false,
+      disabled: !run,
+      onClick: () => {
+        run?.();
+        handleDismissPopupAndSelection();
+      },
+    });
+  }
+
+  // Last, after everything that works on the text itself.
   if (assistantSelection) {
-    const assistantButton = {
+    toolButtons.push({
       tooltipText: 'Pinky-L 閱讀助手',
       Icon: LuSparkles,
       separatorBefore: false,
@@ -3138,23 +3148,6 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         const text = assistantSelection.text.slice(0, 12000);
         handleDismissPopupAndSelection();
         void eventDispatcher.dispatch(READER_ASSISTANT_SELECTION, { bookKey, location, text });
-      },
-    };
-    if (cozySelectionMenu)
-      toolButtons.splice(selectionMenuOrder.indexOf('assistant'), 0, assistantButton);
-    else toolButtons.push(assistantButton);
-  }
-
-  if (selectionTool && selection && bookToolCount) {
-    const run = selectionTool.prepare(bookKey, selection.segments ?? [selection]);
-    toolButtons.push({
-      tooltipText: _(selectionTool.label),
-      Icon: selectionTool.Icon,
-      separatorBefore: false,
-      disabled: !run,
-      onClick: () => {
-        run?.();
-        handleDismissPopupAndSelection();
       },
     });
   }

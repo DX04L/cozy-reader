@@ -17,7 +17,7 @@ vi.mock('@/app/reader/hooks/useBooksManager', () => ({
 }));
 
 // eslint-disable-next-line import/first
-import BookMenu from '@/app/reader/components/sidebar/BookMenu';
+import ReadingToolsMenu from '@/app/reader/components/ReadingToolsMenu';
 
 const makeBook = (hash: string, title: string, format: BookFormat): Book => ({
   hash,
@@ -50,19 +50,19 @@ afterEach(() => {
   cleanup();
 });
 
-describe('BookMenu Parallel Read book list', () => {
+describe('ReadingToolsMenu Parallel Read book list', () => {
   it('lists downloaded EPUB books', () => {
-    render(<BookMenu />);
+    render(<ReadingToolsMenu bookKey='book1' />);
     expect(screen.getByRole('menuitem', { name: /An EPUB Book/ })).toBeTruthy();
   });
 
   it('lists downloaded PDF books so a PDF can be opened in parallel (#4991)', () => {
-    render(<BookMenu />);
+    render(<ReadingToolsMenu bookKey='book1' />);
     expect(screen.getByRole('menuitem', { name: /A PDF Book/ })).toBeTruthy();
   });
 });
 
-describe('BookMenu Enter Parallel Sync', () => {
+describe('ReadingToolsMenu Enter Parallel Sync', () => {
   beforeEach(() => {
     (useReaderStore.setState as unknown as (state: unknown) => void)({
       bookKeys: ['book1', 'book2'],
@@ -79,7 +79,7 @@ describe('BookMenu Enter Parallel Sync', () => {
 
   // The same book open twice, its English half beside its Swedish half.
   it('keeps the sections the books are on in step (#4991)', () => {
-    render(<BookMenu />);
+    render(<ReadingToolsMenu bookKey='book1' />);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Enter Parallel Sync' }));
 
     const { areParallels, getSectionOffset } = useParallelViewStore.getState();

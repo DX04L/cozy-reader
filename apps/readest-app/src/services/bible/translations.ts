@@ -448,6 +448,10 @@ export const BIBLE_BOOK_NAMES: Record<'zh' | 'en', string[]> = {
   ],
 };
 
+/** The names of the books in a translation's own language. */
+export const bibleBookNames = (t: BibleTranslation) =>
+  BIBLE_BOOK_NAMES[t.lang.startsWith('zh') ? 'zh' : 'en'];
+
 /** Chapters per book in the English versification. */
 export const BIBLE_CHAPTER_COUNTS = [
   50, 40, 27, 36, 34, 24, 21, 4, 31, 24, 22, 25, 29, 36, 10, 13, 10, 42, 150, 31, 12, 8, 66, 52, 5,
@@ -473,21 +477,6 @@ export const chapterCount = (book: number, translation?: BibleTranslation) => {
     if (BIBLE_BOOK_CODES[book] === 'MAL') return 3;
   }
   return count;
-};
-
-/** The chapter after (+1) or before (-1) a position, across available books. */
-export const stepChapter = (
-  pos: BiblePosition,
-  delta: 1 | -1,
-  translation?: BibleTranslation,
-): BiblePosition | null => {
-  const chapter = pos.chapter + delta;
-  const count = chapterCount(pos.book, translation);
-  if (!count) return null;
-  if (chapter >= 1 && chapter <= count) return { book: pos.book, chapter };
-  const book = pos.book + delta;
-  const adjacentCount = chapterCount(book, translation);
-  return adjacentCount ? { book, chapter: delta === 1 ? 1 : adjacentCount } : null;
 };
 
 export const verseEnd = ([first, label]: BibleChapterData['v'][number]) =>

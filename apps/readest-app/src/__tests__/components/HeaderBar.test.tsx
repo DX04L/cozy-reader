@@ -149,15 +149,13 @@ describe('HeaderBar button order (#8044)', () => {
       (el) => el.getAttribute('data-dropdown') ?? el.getAttribute('aria-label') ?? el.textContent,
     );
 
-  it('puts Instant Draw next to the Quick Action button and Translate next to Notebook', () => {
+  it('puts Translate next to Notebook, and the menu last', () => {
     enableAnnotationQuickActions = true;
     setViewport(834, 1194);
     const { container } = renderHeader();
 
-    expect(controls(container.querySelector('.header-tools-start')).slice(-2)).toEqual([
-      'Instant Draw',
-      'Enable Quick Action on Selection',
-    ]);
+    // The quick action is chosen in Settings, not from the bar.
+    expect(controls(container.querySelector('.header-tools-start')).at(-1)).toBe('Instant Draw');
     expect(controls(container.querySelector('.header-tools-end'))).toEqual([
       'translation-toggler',
       'notebook-toggler',

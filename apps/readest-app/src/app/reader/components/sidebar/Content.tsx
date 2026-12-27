@@ -9,6 +9,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-react';
 import 'overlayscrollbars/overlayscrollbars.css';
 
+import TOCToolbar from './TOCToolbar';
 import TOCView from './TOCView';
 import BooknoteView from './BooknoteView';
 import TabNavigation from './TabNavigation';
@@ -63,7 +64,7 @@ const SidebarContent: React.FC<{
       return;
     }
 
-    // The header search icon is contextual (annotation search vs in-book
+    // The search is contextual (annotation search vs in-book
     // search), so an open search bar never survives a tab switch.
     setSearchBarVisible(false);
     if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
@@ -90,6 +91,7 @@ const SidebarContent: React.FC<{
           'font-sans text-base font-normal sm:text-sm',
         )}
       >
+        {targetTab === 'toc' && <TOCToolbar bookKey={sideBarBookKey} />}
         {targetTab === 'history' ? (
           <ChatHistoryView bookKey={sideBarBookKey} />
         ) : (

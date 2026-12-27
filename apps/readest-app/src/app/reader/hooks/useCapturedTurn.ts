@@ -101,6 +101,9 @@ export const getCapturedTurnStyle = (
   return null;
 };
 
+/** On the <foliate-view> of a book whose browser-drawn curls are shown as flips. */
+const FLIP_TURN_ATTRIBUTE = 'data-flip-turn';
+
 /**
  * Single source of truth for the page-turn renderer attributes. When a
  * captured turn is active the paginator must stay out of the way: no
@@ -131,6 +134,9 @@ export const applyPageTurnAttributes = (
   } else {
     view.renderer.removeAttribute('turn-style');
   }
+  // The paginator has no flip: it runs the curl, which globals.css redraws as
+  // a page swinging over on its spine.
+  view.toggleAttribute(FLIP_TURN_ATTRIBUTE, viewSettings.pageTurnStyle === 'flip');
   // A page wipe's swipes don't turn pages: its page copy takes most of them.
   const wiping = !animated && !viewSettings.scrolled;
   if (viewSettings.disableSwipe || captured || wiping) {

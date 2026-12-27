@@ -40,14 +40,7 @@ const paddingLeft = (selector: string) =>
 const renderHeaders = () =>
   render(
     <>
-      <SidebarHeader
-        bookKey='book-1'
-        isPinned
-        isSearchBarVisible={false}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onToggleSearchBar={vi.fn()}
-      />
+      <SidebarHeader bookKey='book-1' isPinned onClose={vi.fn()} onTogglePin={vi.fn()} />
       <NotebookHeader
         bookKey='book-1'
         activeTab='notes'

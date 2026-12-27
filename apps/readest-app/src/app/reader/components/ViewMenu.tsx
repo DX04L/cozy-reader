@@ -2,16 +2,14 @@ import clsx from 'clsx';
 import React, { useEffect } from 'react';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BiMoon, BiSun } from 'react-icons/bi';
-import { PiGear, PiChartBar, PiCardsThree } from 'react-icons/pi';
-import { TbSunMoon } from 'react-icons/tb';
-import { MdZoomOut, MdZoomIn, MdCheck, MdInfoOutline, MdOutlineSensors } from 'react-icons/md';
+import { LuMaximize } from 'react-icons/lu';
+import { RiTranslate2 } from 'react-icons/ri';
+import { PiGear } from 'react-icons/pi';
+import { MdZoomOut, MdZoomIn, MdCheck, MdInfoOutline } from 'react-icons/md';
 import { MdRemove, MdAdd, MdContrast } from 'react-icons/md';
 import { MdSync, MdSyncProblem } from 'react-icons/md';
 import { IoMdExpand } from 'react-icons/io';
 import { IoShareOutline } from 'react-icons/io5';
-import { setReadingStatsDialogVisible } from '@/components/stats/ReadingStatsDialog';
-import { setVocabularyDialogVisible } from '@/components/vocabulary/VocabularyDialog';
 import { TbArrowAutofitWidth } from 'react-icons/tb';
 import { TbColumns1, TbColumns2 } from 'react-icons/tb';
 import { TbCarouselVertical, TbCarouselHorizontal } from 'react-icons/tb';
@@ -26,25 +24,25 @@ import {
 } from '@/services/constants';
 import { useEnv } from '@/context/EnvContext';
 import { useAuth } from '@/context/AuthContext';
-import { useThemeStore } from '@/store/themeStore';
 import { useReaderStore } from '@/store/readerStore';
-import { useBookConfig, useBookData } from '@/store/bookDataStore';
+import { useBookConfig, useBookData, useBookDataStore } from '@/store/bookDataStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useCloudSyncStatus } from '@/hooks/useCloudSyncStatus';
 import { getStyles } from '@/utils/style';
-import { navigateToLogin, navigateToProfile } from '@/utils/nav';
+import { navigateToLogin } from '@/utils/nav';
 import { getScrollGapAttr } from '@/utils/webtoon';
 import { applyPageTurnAttributes } from '@/app/reader/hooks/useCapturedTurn';
 import { eventDispatcher } from '@/utils/event';
 import { getCurrentRendererLayout, useDuoPose } from '@/hooks/useDuoPose';
-import { nextThemeMode } from '@/utils/ambientLight';
 import { saveViewSettings } from '@/helpers/settings';
 import { canToggleFullScreen, toggleFullScreen } from '@/utils/window';
 import { setCoverSpread } from '@/utils/spread';
 import MenuItem from '@/components/MenuItem';
 import Menu from '@/components/Menu';
-import TranslationToggler from './TranslationToggler';
+import IntegrationSyncMenuItems from './IntegrationSyncMenuItems';
+import ReadingToolsMenu from './ReadingToolsMenu';
+import { useTranslationToggle } from '../hooks/useTranslationToggle';
 
 interface ViewMenuProps {
   bookKey: string;
@@ -71,7 +69,7 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
   const viewSettings = getViewSettings(bookKey)!;
   const viewState = getViewState(bookKey);
 
-  const { themeMode, setThemeMode } = useThemeStore();
+  const translation = useTranslationToggle(bookKey);
   const [isScrolledMode, setScrolledMode] = useState(viewSettings!.scrolled);
   const [scrolledDirection, setScrolledDirection] = useState(
     viewSettings!.scrolledDirection ?? 'vertical',
@@ -79,9 +77,6 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
   const [webtoonMode, setWebtoonMode] = useState(viewSettings!.webtoonMode ?? false);
   const [lockHorizontalPan, setLockHorizontalPan] = useState(
     viewSettings!.lockHorizontalPan ?? false,
-  );
-  const [isParagraphMode, setParagraphMode] = useState(
-    viewSettings?.paragraphMode?.enabled ?? false,
   );
   const [zoomLevel, setZoomLevel] = useState(viewSettings!.zoomLevel!);
   const [contrast, setContrast] = useState(viewSettings!.contrast ?? 100);
@@ -112,33 +107,12 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
   const decreaseContrast = () =>
     setContrast((prev) => Math.max(prev - CONTRAST_STEP, MIN_CONTRAST));
   const resetContrast = () => setContrast(100);
-  const toggleScrolledMode = () => setScrolledMode(!isScrolledMode);
   const toggleWebtoonMode = () => setWebtoonMode(!webtoonMode);
   const toggleLockHorizontalPan = () => setLockHorizontalPan(!lockHorizontalPan);
-  const toggleParagraphMode = () => {
-    setParagraphMode(!isParagraphMode);
-    eventDispatcher.dispatch('toggle-paragraph-mode', { bookKey });
-    setIsDropdownOpen?.(false);
-  };
-
-  const openReadingStats = () => {
-    setIsDropdownOpen?.(false);
-    setReadingStatsDialogVisible(true);
-  };
-
-  const openVocabulary = () => {
-    setIsDropdownOpen?.(false);
-    setVocabularyDialogVisible(true);
-  };
-
   const openSettingsDialog = () => {
     setIsDropdownOpen?.(false);
     setSettingsDialogBookKey(bookKey);
     setSettingsDialogOpen(true);
-  };
-
-  const cycleThemeMode = () => {
-    setThemeMode(nextThemeMode(themeMode, !!appService?.hasAmbientLightSensor));
   };
 
   const handleFullScreen = () => {
@@ -187,14 +161,17 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
     eventDispatcher.dispatch('push-kosync', { bookKey, provider: 'bookorbit' });
   };
 
-  const handleStartRSVP = () => {
+  // `book` is the snapshot taken when the reader opened it, so its page count
+  // is the previous session's, and missing altogether on a first read. The
+  // live config carries the count for the layout on screen now (#5516).
+  const showAboutBook = () => {
     setIsDropdownOpen?.(false);
-    eventDispatcher.dispatch('rsvp-start', { bookKey });
-  };
-
-  const toggleAutoScroll = () => {
-    setIsDropdownOpen?.(false);
-    eventDispatcher.dispatch('autoscroll-toggle', { bookKey });
+    if (!bookData?.book) return;
+    const progress = useBookDataStore.getState().getConfig(bookKey)?.progress;
+    eventDispatcher.dispatchSync(
+      'show-book-details',
+      progress ? { ...bookData.book, progress } : bookData.book,
+    );
   };
 
   const handleShare = () => {
@@ -518,57 +495,49 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
         </>
       )}
 
-      {!bookData.isFixedLayout && (
-        <MenuItem
-          label={_('Scrolled Mode')}
-          shortcut='Shift+J'
-          Icon={isScrolledMode ? MdCheck : undefined}
-          onClick={toggleScrolledMode}
-        />
+      {bookData.isFixedLayout && (
+        <>
+          {bookData.book?.format === 'PDF' && appService?.supportsCanvasContext2DFilter && (
+            <MenuItem
+              label={_('Apply Theme Colors')}
+              Icon={applyThemeToPDF ? MdCheck : undefined}
+              onClick={() => setApplyThemeToPDF(!applyThemeToPDF)}
+            />
+          )}
+          <MenuItem label={_('Webtoon Mode')} toggled={webtoonMode} onClick={toggleWebtoonMode} />
+          <hr aria-hidden='true' className='border-base-300 my-1' />
+        </>
       )}
 
-      <MenuItem
-        label={_('Auto Scroll')}
-        shortcut='Shift+A'
-        Icon={viewState?.autoScrollEnabled ? MdCheck : undefined}
-        onClick={toggleAutoScroll}
-        // Paginated reflowable pages are wiped in (#7575).
-        disabled={!isScrolledMode && bookData.isFixedLayout}
+      {canToggleFullScreen(appService) && (
+        <MenuItem
+          label={_('Fullscreen')}
+          shortcut='F11'
+          Icon={LuMaximize}
+          onClick={handleFullScreen}
+        />
+      )}
+      {showWebTools && translation.offered && (
+        <MenuItem
+          label={_('Translate Whole Page')}
+          description={translation.enabled ? _('ON') : _('OFF')}
+          Icon={RiTranslate2}
+          onClick={() => {
+            setIsDropdownOpen?.(false);
+            translation.toggle();
+          }}
+        />
+      )}
+      <ReadingToolsMenu
+        bookKey={bookKey}
+        showDraw={showWebTools}
+        setIsDropdownOpen={setIsDropdownOpen}
       />
-
-      {bookData.book?.format === 'PDF' && appService?.supportsCanvasContext2DFilter && (
-        <MenuItem
-          label={_('Apply Theme Colors')}
-          Icon={applyThemeToPDF ? MdCheck : undefined}
-          onClick={() => setApplyThemeToPDF(!applyThemeToPDF)}
-        />
-      )}
 
       <hr aria-hidden='true' className='border-base-300 my-1' />
 
-      {bookData.isFixedLayout ? (
-        <>
-          <MenuItem label={_('Webtoon Mode')} toggled={webtoonMode} onClick={toggleWebtoonMode} />
-          {/* A PDF's text layer reads like any book's text (#8182). */}
-          {bookData.book?.format === 'PDF' && (
-            <MenuItem
-              label={_('Speed Reading Mode')}
-              shortcut='Shift+V'
-              onClick={handleStartRSVP}
-            />
-          )}
-        </>
-      ) : (
-        <>
-          <MenuItem
-            label={_('Paragraph Mode')}
-            shortcut='Shift+P'
-            Icon={isParagraphMode ? MdCheck : undefined}
-            onClick={toggleParagraphMode}
-          />
-          <MenuItem label={_('Speed Reading Mode')} shortcut='Shift+V' onClick={handleStartRSVP} />
-        </>
-      )}
+      <MenuItem label={_('Share Book')} Icon={IoShareOutline} onClick={handleShare} />
+      <MenuItem label={_('About This Book')} Icon={MdInfoOutline} onClick={showAboutBook} />
 
       <hr aria-hidden='true' className='border-base-300 my-1' />
 
@@ -606,58 +575,8 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
           </button>
         }
       />
-
-      <hr aria-hidden='true' className='border-base-300 my-1' />
-
-      {canToggleFullScreen(appService) && (
-        <MenuItem label={_('Fullscreen')} onClick={handleFullScreen} />
-      )}
-      <MenuItem
-        label={
-          themeMode === 'dark'
-            ? _('Dark Mode')
-            : themeMode === 'light'
-              ? _('Light Mode')
-              : themeMode === 'ambient'
-                ? _('Ambient Mode')
-                : _('Auto Mode')
-        }
-        Icon={
-          themeMode === 'dark'
-            ? BiMoon
-            : themeMode === 'light'
-              ? BiSun
-              : themeMode === 'ambient'
-                ? MdOutlineSensors
-                : TbSunMoon
-        }
-        onClick={cycleThemeMode}
-      />
-      <MenuItem label={_('Reading Statistics')} Icon={PiChartBar} onClick={openReadingStats} />
-      <MenuItem label={_('Vocabulary')} Icon={PiCardsThree} onClick={openVocabulary} />
+      <IntegrationSyncMenuItems bookKey={bookKey} setIsDropdownOpen={setIsDropdownOpen} />
       <MenuItem label={_('Settings')} Icon={PiGear} onClick={openSettingsDialog} />
-      <hr aria-hidden='true' className='border-base-300 my-1' />
-
-      {showWebTools && (
-        <>
-          <MenuItem
-            label={_('Instant {{action}}', { action: _('Draw') })}
-            onClick={() => {
-              setIsDropdownOpen?.(false);
-              void eventDispatcher.dispatch('handwriting', { action: 'toggle', bookKey });
-            }}
-          />
-          <div className='px-2'>
-            <TranslationToggler bookKey={bookKey} />
-          </div>
-          <MenuItem
-            label={_('Account')}
-            disabled={process.env['NEXT_PUBLIC_SUPABASE_URL'] === 'https://pilot-auth.invalid'}
-            onClick={() => (user ? navigateToProfile(router) : navigateToLogin(router))}
-          />
-        </>
-      )}
-      <MenuItem label={_('Share Book')} Icon={IoShareOutline} onClick={handleShare} />
     </Menu>
   );
 };

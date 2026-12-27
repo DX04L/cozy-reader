@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { LuBookOpenText, LuColumns2 } from 'react-icons/lu';
 import { useReaderStore } from '@/store/readerStore';
-import { useBookData } from '@/store/bookDataStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useEnv } from '@/context/EnvContext';
 import { eventDispatcher } from '@/utils/event';
@@ -15,34 +14,20 @@ import {
   chapterCount,
   type VerseRef,
 } from '@/services/bible/translations';
-import type { BookToolProvider, BookToolSection } from '../registry';
+import type { BookToolChoice, BookToolProvider, BookToolSection } from '../registry';
 import { useBibleStore } from './bibleStore';
 import BibleComparePane from './BibleComparePane';
-import {
-  adjacentChapter,
-  getCurrentVerse,
-  goToRef,
-  PARAGRAPH_CLASS,
-  setDestination,
-} from './currentVerse';
+import BibleHeading from './BibleHeading';
+import { getCurrentVerse, PARAGRAPH_CLASS, setDestination } from './currentVerse';
+import { useCurrentTranslation } from './useCurrentTranslation';
 import { selectedVerses } from './selectedVerses';
-
-const useCurrentTranslation = (bookKey: string) => {
-  const data = useBookData(bookKey);
-  return findTranslationOf({
-    identifier: data?.bookDoc?.metadata?.identifier ?? data?.book?.metadata?.identifier,
-    title: data?.book?.title,
-  });
-};
 
 const useSections = (bookKey: string): BookToolSection[] => {
   const _ = useTranslation();
   const current = useCurrentTranslation(bookKey);
   const { envConfig } = useEnv();
-  const { layout, setLayout, compare, setCompare, setPicking } = useBibleStore();
+  const { compare, setCompare } = useBibleStore();
   const position = getCurrentVerse(bookKey);
-  const previous = adjacentChapter(bookKey, -1, current);
-  const next = adjacentChapter(bookKey, 1, current);
 
   const switchTo = async (id: string) => {
     if (id === current?.id) return;
@@ -94,43 +79,6 @@ const useSections = (bookKey: string): BookToolSection[] => {
 
   return [
     {
-      kind: 'action',
-      id: 'chapter',
-      label: _('Choose a Chapter'),
-      onClick: () => setPicking(bookKey),
-    },
-    ...(previous
-      ? [
-          {
-            kind: 'action' as const,
-            id: 'previous',
-            label: _('Previous Chapter'),
-            onClick: () => goToRef(bookKey, previous),
-          },
-        ]
-      : []),
-    ...(next
-      ? [
-          {
-            kind: 'action' as const,
-            id: 'next',
-            label: _('Next Chapter'),
-            onClick: () => goToRef(bookKey, next),
-          },
-        ]
-      : []),
-    {
-      kind: 'choice',
-      id: 'layout',
-      title: _('Text Layout'),
-      value: layout,
-      options: [
-        { value: 'verse', label: _('Verse by Verse') },
-        { value: 'paragraph', label: _('Paragraphs') },
-      ],
-      onSelect: (value) => setLayout(value === 'paragraph' ? 'paragraph' : 'verse'),
-    },
-    {
       kind: 'choice',
       id: 'translation',
       title: _('Bible Version'),
@@ -149,11 +97,23 @@ const useSections = (bookKey: string): BookToolSection[] => {
       ],
       onSelect: (value) => setCompare(value === 'off' ? null : value),
     },
+  ];
+};
+
+const useDisplaySections = (): BookToolChoice[] => {
+  const _ = useTranslation();
+  const { layout, setLayout } = useBibleStore();
+  return [
     {
-      kind: 'action',
-      id: 'licences',
-      label: _('Bible translation sources and licences'),
-      onClick: () => window.open('/bible/NOTICE.md', '_blank', 'noreferrer'),
+      kind: 'choice',
+      id: 'layout',
+      title: _('Text Layout'),
+      value: layout,
+      options: [
+        { value: 'verse', label: _('Verse by Verse') },
+        { value: 'paragraph', label: _('Paragraphs') },
+      ],
+      onSelect: (value) => setLayout(value === 'paragraph' ? 'paragraph' : 'verse'),
     },
   ];
 };
@@ -175,10 +135,18 @@ const useBookEffects = (bookKey: string) => {
 
 export const bibleTools: BookToolProvider = {
   id: 'bible',
-  label: 'Bible',
+  label: stubTranslation('Bible Version'),
   Icon: LuBookOpenText,
   match: (book) => !!findTranslationOf(book),
   useSections,
+  useMenuText: (bookKey) => useCurrentTranslation(bookKey)?.abbr,
+  Heading: BibleHeading,
+  useDisplaySections,
+  aboutLink: {
+    label: stubTranslation('Bible translation sources and licences'),
+    href: '/bible/NOTICE.md',
+  },
+  hasFixedContents: true,
   useBookEffects,
   selectionTool: {
     label: stubTranslation('Compare Selected Verses'),

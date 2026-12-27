@@ -19,6 +19,7 @@ import useShortcuts from '@/hooks/useShortcuts';
 import WindowButtons from '@/components/WindowButtons';
 import { getDirFromUILanguage } from '@/utils/rtl';
 import Dropdown from '@/components/Dropdown';
+import SegmentedControl from '@/components/SegmentedControl';
 import BoxedList from '@/components/settings/primitives/BoxedList';
 import SettingLabel from '@/components/settings/primitives/SettingLabel';
 import {
@@ -30,11 +31,8 @@ import {
 import LibraryMenu from './LibraryMenu';
 import LibrarySearchOptionsMenu from './LibrarySearchOptionsMenu';
 
-/** Set by the reader's import button: the library opens its import menu when it next shows. */
-export const OPEN_IMPORT_MENU_KEY = 'openImportMenu';
-
 // The search field folds into a magnifier when it would be left with less than this.
-const MIN_READER_SEARCH_WIDTH = 240;
+const MIN_READER_SEARCH_WIDTH = 280;
 // Kept for the book title and the gaps around it before the search field gets any room.
 const READER_TITLE_WIDTH = 176;
 
@@ -45,7 +43,12 @@ interface ReaderHeaderProps {
   toolsSlot: HTMLElement | null;
   setToolsSlot: (slot: HTMLElement | null) => void;
   onGoToLibrary: () => void;
+  /** Where the search field looks: the open book, or the library. */
+  searchScope: ReaderSearchScope;
+  onSearchScopeChange: (scope: ReaderSearchScope) => void;
 }
+
+export type ReaderSearchScope = 'book' | 'library';
 
 interface LibraryHeaderProps {
   reader?: ReaderHeaderProps;
@@ -109,7 +112,6 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   const [readerSearchFolded, setReaderSearchFolded] = useState(false);
   const folded = compact || (!!reader && readerSearchFolded);
   const brandRef = useRef<HTMLDivElement>(null);
-  const importButtonRef = useRef<HTMLButtonElement>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const searchToggleRef = useRef<HTMLButtonElement>(null);
   const sidePanelToggleRef = useRef<HTMLButtonElement>(null);
@@ -131,7 +133,9 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   const matchingHistory = searchHistory.filter((term) =>
     term.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()),
   );
-  const showHistory = historyOpen && matchingHistory.length > 0;
+  const searchesBook = reader?.searchScope === 'book';
+  // The book keeps a search history of its own, in the sidebar.
+  const showHistory = historyOpen && !searchesBook && matchingHistory.length > 0;
 
   const openHistory = () => {
     setSearchHistory(loadLibrarySearchHistory(searchTarget));
@@ -204,15 +208,8 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
     return () => observer.disconnect();
   }, [toolsSlot]);
 
-  useEffect(() => {
-    if (reader || !importButtonRef.current || !sessionStorage.getItem(OPEN_IMPORT_MENU_KEY)) return;
-    sessionStorage.removeItem(OPEN_IMPORT_MENU_KEY);
-    onImport(importButtonRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!insets]);
-
   const applySearch = (query: string) => {
-    if (searchTarget === 'books') addLibrarySearchHistory(query, searchTarget);
+    if (searchTarget === 'books' && !searchesBook) addLibrarySearchHistory(query, searchTarget);
     searchInputRef.current?.focus();
     setHistoryOpen(false);
     onSearchQueryApply(query);
@@ -228,7 +225,6 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
 
   const importButton = (
     <button
-      ref={importButtonRef}
       type='button'
       id={importButtonId}
       aria-label={_('Import Books')}
@@ -366,32 +362,44 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
             {/* The icon doubles as the mode indicator and toggle: magnifier
                 for book search, full-text glyph for content search. */}
             <div className='absolute inset-y-0 start-0 z-10 flex items-center'>
-              <button
-                type='button'
-                aria-pressed={searchTarget === 'text'}
-                aria-label={searchTarget === 'text' ? _('Full Text Search') : _('Search Books')}
-                title={searchTarget === 'text' ? _('Full Text Search') : _('Search Books')}
-                className={clsx(
-                  'text-base-content/55 hover:text-base-content',
-                  'not-eink:transition-colors ms-1.5 flex h-7 min-h-7 items-center justify-center',
-                  'touch-target w-8 rounded-full bg-transparent duration-150 md:ms-3 md:h-9 md:w-9',
-                  'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
-                )}
-                onClick={() => onSearchTargetChange(searchTarget === 'text' ? 'books' : 'text')}
-              >
-                {searchTarget === 'text' ? (
-                  <MdManageSearch className='h-5 w-5 -translate-y-[1px]' />
-                ) : (
+              {searchesBook ? (
+                <span className='text-base-content/55 ms-1.5 flex w-8 justify-center md:ms-3 md:w-9'>
                   <FaSearch className='h-3.5 w-3.5 md:h-[18px] md:w-[18px]' />
-                )}
-              </button>
+                </span>
+              ) : (
+                <button
+                  type='button'
+                  aria-pressed={searchTarget === 'text'}
+                  aria-label={searchTarget === 'text' ? _('Full Text Search') : _('Search Books')}
+                  title={searchTarget === 'text' ? _('Full Text Search') : _('Search Books')}
+                  className={clsx(
+                    'text-base-content/55 hover:text-base-content',
+                    'not-eink:transition-colors ms-1.5 flex h-7 min-h-7 items-center justify-center',
+                    'touch-target w-8 rounded-full bg-transparent duration-150 md:ms-3 md:h-9 md:w-9',
+                    'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+                  )}
+                  onClick={() => onSearchTargetChange(searchTarget === 'text' ? 'books' : 'text')}
+                >
+                  {searchTarget === 'text' ? (
+                    <MdManageSearch className='h-5 w-5 -translate-y-[1px]' />
+                  ) : (
+                    <FaSearch className='h-3.5 w-3.5 md:h-[18px] md:w-[18px]' />
+                  )}
+                </button>
+              )}
             </div>
             <input
               ref={searchInputRef}
               type='text'
               value={searchQuery}
               autoComplete='off'
-              aria-label={searchTarget === 'text' ? _('Full Text Search') : _('Search Books')}
+              aria-label={
+                searchesBook
+                  ? _('Search in Book')
+                  : searchTarget === 'text'
+                    ? _('Full Text Search')
+                    : _('Search Books')
+              }
               aria-controls={showHistory ? historyId : undefined}
               onFocus={openHistory}
               onClick={openHistory}
@@ -412,32 +420,38 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                 }
               }}
               placeholder={
-                searchTarget === 'text'
-                  ? _('Search contents in {{count}} Book(s)...', { count: currentBooksCount })
-                  : currentBooksCount > 1
-                    ? _('Search in {{count}} Book(s)...', {
-                        count: currentBooksCount,
-                      })
-                    : _('Search Books...')
+                searchesBook
+                  ? _('Search in Book')
+                  : searchTarget === 'text'
+                    ? _('Search contents in {{count}} Book(s)...', { count: currentBooksCount })
+                    : currentBooksCount > 1
+                      ? _('Search in {{count}} Book(s)...', {
+                          count: currentBooksCount,
+                        })
+                      : _('Search Books...')
               }
               onChange={handleSearchChange}
               spellCheck='false'
               className={clsx(
                 'window-drag-input search-input input h-9 w-full rounded-full ps-10 sm:h-7 md:h-12 md:ps-14',
-                searchTarget === 'text'
-                  ? 'pe-20'
-                  : compact
-                    ? 'pe-10'
-                    : searchQuery
-                      ? 'pe-28'
-                      : 'pe-20',
+                reader
+                  ? searchTarget === 'text' && !searchesBook
+                    ? 'pe-52'
+                    : 'pe-44'
+                  : searchTarget === 'text'
+                    ? 'pe-20'
+                    : compact
+                      ? 'pe-10'
+                      : searchQuery
+                        ? 'pe-28'
+                        : 'pe-20',
                 'bg-base-300/45 border-0',
                 'font-sans text-sm font-light md:text-base',
                 'placeholder:text-base-content/50 truncate',
                 'focus:outline-hidden focus:ring-0',
               )}
             />
-            {searchTarget === 'text' && (
+            {searchTarget === 'text' && !searchesBook && (
               <div
                 className={clsx(
                   'not-eink:bg-base-300/70 not-eink:hover:bg-base-300 not-eink:transition-colors',
@@ -467,7 +481,15 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
           <div
             className={clsx(
               'text-base-content/50 absolute flex items-center gap-1',
-              searchTarget === 'text' ? 'end-14' : compact ? 'end-5' : 'end-7',
+              reader
+                ? searchTarget === 'text' && !searchesBook
+                  ? 'end-11'
+                  : 'end-2'
+                : searchTarget === 'text'
+                  ? 'end-14'
+                  : compact
+                    ? 'end-5'
+                    : 'end-7',
             )}
           >
             {searchQuery && (
@@ -480,7 +502,22 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                 <IoMdCloseCircle className='h-4 w-4' />
               </button>
             )}
-            {!compact && searchTarget !== 'text' && (
+            {reader && (
+              <SegmentedControl<ReaderSearchScope>
+                ariaLabel={_('Search In')}
+                className='rounded-full! bg-base-300/70! [&>button]:rounded-full! [&>button]:whitespace-nowrap'
+                options={[
+                  { value: 'book', label: _('This Book') },
+                  { value: 'library', label: _('Library') },
+                ]}
+                value={reader.searchScope}
+                onChange={(scope) => {
+                  reader.onSearchScopeChange(scope);
+                  searchInputRef.current?.focus();
+                }}
+              />
+            )}
+            {!compact && !reader && searchTarget !== 'text' && (
               <>
                 <span
                   className={clsx(

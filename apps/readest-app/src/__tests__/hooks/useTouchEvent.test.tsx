@@ -1037,6 +1037,48 @@ describe('useTouchEvent pinch shows the bars on phones', () => {
     expect(mocks.setHoveredBookKey).not.toHaveBeenCalledWith('book-1');
   });
 
+  test('a pinch made while the hand drifts still shows the bars', () => {
+    // 200px apart to 140px, while the pair slides 70px down the page.
+    gesture(renderTouchHook(true), apart, [touch(130, 370), touch(270, 370)]);
+    expect(mocks.setHoveredBookKey).toHaveBeenCalledExactlyOnceWith('book-1');
+  });
+
+  test('a quick pinch whose moves never arrived shows the bars on release', () => {
+    const h = renderTouchHook(true);
+    h.current.onTouchStart(touchEvent(apart, 0));
+    h.current.onTouchEnd(touchEvent([together[0]!], 32, [together[1]!]));
+    h.current.onTouchEnd(touchEvent([], 40, [together[0]!]));
+    expect(mocks.setHoveredBookKey).toHaveBeenCalledExactlyOnceWith('book-1');
+  });
+
+  test('a pinch the browser took over shows the bars if it was far enough', () => {
+    const h = renderTouchHook(true);
+    h.current.onTouchStart(touchEvent(apart, 0));
+    h.current.onTouchCancel(touchEvent([], 32, together));
+    expect(mocks.setHoveredBookKey).toHaveBeenCalledExactlyOnceWith('book-1');
+  });
+
+  test('a pinch still works after a gesture whose release was lost', () => {
+    const h = renderTouchHook(true);
+    h.current.onTouchStart(touchEvent(apart, 0));
+    h.current.onTouchMove(touchEvent(together, 16));
+    vi.clearAllMocks();
+    gesture(h, apart, together);
+    expect(mocks.setHoveredBookKey).toHaveBeenCalledExactlyOnceWith('book-1');
+  });
+
+  // `targetTouches` holds only the fingers on one element of the margins.
+  test('fingers on different parts of the page margins count as one pinch', () => {
+    const h = renderTouchHook(true);
+    const direct = (touches: Touch[]) =>
+      ({ ...directTouchEvent([touches[0]!]), touches }) as unknown as Parameters<
+        Handlers['onTouchStart']
+      >[0];
+    h.current.onTouchStart(direct(apart));
+    h.current.onTouchMove(direct(together));
+    expect(mocks.setHoveredBookKey).toHaveBeenCalledExactlyOnceWith('book-1');
+  });
+
   test('a computer keeps ignoring the pinch in a reflowable book', () => {
     gesture(renderTouchHook(), apart, together);
     expect(mocks.setHoveredBookKey).not.toHaveBeenCalled();

@@ -6,7 +6,6 @@ import {
   BIBLE_BOOK_CODES,
   chapterCount,
   getTranslation,
-  stepChapter,
   verseEnd,
   BIBLE_TRANSLATIONS,
   findTranslationOf,
@@ -170,16 +169,6 @@ describe('bundled translation data', () => {
   });
 });
 
-describe('stepChapter', () => {
-  it('moves within a book and across book boundaries', () => {
-    expect(stepChapter({ book: 0, chapter: 1 }, 1)).toEqual({ book: 0, chapter: 2 });
-    expect(stepChapter({ book: 0, chapter: 50 }, 1)).toEqual({ book: 1, chapter: 1 });
-    expect(stepChapter({ book: 1, chapter: 1 }, -1)).toEqual({ book: 0, chapter: 50 });
-    expect(stepChapter({ book: 0, chapter: 1 }, -1)).toBeNull();
-    expect(stepChapter({ book: 65, chapter: 22 }, 1)).toBeNull();
-  });
-});
-
 it('includes KJV Matthew as Matthew after omitting non-canonical OSIS books', () => {
   const data = JSON.parse(
     readFileSync(join(__dirname, '../../../../public/bible/kjv/MAT.json'), 'utf8'),
@@ -187,12 +176,12 @@ it('includes KJV Matthew as Matthew after omitting non-canonical OSIS books', ()
   expect(data.chapters[0]?.v[0]?.[2]).toMatch(/generation of Jesus Christ/);
 });
 
-it('navigates Joel and Malachi using Hebrew chapter counts and stops at the edge of each Testament', () => {
+it('counts the chapters of Joel and Malachi as in Hebrew, and none outside a Testament', () => {
   const wlc = getTranslation('wlc')!;
   const byz = getTranslation('byz')!;
-  expect(stepChapter({ book: 28, chapter: 3 }, 1, wlc)).toEqual({ book: 28, chapter: 4 });
-  expect(stepChapter({ book: 38, chapter: 3 }, 1, wlc)).toBeNull();
-  expect(stepChapter({ book: 39, chapter: 1 }, -1, byz)).toBeNull();
+  expect(chapterCount(28, wlc)).toBe(4);
+  expect(chapterCount(38, wlc)).toBe(3);
+  expect(chapterCount(38, byz)).toBe(0);
 });
 
 it('maps moved chapters, shifted Psalm verses, blended verse numbers and uncertain splits', () => {

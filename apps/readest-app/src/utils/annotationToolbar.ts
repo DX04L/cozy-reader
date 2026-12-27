@@ -30,15 +30,27 @@ export const ALL_ANNOTATION_TOOL_TYPES: AnnotationToolType[] = [
   'quotecard',
 ];
 
-// Default toolbar: the eight pre-existing tools in their original order.
-// 'share' starts hidden in the Available tray per the #4014 design, and
-// 'copylink' is opt-in the same way (#5452) — a niche action most readers
-// never need, reachable by adding it in Customize Toolbar. So is
-// 'contextdictionary', which asks the AI alone and spends the user's tokens
-// (#7497), and 'xray', which asks the X-Ray alone, and 'systemdictionary', which hands the word to the OS Look Up
-// while Dictionary keeps the in-app dictionaries (#6728), and 'vocabulary', which
-// saves the word to the vocabulary list without opening the dictionary.
+// Default toolbar (owner, 2026-12): marking first, then what is done with the
+// words, then searching. Read Aloud and Proofread are opt-in like the rest,
+// since the reader has both elsewhere: add them in Customize Toolbar.
+// 'share' starts hidden in the Available tray per the #4014 design, and so do
+// 'copylink' (#5452), 'contextdictionary', which asks the AI alone and spends
+// the user's tokens (#7497), 'xray', which asks the X-Ray alone,
+// 'systemdictionary', which hands the word to the OS Look Up while Dictionary
+// keeps the in-app dictionaries (#6728), and 'vocabulary', which saves the
+// word to the vocabulary list without opening the dictionary.
 export const DEFAULT_ANNOTATION_TOOLBAR_ITEMS: AnnotationToolType[] = [
+  'highlight',
+  'annotate',
+  'copy',
+  'translate',
+  'dictionary',
+  'search',
+];
+
+// The default before that. Settings store the whole list, so a reader who
+// never touched it still has this one saved, and gets the new default.
+const FORMER_DEFAULT_ITEMS: AnnotationToolType[] = [
   'copy',
   'highlight',
   'annotate',
@@ -48,6 +60,9 @@ export const DEFAULT_ANNOTATION_TOOLBAR_ITEMS: AnnotationToolType[] = [
   'tts',
   'proofread',
 ];
+const isFormerDefault = (items: AnnotationToolbarItem[]) =>
+  items.length === FORMER_DEFAULT_ITEMS.length &&
+  items.every((item, index) => item === FORMER_DEFAULT_ITEMS[index]);
 
 const isTool = (item: AnnotationToolbarItem): item is AnnotationToolType => item !== 'separator';
 
@@ -55,7 +70,7 @@ const isTool = (item: AnnotationToolbarItem): item is AnnotationToolType => item
 // the default when unset (a pre-existing per-book config may not carry the
 // field yet). An older app drops the separators as unknown entries.
 const sanitize = (items: AnnotationToolbarItem[] | undefined): AnnotationToolbarItem[] => {
-  const source = items ?? DEFAULT_ANNOTATION_TOOLBAR_ITEMS;
+  const source = !items || isFormerDefault(items) ? DEFAULT_ANNOTATION_TOOLBAR_ITEMS : items;
   const seen = new Set<AnnotationToolType>();
   const out: AnnotationToolbarItem[] = [];
   for (const item of source) {

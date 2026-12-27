@@ -950,6 +950,23 @@ describe('iframeEventHandlers touch forwarding', () => {
     expect(postedTypes(postSpy)).not.toContain('iframe-single-click');
   });
 
+  test('two fingers on a reflowable page are kept from the browser, one is not', async () => {
+    const { handleTouchMove } = await importHandlers();
+    const cancelable = (touches: Parameters<typeof touchEvent>[0]) =>
+      Object.assign(touchEvent(touches), { cancelable: true });
+    const one = cancelable([touchPoint(200, 300)]);
+    const two = cancelable([touchPoint(200, 300), touchPoint(300, 300)]);
+    const twoOnPdf = cancelable([touchPoint(200, 300), touchPoint(300, 300)]);
+
+    handleTouchMove('book-1', one);
+    handleTouchMove('book-1', two);
+    handleTouchMove('book-1', twoOnPdf, true);
+
+    expect(one.preventDefault).not.toHaveBeenCalled();
+    expect(two.preventDefault).toHaveBeenCalled();
+    expect(twoOnPdf.preventDefault).not.toHaveBeenCalled();
+  });
+
   test('a layered turn claimed below 15px suppresses its synthesized click', async () => {
     vi.useFakeTimers();
     const {
