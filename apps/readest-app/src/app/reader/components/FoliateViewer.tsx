@@ -249,12 +249,10 @@ const FoliateViewer: React.FC<{
   const isViewCreated = useRef(false);
   const doubleClickDisabled = useRef(!!viewSettings?.disableDoubleClick);
   const [toastMessage, setToastMessage] = useState('');
-  const [loading, setLoading] = useState(false);
   const [navigating, setNavigating] = useState(false);
   const navSpinnerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const librarySearchHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [scrollMargins, setScrollMargins] = useState({ top: 0, bottom: 0 });
-  const docLoaded = useRef(false);
 
   // Commits the relocation an Auto Scroll wipe held back (see commitRelocate).
   const wipeCommitRef = useRef<(() => void) | null>(null);
@@ -674,10 +672,6 @@ const FoliateViewer: React.FC<{
   }, [bookKey]);
 
   const docLoadHandler = (event: Event) => {
-    docLoaded.current = true;
-    if (bookDoc.rendition?.layout === 'pre-paginated') {
-      setLoading(false); // Fixed layout doesn't emit 'stabilized' event
-    }
     const detail = (event as CustomEvent).detail;
     console.log('doc index loaded:', detail.index);
     if (detail.doc) {
@@ -924,7 +918,6 @@ const FoliateViewer: React.FC<{
   }, []);
 
   const stabilizedHandler = useCallback(() => {
-    setLoading(false);
     // Layout/relayout warichu after paginator has set column-width via columnize()
     const contents = viewRef.current?.renderer?.getContents?.() || [];
     const vs = getViewSettings(bookKey);
@@ -1119,8 +1112,6 @@ const FoliateViewer: React.FC<{
   useEffect(() => {
     if (isViewCreated.current) return;
     isViewCreated.current = true;
-
-    setTimeout(() => setLoading(true), 200);
 
     const openBook = async () => {
       console.log('Opening book', bookKey);
@@ -1813,9 +1804,10 @@ const FoliateViewer: React.FC<{
         <AutoScrollSpeedOverlay visible={speedOverlayVisible} speed={autoScroll.speed} />
       )}
       <ParagraphControl bookKey={bookKey} viewRef={viewRef} gridInsets={gridInsets} />
-      {((!docLoaded.current && loading) || navigating || viewState?.loading) && (
+      {/* Until the first page is laid out, Reader shows the waiting screen. */}
+      {viewState?.inited && (navigating || viewState.loading) && (
         <div className='absolute left-0 top-0 z-10 flex h-full w-full items-center justify-center'>
-          <Spinner loading={true} inline={docLoaded.current} />
+          <Spinner loading inline />
         </div>
       )}
       <PositionFollowers bookKey={bookKey} viewRef={viewRef} />

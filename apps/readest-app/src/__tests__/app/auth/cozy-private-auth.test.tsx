@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createHash } from 'node:crypto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import CozyPrivateAuthPanel from '@/app/auth/components/CozyPrivateAuthPanel';
@@ -27,7 +28,7 @@ const signIn = vi.hoisted(() => ({
 const profile = vi.hoisted(() => ({
   enterProfile: vi.fn(() => true),
   isNewProfile: () => true,
-  pageProfileId: () => '',
+  pageProfileId: vi.fn(() => ''),
 }));
 vi.mock('@/services/cozyProfile', () => profile);
 vi.mock('@/services/sync/providers/cozy/cozyDrive', () => ({
@@ -180,4 +181,20 @@ test('only Google is offered; no upstream login or sync toggle is exposed', () =
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(screen.queryByRole('checkbox')).toBeNull();
   expect(screen.getByRole('status')).toBeTruthy();
+});
+
+test.each([
+  ['the same person', 'ann@example.com', 'ann', '/library'],
+  ['someone else', 'ben@example.com', 'ann', 'https://linfamily.pages.dev/cozy-auth/'],
+  ['books of another account', 'ann@example.com', 'ben', 'https://linfamily.pages.dev/cozy-auth/'],
+])('coming from LF, %s: %s with books of %s goes to %s', async (_, email, books, expected) => {
+  signIn.enabled = true;
+  signIn.currentUser = { uid: 'ann', email: 'ann@example.com' };
+  profile.pageProfileId.mockReturnValue(books);
+  const same = createHash('sha256').update(`cozy-reader:${email}`).digest('hex');
+  window.history.replaceState(null, '', `/auth?from=lf#same=${same}`);
+  const replace = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
+  render(<CozyPrivateAuthPanel />);
+  await waitFor(() => expect(replace).toHaveBeenCalledWith(expected));
+  profile.pageProfileId.mockReturnValue('');
 });

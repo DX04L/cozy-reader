@@ -68,6 +68,10 @@ export function middleware(request: NextRequest) {
     return response;
   }
   response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  // The prerendered pages allow a browser to show a month-old copy first. After a deploy that copy
+  // asks for scripts that are gone, so always fetch the page.
+  if (isCozyPrivateMode())
+    response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
   // The /s share landing embeds the book cover via an <img> that redirects to a
   // cross-origin R2 presigned URL. Under COEP: require-corp the browser blocks
   // that image, because R2 can't attach a Cross-Origin-Resource-Policy header to

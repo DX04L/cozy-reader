@@ -32,6 +32,7 @@ import { ProofreadRulesManager } from './ProofreadRules';
 import { Toast } from '@/components/Toast';
 import { getLocale } from '@/utils/misc';
 import { initDayjs } from '@/utils/time';
+import Spinner from '@/components/Spinner';
 import ReaderContent from './ReaderContent';
 
 /*
@@ -159,8 +160,17 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
   }, [hoveredBookKey]);
 
   const isWebPwa = appService?.appPlatform === 'web' && appService.hasSafeAreaInset;
+  const ready = libraryLoaded && !!settings.globalReadSettings;
+  // Loading the library, the book and its first page is one wait, so it has one waiting screen
+  // here. A screen for each of them left and came back with another verse.
+  const openingBook = useReaderStore((s) =>
+    s.bookKeys.some((key) => {
+      const viewState = s.viewStates[key];
+      return !!viewState && !viewState.inited && !viewState.error;
+    }),
+  );
 
-  return libraryLoaded && settings.globalReadSettings ? (
+  const content = ready ? (
     <div
       className={clsx(
         'reader-page bg-base-100 text-base-content full-height select-none overflow-hidden',
@@ -183,6 +193,13 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
     </div>
   ) : (
     <div className={clsx('full-height bg-base-100', isWebPwa && 'fixed inset-0')}></div>
+  );
+
+  return (
+    <>
+      {content}
+      <Spinner loading={!ready || openingBook} />
+    </>
   );
 };
 

@@ -36,6 +36,19 @@ export const handoverPage = (from: string | null): string | undefined => {
   return host?.handover;
 };
 
+/**
+ * Whether `user` is the person the site says is signed in there. The site adds a digest of the
+ * address (`#same=`) to the link that opens us. It never signs anyone in: it only saves fetching a
+ * login that this browser already has. A fragment is not sent to any server.
+ */
+export const isSiteUser = async (email: string | null | undefined): Promise<boolean> => {
+  const same = new URLSearchParams(window.location.hash.slice(1)).get('same');
+  if (!same || !email) return false;
+  const text = new TextEncoder().encode(`cozy-reader:${email.toLowerCase()}`);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', text));
+  return same === Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+};
+
 export const takeEntryToken = (): string | null => {
   const token = sessionStorage.getItem(ENTRY_TOKEN_KEY);
   sessionStorage.removeItem(ENTRY_TOKEN_KEY);
