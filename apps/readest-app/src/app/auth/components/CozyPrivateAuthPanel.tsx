@@ -20,7 +20,7 @@ import {
 import { cozyFirebase } from '@/services/cozyFirebase';
 import { handoverPage, isFramed, isSiteUser, takeEntryToken } from '@/services/cozyHost';
 import { enterProfile, isNewProfile, pageProfileId } from '@/services/cozyProfile';
-import { carryVerse } from '@/services/cozyVerseWait';
+import { carryVerse, withVerse } from '@/services/cozyVerseWait';
 import { endCozySession } from '@/services/cozySession';
 import { isCozyDriveReady, restoreKeptDrives } from '@/services/sync/providers/cozy/cozyDrive';
 import CozyDriveChooser from './CozyDriveChooser';
@@ -99,20 +99,21 @@ export default function CozyPrivateAuthPanel() {
         return !!user && user.uid === pageProfileId() && (await isSiteUser(user.email));
       };
       if (!pageProfileId() || !window.location.hash.includes('same=')) {
-        window.location.replace(handover);
+        window.location.replace(withVerse(handover));
         return;
       }
       isSignedIn()
         .catch(() => false)
         .then((same) => {
           if (same) carryVerse();
-          window.location.replace(same ? returnPath() : handover);
+          window.location.replace(same ? returnPath() : withVerse(handover));
         });
       return;
     }
     // In-app navigation keeps the previous page's isolation, which breaks the Google popup.
     // Loading this page itself gets the headers that allow it (middleware.ts).
     if (window.crossOriginIsolated) {
+      carryVerse();
       window.location.reload();
       return;
     }
