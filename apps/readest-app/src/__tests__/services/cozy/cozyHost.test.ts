@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
+import { createHash } from 'node:crypto';
 import { afterEach, expect, test, vi } from 'vitest';
-import { framePageForState, framingSite, handoverPage } from '@/services/cozyHost';
+import { framePageForState, framingSite, handoverPage, isSiteUser } from '@/services/cozyHost';
 import { beginWebOneDriveRedirect } from '@/services/sync/providers/onedrive/webAuthCodeFlow';
 
 const frameIn = (top: unknown) => vi.stubGlobal('top', top);
@@ -39,4 +40,14 @@ test('from a frame, Microsoft opens in the whole window and its answer returns t
 
 test.each([null, 'plain-state', 'x.https://evil.example'])('state %j stays here', (state) => {
   expect(framePageForState(state)).toBeNull();
+});
+
+test('the site vouches for its user by a digest of the address', async () => {
+  const digest = createHash('sha256').update('cozy-reader:ann@example.com').digest('hex');
+  window.history.replaceState(null, '', `/auth?from=lf#same=${digest}`);
+  expect(await isSiteUser('Ann@example.com')).toBe(true);
+  expect(await isSiteUser('ben@example.com')).toBe(false);
+  expect(await isSiteUser(null)).toBe(false);
+  window.history.replaceState(null, '', '/auth?from=lf');
+  expect(await isSiteUser('ann@example.com')).toBe(false);
 });

@@ -76,6 +76,9 @@ describe('middleware cross-origin isolation headers', () => {
     expect(opener('/auth')).toBe('same-origin-allow-popups');
     expect(coep('/auth')).toBeNull();
     expect(opener('/library')).toBe('same-origin');
+    // A browser must not show the page of an earlier deploy, whose scripts are gone.
+    const page = middleware(new NextRequest('http://localhost:3000/library'));
+    expect(page.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate');
     vi.unstubAllEnvs();
   });
 

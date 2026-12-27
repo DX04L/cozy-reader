@@ -18,7 +18,7 @@ import {
   type CozySignInError,
 } from '@/services/cozyAccount';
 import { cozyFirebase } from '@/services/cozyFirebase';
-import { handoverPage, isFramed, takeEntryToken } from '@/services/cozyHost';
+import { handoverPage, isFramed, isSiteUser, takeEntryToken } from '@/services/cozyHost';
 import { enterProfile, isNewProfile, pageProfileId } from '@/services/cozyProfile';
 import { carryVerse } from '@/services/cozyVerseWait';
 import { endCozySession } from '@/services/cozySession';
@@ -91,7 +91,23 @@ export default function CozyPrivateAuthPanel() {
     started.current = true;
     const handover = handoverPage(query('from'));
     if (handover) {
-      window.location.replace(handover);
+      // The same person is still signed in here: go straight to the books.
+      const isSignedIn = async () => {
+        const { auth } = await cozyFirebase();
+        await auth.authStateReady();
+        const user = auth.currentUser;
+        return !!user && user.uid === pageProfileId() && (await isSiteUser(user.email));
+      };
+      if (!pageProfileId() || !window.location.hash.includes('same=')) {
+        window.location.replace(handover);
+        return;
+      }
+      isSignedIn()
+        .catch(() => false)
+        .then((same) => {
+          if (same) carryVerse();
+          window.location.replace(same ? returnPath() : handover);
+        });
       return;
     }
     // In-app navigation keeps the previous page's isolation, which breaks the Google popup.
