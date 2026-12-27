@@ -3,7 +3,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import Spinner from '@/components/Spinner';
 import { COVER_ID, verseCoverScript } from '@/services/cozyVerseCover';
-import { carryVerse, withVerse } from '@/services/cozyVerseWait';
+import { carryVerse, holdVerseCover, withVerse } from '@/services/cozyVerseWait';
 
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
 
@@ -120,4 +120,12 @@ test('the first waiting screen goes away by itself when nothing takes it over', 
   expect(openPage('/auth?from=lf')).toBeTruthy();
   vi.advanceTimersByTime(8000);
   expect(document.getElementById(COVER_ID)).toBeNull();
+});
+
+test('a visit too quick for a waiting screen still leaves one for the next', async () => {
+  window.clcVerseWait = wait;
+  expect(holdVerseCover()).toBeUndefined();
+  await settle('load');
+  expect(wait).not.toHaveBeenCalled();
+  expect(openPage('/auth?from=lf')!.textContent).toMatch(/^verse \d+$/);
 });
