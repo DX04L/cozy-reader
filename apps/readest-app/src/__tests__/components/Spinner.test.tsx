@@ -2,18 +2,24 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import Spinner from '@/components/Spinner';
+import { COVER_ID, verseCoverScript } from '@/services/cozyVerseCover';
+import { carryVerse, withVerse } from '@/services/cozyVerseWait';
 
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
 
 const finish = vi.fn();
 const wait = Object.assign(
   vi.fn((_: object) => finish),
-  { count: 28 },
+  {
+    count: 28,
+    build: (index: number) =>
+      Object.assign(document.createElement('div'), { textContent: `verse ${index}` }),
+  },
 );
 const script = () => document.head.querySelector<HTMLScriptElement>('script[src*="verse-wait"]');
 const settle = (event: 'load' | 'error') =>
   act(async () => {
-    script()!.dispatchEvent(new Event(event));
+    script()?.dispatchEvent(new Event(event)); // Loaded once for all tests.
   });
 
 beforeEach(() => {
@@ -33,6 +39,9 @@ afterEach(() => {
   wait.mockClear();
   finish.mockClear();
   delete window.clcVerseWait;
+  sessionStorage.clear();
+  localStorage.clear();
+  document.getElementById(COVER_ID)?.remove();
 });
 
 test('without the shared screen the plain spinner stands in', async () => {
@@ -63,4 +72,52 @@ test('the shared screen is shown until loading ends, or for a while', async () =
   view.rerender(<Spinner loading={false} />);
   expect(finish).toHaveBeenCalledOnce();
   expect(screen.queryByRole('status')).toBeNull();
+});
+
+const openPage = (address: string) => {
+  window.history.replaceState(null, '', address);
+  // The same way the page itself runs it.
+  new Function(verseCoverScript)();
+  return document.getElementById(COVER_ID);
+};
+
+test('the pages of one entry show one waiting screen, from their first frame', async () => {
+  vi.useFakeTimers();
+  expect(openPage('/auth?from=lf')).toBeNull(); // Never been here.
+  window.clcVerseWait = wait;
+  const first = render(<Spinner loading />);
+  await settle('load');
+  first.unmount();
+
+  const cover = openPage('/auth?from=lf')!;
+  const verse = cover.textContent!.split(' ')[1]!;
+  expect(new URL(withVerse('https://site.example/enter/')).searchParams.get('verse')).toBe(verse);
+  carryVerse();
+  cover.remove();
+
+  wait.mockClear();
+  expect(openPage('/library')!.textContent).toBe(`verse ${verse}`);
+  const view = render(<Spinner loading />);
+  view.rerender(<Spinner loading={false} />);
+  // A wait that follows at once goes on with it.
+  view.rerender(<Spinner loading />);
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(document.getElementById(COVER_ID)).toBeTruthy();
+  view.rerender(<Spinner loading={false} />);
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(document.body.textContent).not.toContain('verse');
+  expect(wait).not.toHaveBeenCalled();
+  // Not part of an entry.
+  expect(openPage('/library')).toBeNull();
+});
+
+test('the first waiting screen goes away by itself when nothing takes it over', () => {
+  vi.useFakeTimers();
+  localStorage.setItem(
+    'cozy.verse.next',
+    JSON.stringify({ index: 1, html: '<div>verse 1</div>', bg: '#ffffff' }),
+  );
+  expect(openPage('/auth?from=lf')).toBeTruthy();
+  vi.advanceTimersByTime(8000);
+  expect(document.getElementById(COVER_ID)).toBeNull();
 });

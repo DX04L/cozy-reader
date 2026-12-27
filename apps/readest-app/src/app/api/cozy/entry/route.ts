@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ENTRY_TOKEN_KEY } from '@/services/cozyHost';
 import { exchangeSiteLogin } from '@/services/cozyEntry';
-import { VERSE_KEY } from '@/services/cozyVerseWait';
+import { VERSE_KEY } from '@/services/cozyVerseCover';
 
 /** Refusals an administrator has to fix; the person's own login is fine. */
 const SETUP_REASONS = ['not_configured', 'service_account_refused', 'site_not_trusted'];

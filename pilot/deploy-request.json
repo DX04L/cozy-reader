@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "161666cc33b14871b31bcfba6588a23749d280e1",
+  "source": "0d2244de57ae3e09e5b4d00e8a56c7964be61be1",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-27 Show one waiting screen when a book opens, and open pages faster."
+  "requested": "2026-12-27 Keep one waiting screen from LinFamily to the library."
 }

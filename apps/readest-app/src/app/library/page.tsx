@@ -139,6 +139,7 @@ import { useAppRouter } from '@/hooks/useAppRouter';
 import { Toast } from '@/components/Toast';
 import { createBookGroups, findGroupById, getBreadcrumbs } from './utils/libraryUtils';
 import Spinner from '@/components/Spinner';
+import { holdVerseCover } from '@/services/cozyVerseWait';
 import LibraryHeader from './components/LibraryHeader';
 import Bookshelf from './components/Bookshelf';
 import ImportMenuPopup from './components/ImportMenuPopup';
@@ -805,6 +806,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     // store non-empty before any disk load, so this skipped loadLibraryBooks and
     // a later save persisted the partial library (wiping library.json).
     const hasCachedLibrary = libraryLoadedFromDisk;
+    // Coming from the sign-in page, its waiting screen stays until the books are here.
+    const releaseCover = holdVerseCover();
     const loadingTimeout = hasCachedLibrary ? null : setTimeout(() => setLoading(true), 500);
     const initLibrary = async () => {
       const appService = await envConfig.getAppService();
@@ -865,6 +868,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       setLibraryLoaded(true);
       if (loadingTimeout) clearTimeout(loadingTimeout);
       setLoading(false);
+      releaseCover?.();
     };
 
     const handleOpenWithBooks = async (appService: AppService, library: Book[]) => {
@@ -892,6 +896,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       setLibraryLoaded(true);
       if (loadingTimeout) clearTimeout(loadingTimeout);
       setLoading(false);
+      releaseCover?.();
       const unavailableRootDir = getInitializedAppService()?.unavailableRootDir;
       eventDispatcher.dispatch('toast', {
         type: 'error',

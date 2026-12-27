@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { isCozyPrivateMode } from '@/services/cozyPrivacy';
-import { startVerseWait, VERSE_WAIT_MS } from '@/services/cozyVerseWait';
+import { VERSE_WAIT_MS } from '@/services/cozyVerseCover';
+import { startVerseWait } from '@/services/cozyVerseWait';
 
 const Spinner: React.FC<{
   loading: boolean;

@@ -4,6 +4,8 @@ import Script from 'next/script';
 import { ViewTransitions } from '@/components/ViewTransitions';
 import { EnvProvider } from '@/context/EnvContext';
 import Providers from '@/components/Providers';
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
+import { verseCoverScript } from '@/services/cozyVerseCover';
 
 import '../styles/globals.css';
 
@@ -149,6 +151,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         ) : null}
       </head>
       <body>
+        {isCozyPrivateMode() && <script dangerouslySetInnerHTML={{ __html: verseCoverScript }} />}
         <ViewTransitions>
           <EnvProvider>
             <Providers>{children}</Providers>
