@@ -178,9 +178,9 @@ export class ReaderPage extends BasePage {
 
   /** Run an in-book search and return the number of results. */
   async search(term: string): Promise<number> {
-    await this.openSidebar();
-    await this.page.locator('button[title="Show Search Bar"]').click();
-    await this.sidebar.locator('input.search-input').fill(term);
+    const input = this.page.getByRole('textbox', { name: 'Search in Book', exact: true });
+    await input.fill(term);
+    await input.press('Enter');
     await this.searchResults.first().waitFor({ state: 'visible' });
     return this.searchResults.count();
   }
@@ -270,11 +270,10 @@ export class ReaderPage extends BasePage {
     await toggle.setChecked(visible);
 
     await this.page.keyboard.press('Escape');
-    const fullscreen = this.headerBar.getByRole('button', { name: 'Full Screen', exact: true });
-    if (await fullscreen.isVisible()) {
-      await fullscreen.click();
-      await expect.poll(() => this.page.evaluate(() => !!document.fullscreenElement)).toBe(true);
-    }
+    await this.revealHeader();
+    await this.headerBar.locator('button[aria-label="View Options"]').click();
+    await this.page.locator('.view-menu').getByText('Fullscreen', { exact: true }).click();
+    await expect.poll(() => this.page.evaluate(() => !!document.fullscreenElement)).toBe(true);
     await this.hideChrome();
   }
 
@@ -511,13 +510,15 @@ export class ReaderPage extends BasePage {
   }
 
   /**
-   * Turn on an instant quick action (`Instant Dictionary`, `Instant Highlight`,
-   * …) from the header bar's quick-action dropdown.
+   * Turn on an instant quick action (`Dictionary`, `Highlight`, …) under
+   * Settings -> Behavior -> Quick Action.
    */
   async setQuickAction(action: string): Promise<void> {
-    await this.revealHeader();
-    await this.headerBar.getByRole('button', { name: 'Enable Quick Action on Selection' }).click();
-    await this.page.getByRole('menuitem', { name: `Instant ${action}` }).click();
+    await this.openSettings();
+    await this.page.locator('[data-tab="Control"]').click();
+    const row = this.page.locator('[data-setting-id="settings.control.quickAction"]');
+    await row.getByRole('combobox').selectOption({ label: action });
+    await this.page.keyboard.press('Escape');
   }
 
   /**

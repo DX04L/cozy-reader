@@ -2,9 +2,12 @@ import React, { useState } from 'react';
 
 import type { LibrarySearchConfig, LibrarySearchTarget } from '@/types/book';
 import { DEFAULT_BOOK_SEARCH_CONFIG } from '@/services/constants';
-import LibraryHeader, { OPEN_IMPORT_MENU_KEY } from '@/app/library/components/LibraryHeader';
+import LibraryHeader, { type ReaderSearchScope } from '@/app/library/components/LibraryHeader';
+import { searchInBook } from '../utils/searchInBook';
 
 interface ReaderTopBarProps {
+  /** The book that a search in the book looks through. */
+  bookKey: string;
   title?: React.ReactNode;
   toolsSlot: HTMLElement | null;
   setToolsSlot: (slot: HTMLElement | null) => void;
@@ -15,21 +18,27 @@ interface ReaderTopBarProps {
 const noop = () => {};
 
 /**
- * The library's header, kept above an open book on a computer. Searching and
- * importing happen in the library, so both lead back there.
+ * The library's header, kept above an open book on a computer. Its search
+ * looks through the book, or leads back to the library when switched to that.
  */
 const ReaderTopBar: React.FC<ReaderTopBarProps> = ({
+  bookKey,
   title,
   toolsSlot,
   setToolsSlot,
   onGoToLibrary,
 }) => {
   const [query, setQuery] = useState('');
+  const [scope, setScope] = useState<ReaderSearchScope>('book');
   const [target, setTarget] = useState<LibrarySearchTarget>('books');
   const [config, setConfig] = useState<LibrarySearchConfig>(DEFAULT_BOOK_SEARCH_CONFIG);
 
-  const searchLibrary = (term: string) => {
+  const search = (term: string) => {
     if (!term.trim()) return;
+    if (scope === 'book') {
+      searchInBook(bookKey, term.trim());
+      return;
+    }
     const params = new URLSearchParams({ q: term });
     if (target === 'text') {
       params.set('search', 'text');
@@ -44,14 +53,18 @@ const ReaderTopBar: React.FC<ReaderTopBarProps> = ({
   return (
     <div className='bg-base-200 text-base-content eink:border-b eink:border-base-content relative z-[45] w-full shrink-0 select-none'>
       <LibraryHeader
-        reader={{ title, toolsSlot, setToolsSlot, onGoToLibrary: () => onGoToLibrary() }}
+        reader={{
+          title,
+          toolsSlot,
+          setToolsSlot,
+          onGoToLibrary: () => onGoToLibrary(),
+          searchScope: scope,
+          onSearchScopeChange: setScope,
+        }}
         isSelectMode={false}
         isSelectAll={false}
         onPullLibrary={noop}
-        onImport={() => {
-          sessionStorage.setItem(OPEN_IMPORT_MENU_KEY, 'true');
-          onGoToLibrary();
-        }}
+        onImport={noop}
         importMenuAnchor={null}
         onSelectAll={noop}
         onDeselectAll={noop}
@@ -60,7 +73,7 @@ const ReaderTopBar: React.FC<ReaderTopBarProps> = ({
         searchConfig={config}
         onSearchConfigChange={setConfig}
         onSearchQueryChange={setQuery}
-        onSearchQueryApply={searchLibrary}
+        onSearchQueryApply={search}
         onSearchTargetChange={setTarget}
       />
     </div>

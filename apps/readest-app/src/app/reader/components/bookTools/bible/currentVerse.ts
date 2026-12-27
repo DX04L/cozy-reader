@@ -2,12 +2,7 @@ import { useBookDataStore } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { getBookProgress } from '@/store/readerProgressStore';
 import { hrefInBook } from '@/services/bible/openTranslation';
-import {
-  refFromPosition,
-  stepChapter,
-  type BibleTranslation,
-  type VerseRef,
-} from '@/services/bible/translations';
+import { refFromPosition, type VerseRef } from '@/services/bible/translations';
 import type { BookProgress } from '@/types/book';
 
 /** Class on each section's <html> that the Bible EPUB styles as paragraph mode. */
@@ -42,20 +37,6 @@ export const verseOfProgress = (
 
 export const getCurrentVerse = (bookKey: string): VerseRef | null =>
   verseOfProgress(bookKey, getBookProgress(bookKey));
-
-/** The start of the previous chapter, or of the next one that isn't on the page yet. */
-export const adjacentChapter = (
-  bookKey: string,
-  delta: 1 | -1,
-  translation?: BibleTranslation,
-): VerseRef | null => {
-  const progress = getBookProgress(bookKey);
-  const current = verseOfProgress(bookKey, progress);
-  let position = current && stepChapter(current, delta, translation);
-  while (delta === 1 && position && isShown(progress!, { ...position, verse: 0 }))
-    position = stepChapter(position, delta, translation);
-  return position && { ...position, verse: 0 };
-};
 
 /** Moves an open Bible to a verse, or to a chapter's start when `verse` is 0. */
 export const goToRef = (bookKey: string, ref: VerseRef) => {

@@ -3,6 +3,7 @@ import { bookDataStoreHooks } from '@/__tests__/helpers/book-data-store-mock';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { eventDispatcher } from '@/utils/event';
 import ViewMenu from '@/app/reader/components/ViewMenu';
 
 const mockView = {
@@ -48,6 +49,15 @@ const mockAppService = {
   supportsCanvasContext2DFilter: true,
 };
 
+const SYNC_OFF = vi.hoisted(() => ({
+  kosync: { enabled: false },
+  bookorbit: { enabled: false },
+  grimmory: { enabled: false },
+  readwise: { enabled: false },
+  notion: { enabled: false },
+  hardcover: { enabled: false },
+}));
+const liveConfig: { progress?: number[] } = {};
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
@@ -75,18 +85,18 @@ vi.mock('@/store/readerStore', () => ({
     getViewSettings: () => currentViewSettings,
     getViewState: () => ({}),
     getProgress: () => null,
+    bookKeys: ['book-1'],
     setViewSettings: vi.fn(),
     recreateViewer: mockRecreateViewer,
   }),
 }));
-vi.mock('@/store/bookDataStore', () => ({
-  ...bookDataStoreHooks(() => ({
-    getConfig: () => ({}),
-    getBookData: () => mockBookData,
-  })),
-}));
+vi.mock('@/store/bookDataStore', () => {
+  const stubs = () => ({ getConfig: () => liveConfig, getBookData: () => mockBookData });
+  return bookDataStoreHooks(Object.assign(stubs, { getState: stubs }));
+});
 vi.mock('@/store/settingsStore', () => {
   const useSettingsStore = () => ({
+    settings: SYNC_OFF,
     setSettingsDialogOpen: vi.fn(),
     setSettingsDialogBookKey: vi.fn(),
   });
@@ -102,8 +112,8 @@ vi.mock('@/hooks/useResponsiveSize', () => ({
 vi.mock('@/helpers/settings', () => ({
   saveViewSettings: (...args: unknown[]) => mockSaveViewSettings(...args),
 }));
-vi.mock('@/components/vocabulary/VocabularyDialog', () => ({
-  setVocabularyDialogVisible: vi.fn(),
+vi.mock('@/app/reader/hooks/useBooksManager', () => ({
+  default: () => ({ openParallelView: vi.fn() }),
 }));
 vi.mock('@/services/constants', () => ({
   MAX_ZOOM_LEVEL: 200,
@@ -117,7 +127,6 @@ vi.mock('@/utils/style', () => ({ getStyles: vi.fn() }));
 vi.mock('@/utils/nav', () => ({ navigateToLogin: vi.fn() }));
 vi.mock('@/app/reader/hooks/useCapturedTurn', () => ({ applyPageTurnAttributes: vi.fn() }));
 vi.mock('@/utils/config', () => ({ getMaxInlineSize: () => 720 }));
-vi.mock('@/utils/ambientLight', () => ({ nextThemeMode: (mode: string) => mode }));
 vi.mock('@/utils/window', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/window')>()),
   tauriHandleToggleFullScreen: vi.fn(),
@@ -150,7 +159,7 @@ describe('ViewMenu fullscreen', () => {
     const closeMenu = vi.fn();
     render(<ViewMenu bookKey='book-1' setIsDropdownOpen={closeMenu} />);
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Fullscreen' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Fullscreen/ }));
 
     await waitFor(() => expect(requestFullscreen).toHaveBeenCalledOnce());
     expect(closeMenu).toHaveBeenCalledWith(false);
@@ -160,14 +169,14 @@ describe('ViewMenu fullscreen', () => {
     stubFullscreenApi(false);
     render(<ViewMenu bookKey='book-1' />);
 
-    expect(screen.queryByRole('menuitem', { name: 'Fullscreen' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /^Fullscreen/ })).toBeNull();
   });
 
   it('hides Fullscreen in native mobile webviews', () => {
     mockAppService.appPlatform = 'tauri';
     render(<ViewMenu bookKey='book-1' />);
 
-    expect(screen.queryByRole('menuitem', { name: 'Fullscreen' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /^Fullscreen/ })).toBeNull();
   });
 });
 
@@ -291,13 +300,6 @@ describe('ViewMenu gapless scrolling (#7219)', () => {
   });
 });
 
-// Menu rows and separators in document order: 'hr' for a separator, else the
-// row's label (shortcut hints stripped).
-const menuSequence = () =>
-  Array.from(document.querySelectorAll('hr, [role="menuitem"], [role="none"]')).map((el) =>
-    el.tagName === 'HR' ? 'hr' : (el.textContent ?? '').replace(/Shift\+\w$/, '').trim(),
-  );
-
 describe('ViewMenu layout', () => {
   beforeEach(() => {
     currentViewSettings.scrolled = false;
@@ -346,19 +348,84 @@ describe('ViewMenu layout', () => {
     expect(separateCoverButton?.disabled).toBe(true);
   });
 
-  it('groups the image colour toggles after Auto Scroll and Webtoon Mode on its own above sync', () => {
+  it('lists what the reader does with a book, reading tools folded away', () => {
+    mockBookData.isFixedLayout = false;
+    mockBookData.bookDoc.rendition = { layout: 'reflowable' };
+    render(<ViewMenu bookKey='book-1' showWebTools />);
+    const folded = document.querySelector('details')!;
+    expect(folded.open).toBe(false);
+    expect(
+      Array.from(folded.querySelectorAll('[role="menuitem"]'), (el) => el.textContent),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Auto Scroll'),
+        expect.stringContaining('Paragraph Mode'),
+        expect.stringContaining('Speed Reading Mode'),
+        'Instant {{action}}',
+        'Proofread',
+      ]),
+    );
+    const own = screen
+      .getAllByRole('menuitem')
+      .filter((el) => !folded.contains(el))
+      .map((el) => el.textContent);
+    expect(own).toEqual(
+      ['Fullscreen', 'Share Book', 'About This Book', 'Sign in to Sync', 'Settings'].map((label) =>
+        expect.stringContaining(label),
+      ),
+    );
+  });
+
+  // These are in the Aa panel or the library's menu, or were never of use here.
+  it.each([
+    'Scrolled Mode',
+    'Auto Mode',
+    'Reading Statistics',
+    'Vocabulary',
+    'Account',
+    'Reload Page',
+    'About Cozy Reader',
+  ])('no longer has %s', (label) => {
+    mockBookData.isFixedLayout = false;
+    render(<ViewMenu bookKey='book-1' showWebTools />);
+    expect(screen.queryByText(label)).toBeNull();
+  });
+
+  it('keeps the page controls of a PDF together at the top', () => {
     render(<ViewMenu bookKey='book-1' />);
-    const seq = menuSequence();
-    const autoScroll = seq.indexOf('Auto Scroll');
-    expect(seq.slice(autoScroll, autoScroll + 6)).toEqual([
-      'Auto Scroll',
+    const labels = screen.getAllByRole('menuitem').map((el) => el.textContent);
+    expect(labels.slice(0, 5)).toEqual([
+      'Separate Cover Page',
+      'Right-to-Left Pages',
+      'Lock Horizontal Panning',
       'Apply Theme Colors',
-      'hr',
       'Webtoon Mode',
-      'Speed Reading Mode',
-      'hr',
     ]);
-    expect(seq[autoScroll + 6]).toBe('Sign in to Sync');
+  });
+});
+
+// The details once opened from the sidebar's book card. The reader holds the
+// Book taken when it was opened, whose page count is the last session's, or
+// missing on a first read (#5516).
+describe('ViewMenu About This Book', () => {
+  afterEach(() => {
+    cleanup();
+    liveConfig.progress = undefined;
+  });
+
+  it.each([
+    ['the live page count', [42, 317]],
+    ['the book as it is before the view reports one', undefined],
+  ])('shows %s', (_label, progress) => {
+    liveConfig.progress = progress;
+    const show = vi.fn(() => true);
+    eventDispatcher.onSync('show-book-details', show);
+    render(<ViewMenu bookKey='book-1' />);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'About This Book' }));
+    eventDispatcher.offSync('show-book-details', show);
+    expect((show.mock.calls as unknown as [CustomEvent][])[0]![0].detail).toEqual(
+      progress ? { ...mockBookData.book, progress } : mockBookData.book,
+    );
   });
 });
 

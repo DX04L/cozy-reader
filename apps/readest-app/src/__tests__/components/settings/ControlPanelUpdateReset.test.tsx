@@ -199,12 +199,10 @@ describe('Animation style options', () => {
     expect(styleSelect().value).toBe('flip');
   });
 
-  // Another device can sync Page Flip here; it turns as Page Curl, so the
-  // select shows that rather than Push.
-  it('shows a synced Page Flip as Page Curl on the web', () => {
+  it('offers Page Flip on the web too', () => {
     useStyle('flip');
     render(<ControlPanel bookKey='' onRegisterReset={() => {}} />);
-    expect(styleValues()).toEqual(['push', 'slide', 'curl']);
-    expect(styleSelect().value).toBe('curl');
+    expect(styleValues()).toEqual(['push', 'slide', 'curl', 'flip']);
+    expect(styleSelect().value).toBe('flip');
   });
 });

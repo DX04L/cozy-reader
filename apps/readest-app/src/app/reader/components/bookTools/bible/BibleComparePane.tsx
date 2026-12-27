@@ -6,7 +6,7 @@ import { useBookData } from '@/store/bookDataStore';
 import { useBookProgressValue } from '@/store/readerProgressStore';
 import {
   BIBLE_TRANSLATIONS,
-  BIBLE_BOOK_NAMES,
+  bibleBookNames,
   chapterCount,
   findTranslationOf,
   getTranslation,
@@ -29,7 +29,6 @@ export { groupVerses } from './BibleVerses';
 
 type Passage = Pick<VerseRef, 'book' | 'chapter'> & { verse?: number };
 const translations = BIBLE_TRANSLATIONS.filter((item) => item.available);
-const bookNames = (t: BibleTranslation) => BIBLE_BOOK_NAMES[t.lang.startsWith('zh') ? 'zh' : 'en'];
 type ComparisonBook = { data?: BibleBookData; error?: boolean };
 
 const versesAt = (data: BibleBookData | undefined, refs: VerseRef[]) => {
@@ -129,7 +128,7 @@ export function SelectionComparison({
               <h3 className='mb-2 text-sm font-semibold'>{t.abbr}</h3>
               {books.map((book) => (
                 <div key={book}>
-                  {books.length > 1 && <h4 className='mb-1 text-sm'>{bookNames(t)[book]}</h4>}
+                  {books.length > 1 && <h4 className='mb-1 text-sm'>{bibleBookNames(t)[book]}</h4>}
                   <SelectedTranslation
                     source={source}
                     target={t}
@@ -362,7 +361,7 @@ export default function BibleComparePane({ bookKey }: { bookKey: string }) {
     <>
       {pickerOpen && (
         <ChapterPicker
-          names={bookNames(source)}
+          names={bibleBookNames(source)}
           translation={source}
           current={{ book, chapter }}
           onPick={(position) => {

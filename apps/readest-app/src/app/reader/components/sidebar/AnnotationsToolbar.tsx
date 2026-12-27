@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import React, { useEffect, useRef } from 'react';
 import { FaSearch, FaTimes } from 'react-icons/fa';
-import { MdFilterList } from 'react-icons/md';
+import { MdFilterList, MdMoreVert } from 'react-icons/md';
 
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
@@ -13,7 +13,10 @@ import {
   getHighlightColorLabel,
   isDefaultHighlightColor,
 } from '../../utils/annotatorUtil';
+import { eventDispatcher } from '@/utils/event';
 import Dropdown from '@/components/Dropdown';
+import Menu from '@/components/Menu';
+import MenuItem from '@/components/MenuItem';
 
 const FILTER_KINDS: AnnotationFilterKind[] = ['all', 'notes'];
 
@@ -171,7 +174,44 @@ const AnnotationsFilterPanel: React.FC<AnnotationsFilterPanelProps> = ({
   );
 };
 
+interface AnnotationsMenuProps {
+  bookKey: string;
+  canClear: boolean;
+  menuClassName?: string;
+  setIsDropdownOpen?: (isOpen: boolean) => void;
+}
+
+// The work and its dialogs live in Annotator, which outlives this menu.
+const AnnotationsMenu: React.FC<AnnotationsMenuProps> = ({
+  bookKey,
+  canClear,
+  menuClassName,
+  setIsDropdownOpen,
+}) => {
+  const _ = useTranslation();
+  const run = (event: string) => () => {
+    setIsDropdownOpen?.(false);
+    void eventDispatcher.dispatch(event, { bookKey });
+  };
+  return (
+    <Menu
+      className={clsx('dropdown-content z-20 shadow-2xl', menuClassName)}
+      onCancel={() => setIsDropdownOpen?.(false)}
+    >
+      <MenuItem label={_('Export Annotations')} noIcon onClick={run('export-annotations')} />
+      <MenuItem label={_('Import Annotations')} noIcon onClick={run('import-annotations')} />
+      <MenuItem
+        label={_('Clear Annotations')}
+        noIcon
+        disabled={!canClear}
+        onClick={run('clear-annotations')}
+      />
+    </Menu>
+  );
+};
+
 interface AnnotationsToolbarProps {
+  bookKey: string;
   filterKind: AnnotationFilterKind;
   searchInput: string;
   isSearchVisible: boolean;
@@ -184,6 +224,7 @@ interface AnnotationsToolbarProps {
   excludedStyles: HighlightStyle[];
   onFilterKindChange: (kind: AnnotationFilterKind) => void;
   onSearchInputChange: (value: string) => void;
+  onOpenSearch: () => void;
   onCloseSearch: () => void;
   onToggleColor: (color: HighlightColor) => void;
   onToggleStyle: (style: HighlightStyle) => void;
@@ -191,6 +232,7 @@ interface AnnotationsToolbarProps {
 }
 
 const AnnotationsToolbar: React.FC<AnnotationsToolbarProps> = ({
+  bookKey,
   filterKind,
   searchInput,
   isSearchVisible,
@@ -203,6 +245,7 @@ const AnnotationsToolbar: React.FC<AnnotationsToolbarProps> = ({
   excludedStyles,
   onFilterKindChange,
   onSearchInputChange,
+  onOpenSearch,
   onCloseSearch,
   onToggleColor,
   onToggleStyle,
@@ -231,8 +274,8 @@ const AnnotationsToolbar: React.FC<AnnotationsToolbarProps> = ({
     : _('{{count}} Annotations', { count: annotationCount });
 
   return (
-    // justify-end, not justify-between: with no annotations yet the filter
-    // button is the only child and must still sit at the trailing edge.
+    // justify-end, not justify-between: with no annotations yet the
+    // buttons are the only children and must still sit at the trailing edge.
     <div className='annotations-toolbar flex items-center justify-end gap-2 ps-3 pe-3 pb-2 pt-2'>
       {!isSearchVisible && total > 0 && (
         <div
@@ -270,6 +313,17 @@ const AnnotationsToolbar: React.FC<AnnotationsToolbarProps> = ({
           </button>
         </div>
       )}
+      {!isSearchVisible && (
+        <button
+          type='button'
+          title={_('Search annotations...')}
+          aria-label={_('Search annotations...')}
+          onClick={onOpenSearch}
+          className='btn btn-ghost btn-circle h-6 min-h-6 w-6 p-0'
+        >
+          <FaSearch size={iconSize14} />
+        </button>
+      )}
       <Dropdown
         label={_('Filter Annotations')}
         showTooltip={false}
@@ -298,6 +352,17 @@ const AnnotationsToolbar: React.FC<AnnotationsToolbarProps> = ({
           onToggleStyle={onToggleStyle}
           onResetFilters={onResetFilters}
         />
+      </Dropdown>
+      <Dropdown
+        label={_('Annotation Options')}
+        showTooltip={false}
+        className='dropdown-bottom dropdown-end'
+        menuClassName='no-triangle mt-1'
+        buttonClassName='btn btn-ghost btn-circle h-6 min-h-6 w-6 p-0'
+        containerClassName='h-8 pt-1'
+        toggleButton={<MdMoreVert className='fill-base-content' />}
+      >
+        <AnnotationsMenu bookKey={bookKey} canClear={annotationCount > 0} />
       </Dropdown>
     </div>
   );

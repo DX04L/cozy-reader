@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_SYSTEM_SETTINGS } from '@/services/constants';
+import { DropdownProvider } from '@/context/DropdownContext';
+import { getTranslation } from '@/services/bible/translations';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -12,12 +14,18 @@ const saveViewSettings = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock('@/helpers/settings', () => ({ saveViewSettings }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig: {} }) }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
-vi.mock('@/app/reader/hooks/useBooksManager', () => ({
-  default: () => ({ openParallelView: vi.fn() }),
-}));
 
 // eslint-disable-next-line import/first
-import BookMenu from '@/app/reader/components/sidebar/BookMenu';
+import TOCToolbar from '@/app/reader/components/sidebar/TOCToolbar';
+
+const openOptions = () => {
+  render(
+    <DropdownProvider>
+      <TOCToolbar bookKey='book1' />
+    </DropdownProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Table of Contents Options' }));
+};
 
 const setBook = (bookDoc: object, viewSettings: object) => {
   (useReaderStore.setState as unknown as (state: unknown) => void)({
@@ -41,17 +49,16 @@ afterEach(() => {
   cleanup();
 });
 
-describe('BookMenu page thumbnails toggle', () => {
+describe('TOCToolbar page thumbnails toggle', () => {
   it('is not offered for books without page thumbnails', () => {
     setBook({}, { showTOCThumbnails: true });
-    render(<BookMenu />);
-    expect(screen.queryByRole('menuitem', { name: 'Show Page Thumbnails' })).toBeNull();
+    const { container } = render(<TOCToolbar bookKey='book1' />);
+    expect(container.firstChild).toBeNull();
   });
 
   it('turns page thumbnails off for the current book only', () => {
     setBook({ getPageThumbnail: vi.fn() }, { showTOCThumbnails: true });
-    const setIsDropdownOpen = vi.fn();
-    render(<BookMenu setIsDropdownOpen={setIsDropdownOpen} />);
+    openOptions();
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Show Page Thumbnails' }));
 
@@ -63,12 +70,12 @@ describe('BookMenu page thumbnails toggle', () => {
       true,
       false,
     );
-    expect(setIsDropdownOpen).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole('menuitem')).toBeNull();
   });
 
   it('turns page thumbnails back on', () => {
     setBook({ getPageThumbnail: vi.fn() }, { showTOCThumbnails: false });
-    render(<BookMenu />);
+    openOptions();
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Show Page Thumbnails' }));
 
@@ -80,5 +87,22 @@ describe('BookMenu page thumbnails toggle', () => {
       true,
       false,
     );
+  });
+});
+
+describe('TOCToolbar sorting', () => {
+  const toc = [{ id: 1, label: 'Genesis', href: 'gen.xhtml' }];
+
+  it('sorts the contents of an ordinary book by page', () => {
+    setBook({ toc, metadata: {} }, { sortedTOC: false });
+    openOptions();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sort TOC by Page' }));
+    expect(saveViewSettings).toHaveBeenCalledWith({}, 'book1', 'sortedTOC', true, true, false);
+  });
+
+  it('is not offered for a Bible, whose books have a fixed order', () => {
+    setBook({ toc, metadata: { identifier: getTranslation('web')!.identifier } }, {});
+    const { container } = render(<TOCToolbar bookKey='book1' />);
+    expect(container.firstChild).toBeNull();
   });
 });

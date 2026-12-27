@@ -1889,3 +1889,47 @@ dialog[data-pinky-intro] {
   box-shadow: none !important;
   border: 1px solid currentColor !important;
 }
+
+/* Page Flip on the web. The paginator draws a curl by masking the outgoing
+   page; for a book set to flip, the page swings over on its spine instead.
+   Forward the outgoing page lifts off the next one; backward the previous page
+   comes down on top. The curl's 450ms stay, which finger tracking scrubs. */
+:root.foliate-vt-curl:has([style*='foliate-turn'] [data-flip-turn]) {
+  --flip-origin: left center;
+  --flip-angle: -90deg;
+  &.foliate-vt-right {
+    --flip-origin: right center;
+    --flip-angle: 90deg;
+  }
+  &::view-transition-old(foliate-turn),
+  &::view-transition-new(foliate-turn) {
+    -webkit-mask-image: none;
+    mask-image: none;
+    animation: none;
+    transform-origin: var(--flip-origin);
+  }
+  &.foliate-vt-forward::view-transition-old(foliate-turn) {
+    z-index: 1;
+    animation: page-flip 450ms cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
+  }
+  &.foliate-vt-backward::view-transition-old(foliate-turn) {
+    z-index: 0;
+  }
+  &.foliate-vt-backward::view-transition-new(foliate-turn) {
+    z-index: 1;
+    animation: page-flip 450ms cubic-bezier(0.45, 0.05, 0.55, 0.95) reverse both;
+  }
+}
+
+@keyframes page-flip {
+  from {
+    transform: perspective(3000px) rotateY(0deg);
+    box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+    filter: brightness(1);
+  }
+  to {
+    transform: perspective(3000px) rotateY(var(--flip-angle));
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.45);
+    filter: brightness(0.7);
+  }
+}

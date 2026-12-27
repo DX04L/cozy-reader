@@ -166,14 +166,7 @@ describe('reader panels in an RTL UI', () => {
     setUiLanguage(lang);
     const { getByTestId, container } = render(
       <div style={{ width: 300 }}>
-        <SidebarHeader
-          bookKey='book-1'
-          isPinned
-          isSearchBarVisible={false}
-          onClose={vi.fn()}
-          onTogglePin={vi.fn()}
-          onToggleSearchBar={vi.fn()}
-        />
+        <SidebarHeader bookKey='book-1' isPinned onClose={vi.fn()} onTogglePin={vi.fn()} />
       </div>,
     );
     const header = rectOf(container.querySelector('.sidebar-header')!);
@@ -192,14 +185,7 @@ describe('reader panels in an RTL UI', () => {
     // The panels take an RTL book's `dir`; their headers still follow the UI.
     const { container } = render(
       <div dir='rtl'>
-        <SidebarHeader
-          bookKey='book-1'
-          isPinned={false}
-          isSearchBarVisible={false}
-          onClose={vi.fn()}
-          onTogglePin={vi.fn()}
-          onToggleSearchBar={vi.fn()}
-        />
+        <SidebarHeader bookKey='book-1' isPinned={false} onClose={vi.fn()} onTogglePin={vi.fn()} />
         <NotebookHeader
           bookKey='book-1'
           activeTab='notes'

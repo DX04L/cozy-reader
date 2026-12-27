@@ -5,8 +5,7 @@ import { useState } from 'react';
 import { useThemeStore } from '@/store/themeStore';
 import { DropdownProvider } from '@/context/DropdownContext';
 import ReaderTopBar from '@/app/reader/components/ReaderTopBar';
-import LibraryHeader, { OPEN_IMPORT_MENU_KEY } from '@/app/library/components/LibraryHeader';
-import { DEFAULT_BOOK_SEARCH_CONFIG } from '@/services/constants';
+import { eventDispatcher } from '@/utils/event';
 import { addLibrarySearchHistory } from '@/app/library/utils/searchHistory';
 
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: null }) }));
@@ -25,6 +24,7 @@ const Bar = () => {
   return (
     <DropdownProvider>
       <ReaderTopBar
+        bookKey='book-1'
         title={<span>Book title</span>}
         toolsSlot={slot}
         setToolsSlot={setSlot}
@@ -44,7 +44,8 @@ const TestTools = ({ slot }: { slot: HTMLElement | null }) => {
   return null;
 };
 
-const field = () => screen.getByRole('textbox', { name: 'Search Books', hidden: true });
+const field = () => screen.getByRole('textbox', { hidden: true });
+const searchLibrary = () => fireEvent.click(screen.getByRole('radio', { name: 'Library' }));
 const magnifier = () => screen.queryByRole('button', { name: 'Search' });
 
 beforeEach(() => {
@@ -83,9 +84,25 @@ describe('the library header above an open book', () => {
     expect(field().checkVisibility()).toBe(false);
   });
 
+  it('searches in the book unless switched to the library', async () => {
+    await page.viewport(1400, 800);
+    const onSearch = vi.fn();
+    eventDispatcher.on('search-term', onSearch);
+    render(<Bar />);
+    expect(screen.getByRole('radio', { name: 'This Book' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    fireEvent.change(field(), { target: { value: 'light ' } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    eventDispatcher.off('search-term', onSearch);
+    expect(onSearch.mock.calls[0]![0].detail).toEqual({ bookKey: 'book-1', term: 'light' });
+    expect(onGoToLibrary).not.toHaveBeenCalled();
+  });
+
   it('searches in the library on Enter, and not for an empty query', async () => {
     await page.viewport(1400, 800);
     render(<Bar />);
+    searchLibrary();
     fireEvent.keyDown(field(), { key: 'Enter' });
     expect(onGoToLibrary).not.toHaveBeenCalled();
     fireEvent.change(field(), { target: { value: 'a&b' } });
@@ -97,41 +114,15 @@ describe('the library header above an open book', () => {
     await page.viewport(1400, 800);
     addLibrarySearchHistory('tolkien', 'books');
     render(<Bar />);
+    searchLibrary();
     fireEvent.change(field(), { target: { value: 'tol' } });
     fireEvent.click(screen.getByRole('button', { name: 'Clear search history' }));
     expect(onGoToLibrary).not.toHaveBeenCalled();
   });
 
-  it('opens the import menu once the library is back', async () => {
+  it('has no import button', async () => {
     await page.viewport(1400, 800);
     render(<Bar />);
-    fireEvent.click(screen.getByRole('button', { name: 'Import Books' }));
-    expect(onGoToLibrary).toHaveBeenCalledWith();
-    expect(sessionStorage.getItem(OPEN_IMPORT_MENU_KEY)).not.toBeNull();
-    cleanup();
-
-    const onImport = vi.fn();
-    const noop = () => {};
-    render(
-      <DropdownProvider>
-        <LibraryHeader
-          isSelectMode={false}
-          isSelectAll={false}
-          onPullLibrary={noop}
-          onImport={onImport}
-          importMenuAnchor={null}
-          onSelectAll={noop}
-          onDeselectAll={noop}
-          searchQuery=''
-          searchTarget='books'
-          searchConfig={DEFAULT_BOOK_SEARCH_CONFIG}
-          onSearchConfigChange={noop}
-          onSearchQueryChange={noop}
-          onSearchTargetChange={noop}
-        />
-      </DropdownProvider>,
-    );
-    expect(onImport).toHaveBeenCalledWith(screen.getByRole('button', { name: 'Import Books' }));
-    expect(sessionStorage.getItem(OPEN_IMPORT_MENU_KEY)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Import Books' })).toBeNull();
   });
 });

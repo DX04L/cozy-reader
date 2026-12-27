@@ -140,8 +140,8 @@ const openAdaptiveBook = async (
   await reader.openTocChapter(tocItem);
   if (scrolled) {
     await reader.revealHeader();
-    await reader.headerBar.locator('button[aria-label="View Options"]').click();
-    await reader.page.locator('.view-menu').getByText('Scrolled Mode', { exact: true }).click();
+    await reader.headerBar.locator('button[aria-label="Display"]').click();
+    await reader.page.getByRole('radio', { name: 'Scroll', exact: true }).click();
     await reader.page.keyboard.press('Escape');
     await expect
       .poll(async () => (await probe(reader.page, null)).flow, { timeout: 30_000 })

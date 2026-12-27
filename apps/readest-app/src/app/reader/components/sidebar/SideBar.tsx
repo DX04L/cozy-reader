@@ -129,14 +129,6 @@ const SideBar = ({}) => {
     setSideBarVisible(false);
   };
 
-  const handleToggleSearchBar = () => {
-    if (isSearchBarVisible) {
-      handleHideSearchBar();
-    } else {
-      setSearchBarVisible(true);
-    }
-  };
-
   const handleShowSearchBar = useCallback(() => {
     setTimeout(() => {
       setSideBarVisible(true);
@@ -206,7 +198,7 @@ const SideBar = ({}) => {
   // The panel takes the book's direction. Its screen edge follows the UI.
   const uiRtl = getDirFromUILanguage() === 'rtl';
   const panelOnRight = opensAtEnd ? !uiRtl : uiRtl;
-  // On the annotations tab the header search icon drives the annotation
+  // On the annotations tab the search state drives the annotation
   // search in the toolbar instead of the in-book text search.
   const isAnnotationsTab = bookConfig?.viewSettings?.sideBarTab === 'annotations';
 
@@ -302,10 +294,8 @@ const SideBar = ({}) => {
           <SidebarHeader
             bookKey={sideBarBookKey!}
             isPinned={isSideBarPinned}
-            isSearchBarVisible={isSearchBarVisible}
             onClose={() => setSideBarVisible(false)}
             onTogglePin={handleSideBarTogglePin}
-            onToggleSearchBar={handleToggleSearchBar}
           />
           <div
             className={clsx('search-bar', {

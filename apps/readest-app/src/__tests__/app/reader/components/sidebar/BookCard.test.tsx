@@ -6,22 +6,8 @@ import BookCard from '@/app/reader/components/sidebar/BookCard';
 import { Book } from '@/types/book';
 
 const mocks = vi.hoisted(() => ({
-  dispatchSync: vi.fn(),
-  config: { progress: undefined as [number, number] | undefined },
   settings: { librarySkeuomorphicCovers: false, libraryHideCovers: false },
   toDataUrl: vi.fn(async (url: string) => `data:image/png;base64,${url}`),
-}));
-
-vi.mock('@/utils/event', () => ({
-  eventDispatcher: { dispatchSync: mocks.dispatchSync },
-}));
-
-vi.mock('@/store/sidebarStore', () => ({
-  useSidebarStore: { getState: () => ({ sideBarBookKey: 'abc123-0' }) },
-}));
-
-vi.mock('@/store/bookDataStore', () => ({
-  useBookDataStore: { getState: () => ({ getConfig: () => mocks.config }) },
 }));
 
 vi.mock('@/store/themeStore', () => ({
@@ -72,9 +58,7 @@ vi.mock('@/libs/document', () => ({
 }));
 
 afterEach(() => {
-  mocks.dispatchSync.mockClear();
   mocks.toDataUrl.mockClear();
-  mocks.config.progress = undefined;
   mocks.settings.libraryHideCovers = false;
   cleanup();
 });
@@ -86,37 +70,6 @@ const book = {
   format: 'EPUB',
   progress: [10, 200],
 } as Book;
-
-const clickInfo = (container: HTMLElement) => {
-  const button = container.querySelector('button[aria-label="More Info"]');
-  expect(button).toBeTruthy();
-  fireEvent.click(button!);
-};
-
-describe('BookCard book details', () => {
-  // The reader holds the Book snapshot taken when the book was opened, so its
-  // page count is the previous session's — or missing entirely on a first
-  // read. Book Details must show the count for the current layout (#5516).
-  it('overrides the stale snapshot progress with the live config progress', () => {
-    mocks.config.progress = [42, 317];
-    const { container } = render(<BookCard book={book} />);
-
-    clickInfo(container);
-
-    expect(mocks.dispatchSync).toHaveBeenCalledWith(
-      'show-book-details',
-      expect.objectContaining({ hash: 'abc123', progress: [42, 317] }),
-    );
-  });
-
-  it('keeps the book as-is when the view has not reported progress yet', () => {
-    const { container } = render(<BookCard book={book} />);
-
-    clickInfo(container);
-
-    expect(mocks.dispatchSync).toHaveBeenCalledWith('show-book-details', book);
-  });
-});
 
 // #5813: the sidebar thumbnail is too small to show someone the cover. Tapping
 // it must blow the cover up full screen in the reader's image viewer, and

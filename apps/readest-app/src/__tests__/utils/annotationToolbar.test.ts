@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, test, expect } from 'vitest';
+import type { AnnotationToolType } from '@/types/annotator';
 import { annotationToolButtons } from '@/app/reader/components/annotator/AnnotationTools';
 import {
   ALL_ANNOTATION_TOOL_TYPES,
@@ -21,8 +22,20 @@ describe('annotationToolbar helpers', () => {
     expect(ALL_ANNOTATION_TOOL_TYPES).toEqual(annotationToolButtons.map((b) => b.type));
   });
 
-  test('default toolbar is the eight non-share tools in canonical order', () => {
+  test('default toolbar marks first, then uses the words, then searches', () => {
     expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).toEqual([
+      'highlight',
+      'annotate',
+      'copy',
+      'translate',
+      'dictionary',
+      'search',
+    ]);
+    expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).not.toContain('share');
+  });
+
+  test('a saved copy of the former default gets the new one, any other list is kept', () => {
+    const former: AnnotationToolType[] = [
       'copy',
       'highlight',
       'annotate',
@@ -31,8 +44,10 @@ describe('annotationToolbar helpers', () => {
       'translate',
       'tts',
       'proofread',
-    ]);
-    expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).not.toContain('share');
+    ];
+    expect(getToolbarToolTypes(former, true)).toEqual(DEFAULT_ANNOTATION_TOOLBAR_ITEMS);
+    const chosen = former.slice(0, -1);
+    expect(getToolbarToolTypes(chosen, true)).toEqual(chosen);
   });
 
   test('copylink is opt-in: off the default toolbar, offered in the available tray', () => {

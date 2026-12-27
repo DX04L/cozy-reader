@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FaSearch, FaChevronDown } from 'react-icons/fa';
 import { IoMdCloseCircle } from 'react-icons/io';
+import { VscLibrary } from 'react-icons/vsc';
 import { MdDeleteOutline } from 'react-icons/md';
 
 import { getDirFromUILanguage } from '@/utils/rtl';
@@ -534,6 +535,17 @@ const SearchBar: React.FC<SearchBarProps> = ({ isVisible, bookKey, onHideSearchB
           </Dropdown>
         </div>
       </div>
+
+      {searchTerm.trim() && (
+        <button
+          type='button'
+          className='text-base-content/70 hover:text-base-content flex min-h-8 items-center gap-2 px-2 text-start text-xs'
+          onClick={() => eventDispatcher.dispatch('search-library', { term: searchTerm })}
+        >
+          <VscLibrary aria-hidden='true' className='shrink-0' size={iconSize16} />
+          <span className='truncate'>{_('Search the whole library instead')}</span>
+        </button>
+      )}
 
       {searchError && <div className='text-error px-2 text-xs'>{searchError}</div>}
 

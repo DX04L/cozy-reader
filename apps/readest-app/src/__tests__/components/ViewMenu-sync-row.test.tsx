@@ -60,6 +60,7 @@ vi.mock('@/store/readerStore', () => ({
     }),
     getViewState: () => ({}),
     getProgress: () => null,
+    bookKeys: ['book-1'],
     setViewSettings: vi.fn(),
     recreateViewer: vi.fn(),
   }),
@@ -69,6 +70,14 @@ vi.mock('@/store/bookDataStore', () => ({
 }));
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({
+    settings: {
+      kosync: { enabled: false },
+      bookorbit: { enabled: false },
+      grimmory: { enabled: false },
+      readwise: { enabled: false },
+      notion: { enabled: false },
+      hardcover: { enabled: false },
+    },
     setSettingsDialogOpen: vi.fn(),
     setSettingsDialogBookKey: vi.fn(),
   }),
@@ -81,8 +90,8 @@ vi.mock('@/hooks/useCloudSyncStatus', () => ({
   useCloudSyncStatus: () => mockSyncStatus,
 }));
 vi.mock('@/helpers/settings', () => ({ saveViewSettings: vi.fn() }));
-vi.mock('@/components/vocabulary/VocabularyDialog', () => ({
-  setVocabularyDialogVisible: vi.fn(),
+vi.mock('@/app/reader/hooks/useBooksManager', () => ({
+  default: () => ({ openParallelView: vi.fn() }),
 }));
 vi.mock('@/services/constants', () => ({
   MAX_ZOOM_LEVEL: 200,
@@ -97,7 +106,6 @@ vi.mock('@/utils/nav', () => ({ navigateToLogin: (...a: unknown[]) => mockNaviga
 vi.mock('@/utils/webtoon', () => ({ getScrollGapAttr: vi.fn() }));
 vi.mock('@/app/reader/hooks/useCapturedTurn', () => ({ applyPageTurnAttributes: vi.fn() }));
 vi.mock('@/utils/config', () => ({ getMaxInlineSize: () => 720 }));
-vi.mock('@/utils/ambientLight', () => ({ nextThemeMode: (mode: string) => mode }));
 vi.mock('@/utils/window', () => ({ canToggleFullScreen: () => false, toggleFullScreen: vi.fn() }));
 vi.mock('@/utils/event', () => ({
   eventDispatcher: { dispatch: (...a: unknown[]) => mockDispatch(...a), on: vi.fn(), off: vi.fn() },

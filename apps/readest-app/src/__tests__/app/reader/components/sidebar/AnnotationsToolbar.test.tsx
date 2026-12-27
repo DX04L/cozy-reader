@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AnnotationsToolbar from '@/app/reader/components/sidebar/AnnotationsToolbar';
 import { HighlightColor, HighlightStyle } from '@/types/book';
+import { eventDispatcher } from '@/utils/event';
 
 // Keys are the English content, so interpolating them mirrors what i18next
 // renders; plural selection is i18next's job and is not exercised here.
@@ -12,6 +13,8 @@ vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string, options?: Record<string, string | number>) =>
     options ? key.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(options[name])) : key,
 }));
+
+vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: null }) }));
 
 vi.mock('@/hooks/useResponsiveSize', () => ({
   useResponsiveSize: (size: number) => size,
@@ -37,6 +40,7 @@ vi.mock('@/store/settingsStore', () => ({
 }));
 
 const defaultProps = {
+  bookKey: 'book-1',
   filterKind: 'all' as const,
   searchInput: '',
   isSearchVisible: false,
@@ -49,6 +53,7 @@ const defaultProps = {
   excludedStyles: [] as HighlightStyle[],
   onFilterKindChange: vi.fn(),
   onSearchInputChange: vi.fn(),
+  onOpenSearch: vi.fn(),
   onCloseSearch: vi.fn(),
   onToggleColor: vi.fn(),
   onToggleStyle: vi.fn(),
@@ -64,6 +69,31 @@ afterEach(() => {
 });
 
 describe('AnnotationsToolbar', () => {
+  it.each([
+    ['Export Annotations', 'export-annotations'],
+    ['Import Annotations', 'import-annotations'],
+    ['Clear Annotations', 'clear-annotations'],
+  ])('offers %s', async (label, event) => {
+    const listener = vi.fn();
+    eventDispatcher.on(event, listener);
+    render(<AnnotationsToolbar {...defaultProps} />);
+    fireEvent.click(screen.getByRole('menuitem', { name: label }));
+    eventDispatcher.off(event, listener);
+    expect(listener.mock.calls[0]![0].detail).toEqual({ bookKey: 'book-1' });
+  });
+
+  it('has nothing to clear without annotations, but can still import some', () => {
+    render(<AnnotationsToolbar {...defaultProps} annotationCount={0} />);
+    expect(screen.queryByRole('menuitem', { name: 'Clear Annotations' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Import Annotations' })).toBeTruthy();
+  });
+
+  it('opens the annotation search', () => {
+    render(<AnnotationsToolbar {...defaultProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Search annotations...' }));
+    expect(defaultProps.onOpenSearch).toHaveBeenCalledOnce();
+  });
+
   it('reports chip selection', () => {
     render(<AnnotationsToolbar {...defaultProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'With notes' }));

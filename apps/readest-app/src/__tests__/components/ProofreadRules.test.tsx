@@ -7,7 +7,7 @@ import {
   ProofreadRulesManager,
   setProofreadRulesVisibility,
 } from '@/app/reader/components/ProofreadRules';
-import BookMenu from '@/app/reader/components/sidebar/BookMenu';
+import ReadingToolsMenu from '@/app/reader/components/ReadingToolsMenu';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useSidebarStore } from '@/store/sidebarStore';
@@ -1027,7 +1027,7 @@ describe('ProofreadRulesManager', () => {
     expect(within(ciRuleElement!).queryByText('Case sensitive')).toBeNull();
   });
 
-  it('opens when BookMenu item is clicked (integration)', async () => {
+  it('opens when the reading tools item is clicked (integration)', async () => {
     // Arrange stores
     (useSettingsStore.setState as unknown as (state: unknown) => void)({
       settings: {
@@ -1045,7 +1045,7 @@ describe('ProofreadRulesManager', () => {
     // Render both menu and window
     renderWithProviders(
       <div>
-        <BookMenu />
+        <ReadingToolsMenu bookKey='book1' />
         <ProofreadRulesManager />
       </div>,
     );

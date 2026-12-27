@@ -1,4 +1,5 @@
 import React from 'react';
+import { MdArrowDropDown } from 'react-icons/md';
 import MenuItem from '@/components/MenuItem';
 import Menu from '@/components/Menu';
 import Dropdown from '@/components/Dropdown';
@@ -58,6 +59,30 @@ const BookToolMenu: React.FC<BookToolMenuProps> = ({ bookKey, provider, setIsDro
   );
 };
 
+const BookToolButton: React.FC<{ bookKey: string; provider: BookToolProvider }> = ({
+  bookKey,
+  provider,
+}) => {
+  const _ = useTranslation();
+  const iconSize = useResponsiveSize(16);
+  const text = provider.useMenuText?.(bookKey);
+  const { Icon } = provider;
+  if (!text) {
+    return (
+      <span className='flex items-center gap-1 px-1 text-sm'>
+        <Icon size={iconSize} />
+        <span className='hidden whitespace-nowrap sm:inline'>{_(provider.label)}</span>
+      </span>
+    );
+  }
+  return (
+    <span className='bg-base-300/60 eink-bordered flex h-7 items-center gap-0.5 whitespace-nowrap rounded-full ps-3 pe-1.5 text-sm font-medium'>
+      {text}
+      <MdArrowDropDown aria-hidden='true' size={18} />
+    </span>
+  );
+};
+
 /** Runs the provider's per-book effects; mounted with the header. */
 const BookToolEffects: React.FC<{ bookKey: string; provider: BookToolProvider }> = ({
   bookKey,
@@ -77,22 +102,15 @@ const BookToolbar: React.FC<{
 }> = ({ bookKey, onToggle }) => {
   const _ = useTranslation();
   const provider = useBookToolProvider(bookKey);
-  const iconSize = useResponsiveSize(16);
   if (!provider) return null;
-  const { Icon } = provider;
   return (
     <>
       <BookToolEffects bookKey={bookKey} provider={provider} />
       <Dropdown
         label={_(provider.label)}
         className='exclude-title-bar-mousedown dropdown-bottom dropdown-start'
-        buttonClassName='btn btn-ghost h-8 min-h-8 gap-1 px-2'
-        toggleButton={
-          <span className='flex items-center gap-1 text-sm'>
-            <Icon size={iconSize} />
-            <span className='hidden whitespace-nowrap sm:inline'>{_(provider.label)}</span>
-          </span>
-        }
+        buttonClassName='btn btn-ghost h-8 min-h-8 gap-1 rounded-full px-1'
+        toggleButton={<BookToolButton bookKey={bookKey} provider={provider} />}
         onToggle={onToggle}
       >
         <BookToolMenu bookKey={bookKey} provider={provider} />

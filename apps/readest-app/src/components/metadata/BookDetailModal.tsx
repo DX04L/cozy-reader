@@ -37,6 +37,8 @@ interface BookDetailModalProps {
   ) => void | Promise<void>;
   handleBookOfflineDownload?: (book: Book) => void;
   offlinePremiumLabel?: string;
+  /** A page about this kind of book, e.g. its sources and licences. */
+  aboutLink?: { label: string; href: string };
   onMetadataValueClick?: (type: 'tag' | 'subject', value: string) => void;
 }
 
@@ -64,6 +66,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
   handleBookMetadataUpdate,
   handleBookOfflineDownload,
   offlinePremiumLabel,
+  aboutLink,
   onMetadataValueClick,
 }) => {
   const _ = useTranslation();
@@ -383,6 +386,16 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
               />
             )}
           </div>
+          {aboutLink && !editMode && (
+            <a
+              href={aboutLink.href}
+              target='_blank'
+              rel='noreferrer'
+              className='link text-base-content/70 mt-4 inline-block px-4 text-sm'
+            >
+              {_(aboutLink.label)}
+            </a>
+          )}
         </Dialog>
 
         {/* Source Selection Modal */}

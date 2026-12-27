@@ -163,6 +163,7 @@ test.describe('Annotation', () => {
   }) => {
     const reader = await openBook();
 
+    await reader.enableAnnotationTool('Proofread');
     await reader.selectText();
     await reader.popupTool('Proofread').click();
     await expect(reader.proofreadPopup).toBeVisible();
