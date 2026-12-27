@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "0d2244de57ae3e09e5b4d00e8a56c7964be61be1",
+  "source": "bdc8f95ee89a92ff6b8116ae7efd0cd1df9f08e8",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-27 Keep one waiting screen from LinFamily to the library."
+  "requested": "2026-12-27 Have the waiting screen ready from the second visit on."
 }

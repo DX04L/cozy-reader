@@ -1,6 +1,7 @@
 // The waiting screen shared by all our sites. It is loaded from its one source rather than
 // copied, so a change there shows here too. It blocks the page while it is shown.
 import { getThemeCode } from '@/utils/style';
+import { isCozyPrivateMode } from './cozyPrivacy';
 import {
   CARD_KEY,
   CARRY_MS,
@@ -58,6 +59,13 @@ const cardOf = (wait: VerseWait, index: number) =>
     bg: getThemeCode().bg,
   } satisfies VerseCard);
 
+/** Leaves a waiting screen, with another verse, for the first frame of the next visit. */
+const prepareNextCard = () =>
+  load().then(
+    (wait) => localStorage.setItem(NEXT_CARD_KEY, cardOf(wait, anyVerse(wait))),
+    () => {},
+  );
+
 const takeCarried = () => {
   const [index, at] = (sessionStorage.getItem(VERSE_KEY) ?? '').split(':').map(Number);
   sessionStorage.removeItem(VERSE_KEY);
@@ -92,7 +100,11 @@ let leaving: ReturnType<typeof setTimeout> | undefined;
  */
 export function holdVerseCover(): (() => void) | undefined {
   const element = cover();
-  if (!element) return undefined;
+  if (!element) {
+    // Pages can pass too quickly for a wait of their own to leave one.
+    if (isCozyPrivateMode() && !localStorage.getItem(NEXT_CARD_KEY)) void prepareNextCard();
+    return undefined;
+  }
   holds += 1;
   clearTimeout(leaving);
   let released = false;
@@ -107,11 +119,7 @@ export function holdVerseCover(): (() => void) | undefined {
       element.style.pointerEvents = 'none';
       element.style.opacity = '0';
       setTimeout(() => element.remove(), FADE_MS);
-      // Another verse for the next visit.
-      load().then(
-        (wait) => localStorage.setItem(NEXT_CARD_KEY, cardOf(wait, anyVerse(wait))),
-        () => {},
-      );
+      void prepareNextCard();
     }, COVER_HOLD_MS);
   };
 }
@@ -128,8 +136,6 @@ export function startVerseWait(onUnavailable: () => void): () => void {
       const carried = takeCarried();
       shown = carried >= 0 ? carried : anyVerse(wait);
       sessionStorage.setItem(CARD_KEY, cardOf(wait, shown));
-      if (!localStorage.getItem(NEXT_CARD_KEY))
-        localStorage.setItem(NEXT_CARD_KEY, cardOf(wait, anyVerse(wait)));
       finish = wait({
         index: shown,
         timeout: VERSE_WAIT_MS,
