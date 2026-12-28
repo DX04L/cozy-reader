@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 import { createHash } from 'node:crypto';
 import { afterEach, expect, test, vi } from 'vitest';
-import { framePageForState, framingSite, handoverPage, isSiteUser } from '@/services/cozyHost';
+import {
+  announceReady,
+  framePageForState,
+  framingSite,
+  handoverPage,
+  isSiteUser,
+} from '@/services/cozyHost';
 import { beginWebOneDriveRedirect } from '@/services/sync/providers/onedrive/webAuthCodeFlow';
 
 const frameIn = (top: unknown) => vi.stubGlobal('top', top);
@@ -50,4 +56,21 @@ test('the site vouches for its user by a digest of the address', async () => {
   expect(await isSiteUser(null)).toBe(false);
   window.history.replaceState(null, '', '/auth?from=lf');
   expect(await isSiteUser('ann@example.com')).toBe(false);
+});
+
+test('the framing site hears that we are ready once our own waiting screen is gone', async () => {
+  const postMessage = vi.fn();
+  vi.stubGlobal('parent', { postMessage });
+  announceReady();
+  expect(postMessage).not.toHaveBeenCalled();
+  frameIn({});
+  const screen = document.createElement('div');
+  screen.id = 'clc-sso-busy';
+  document.body.append(screen);
+  announceReady();
+  expect(postMessage).not.toHaveBeenCalled();
+  screen.remove();
+  await vi.waitFor(() =>
+    expect(postMessage).toHaveBeenCalledWith('cozy-ready', 'https://linfamily.pages.dev'),
+  );
 });

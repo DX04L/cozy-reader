@@ -71,6 +71,7 @@ afterEach(() => {
   signIn.currentUser = null;
   signIn.framed = false;
   signIn.kept = false;
+  localStorage.clear();
   signIn.signOut.mockClear();
   profile.enterProfile.mockClear();
   vi.restoreAllMocks();
@@ -123,8 +124,21 @@ test('with a drive kept by the server, sign-in goes straight to the library', as
   await waitFor(() => expect(assign).toHaveBeenCalledWith('/library'));
 });
 
+test('someone coming from a trusted site is asked where to keep books once per browser', async () => {
+  signIn.enabled = true;
+  const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+  for (const page of ['/auth?redirect=%2Flibrary', '/library']) {
+    window.history.replaceState(null, '', '/auth?entry=ready');
+    sessionStorage.setItem('cozy.entry', 'one-time');
+    render(<CozyPrivateAuthPanel />);
+    await waitFor(() => expect(assign).toHaveBeenLastCalledWith(page));
+    cleanup();
+  }
+});
+
 test('a login handed over by a trusted site opens the library without a click', async () => {
   signIn.enabled = true;
+  signIn.kept = true;
   window.history.replaceState(null, '', '/auth?entry=ready');
   sessionStorage.setItem('cozy.entry', 'one-time');
   const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
@@ -189,6 +203,7 @@ test.each([
   ['books of another account', 'ann@example.com', 'ben', 'https://linfamily.pages.dev/cozy-auth/'],
 ])('coming from LF, %s: %s with books of %s goes to %s', async (_, email, books, expected) => {
   signIn.enabled = true;
+  signIn.kept = true;
   signIn.currentUser = { uid: 'ann', email: 'ann@example.com' };
   profile.pageProfileId.mockReturnValue(books);
   const same = createHash('sha256').update(`cozy-reader:${email}`).digest('hex');

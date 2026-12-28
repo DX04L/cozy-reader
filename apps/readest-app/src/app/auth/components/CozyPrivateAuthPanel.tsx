@@ -18,7 +18,13 @@ import {
   type CozySignInError,
 } from '@/services/cozyAccount';
 import { cozyFirebase } from '@/services/cozyFirebase';
-import { handoverPage, isFramed, isSiteUser, takeEntryToken } from '@/services/cozyHost';
+import {
+  announceReady,
+  handoverPage,
+  isFramed,
+  isSiteUser,
+  takeEntryToken,
+} from '@/services/cozyHost';
 import { enterProfile, isNewProfile, pageProfileId } from '@/services/cozyProfile';
 import { carryVerse, withVerse } from '@/services/cozyVerseWait';
 import { endCozySession } from '@/services/cozySession';
@@ -28,11 +34,28 @@ import CozyDriveChooser from './CozyDriveChooser';
 // A fixed list, so a crafted sign-in link cannot send anyone to another site.
 const RETURN_PAGES = ['/library', '/admin'];
 const query = (name: string) => new URLSearchParams(window.location.search).get(name);
+const isEntry = () => !!(query('entry') || query('from'));
 const returnPath = () => RETURN_PAGES.find((page) => page === query('redirect')) ?? '/library';
 
 // Starter books come back by themselves; the Bible counts once it has been read.
 const isOwnBook = (book: Book) =>
   !book.deletedAt && !isDemoBook(book) && (!isManagedBible(book) || !!book.progress);
+
+const DRIVE_ASKED = 'cozy.drive-asked.';
+/**
+ * The books, or first the question where to keep them. Someone coming from a trusted site is asked
+ * once per browser: until a drive is connected, books are only on the device they were added to.
+ */
+const pageAfterSignIn = async (uid: string, switched: boolean) => {
+  const asked = DRIVE_ASKED + uid;
+  if (!switched && isCozyDriveReady()) return returnPath();
+  // The library takes over a kept drive as well, so there is nothing to wait for here.
+  if (isEntry() && localStorage.getItem(asked)) return returnPath();
+  // Drives connected once stay connected, whichever browser this is.
+  if (await restoreKeptDrives(uid).catch(isEntry)) return returnPath();
+  localStorage.setItem(asked, '1');
+  return `/auth?${new URLSearchParams({ redirect: returnPath() })}`;
+};
 
 // Cozy account state is deliberately separate from upstream Supabase.
 export default function CozyPrivateAuthPanel() {
@@ -54,15 +77,10 @@ export default function CozyPrivateAuthPanel() {
   // A full load, so the next page shows this account's own data and is isolated again.
   const enter = async (signedIn: CozyAccount, adopt: boolean) => {
     setPassing(true);
-    // Drives connected once stay connected, whichever browser this is.
-    const kept = await restoreKeptDrives(signedIn.uid).catch(() => false);
-    carryVerse();
     const switched = enterProfile(signedIn.uid, { adopt });
-    // Someone coming from a trusted site wants to read, not to answer the drive question again.
-    const driveAnswered = signedIn.drive && query('entry');
-    if (kept || driveAnswered || (!switched && isCozyDriveReady()))
-      window.location.assign(returnPath());
-    else window.location.assign(`/auth?${new URLSearchParams({ redirect: returnPath() })}`);
+    const next = await pageAfterSignIn(signedIn.uid, switched);
+    carryVerse();
+    window.location.assign(next);
   };
   const arrive = async (open: () => Promise<CozyAccount>) => {
     setBusy(true);
@@ -92,21 +110,22 @@ export default function CozyPrivateAuthPanel() {
     const handover = handoverPage(query('from'));
     if (handover) {
       // The same person is still signed in here: go straight to the books.
-      const isSignedIn = async () => {
+      const signedInPage = async () => {
         const { auth } = await cozyFirebase();
         await auth.authStateReady();
         const user = auth.currentUser;
-        return !!user && user.uid === pageProfileId() && (await isSiteUser(user.email));
+        if (!user || user.uid !== pageProfileId() || !(await isSiteUser(user.email))) return null;
+        return pageAfterSignIn(user.uid, false);
       };
       if (!pageProfileId() || !window.location.hash.includes('same=')) {
         window.location.replace(withVerse(handover));
         return;
       }
-      isSignedIn()
-        .catch(() => false)
-        .then((same) => {
-          if (same) carryVerse();
-          window.location.replace(same ? returnPath() : withVerse(handover));
+      signedInPage()
+        .catch(() => null)
+        .then((page) => {
+          if (page) carryVerse();
+          window.location.replace(page ?? withVerse(handover));
         });
       return;
     }
@@ -163,7 +182,12 @@ export default function CozyPrivateAuthPanel() {
   const leave = () =>
     enabled ? window.location.assign(returnPath()) : router.replace(returnPath());
 
-  if (passing || (returning && account === undefined))
+  const waiting = passing || (returning && account === undefined);
+  useEffect(() => {
+    if (!waiting) announceReady();
+  }, [waiting]);
+
+  if (waiting)
     return (
       <div className='bg-base-100 min-h-screen'>
         <Spinner loading />

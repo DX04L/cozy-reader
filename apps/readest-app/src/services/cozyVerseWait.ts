@@ -116,6 +116,7 @@ export function holdVerseCover(): (() => void) | undefined {
     leaving = setTimeout(() => {
       // From here on, a new wait gets a screen of its own.
       element.removeAttribute('id');
+      element.dataset['verseLeaving'] = '';
       element.style.pointerEvents = 'none';
       element.style.opacity = '0';
       setTimeout(() => element.remove(), FADE_MS);

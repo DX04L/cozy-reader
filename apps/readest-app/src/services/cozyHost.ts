@@ -1,4 +1,5 @@
 // Sites that hand their login over to Cozy Reader and can show it in a frame of their own page.
+import { COVER_ID } from './cozyVerseCover';
 
 /** Where api/cozy/entry leaves the login for /auth, which takes it once. */
 export const ENTRY_TOKEN_KEY = 'cozy.entry';
@@ -28,6 +29,18 @@ export const isFramed = () => window.self !== window.top;
 
 /** Sites that may load /clc-logout in a hidden frame to pass their logout on. */
 export const HOST_ORIGINS = [...HOSTS.values()].map(({ origin }) => origin);
+
+// Our own waiting screens (cozyVerseWait.ts) stay a moment after the wait has ended.
+const WAITING_SCREENS = `#clc-sso-busy, #${COVER_ID}, [data-verse-leaving]`;
+/**
+ * Tells the site around us that there is something to use. It covers our frame with its waiting
+ * screen until then, because a frame goes blank between our pages.
+ */
+export const announceReady = () => {
+  if (!isFramed()) return;
+  if (document.querySelector(WAITING_SCREENS)) setTimeout(announceReady, 50);
+  else HOST_ORIGINS.forEach((origin) => window.parent.postMessage('cozy-ready', origin));
+};
 
 /** The page to fetch the login from when we were opened with ?from=<site>. */
 export const handoverPage = (from: string | null): string | undefined => {

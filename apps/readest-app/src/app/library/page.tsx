@@ -139,6 +139,7 @@ import { useAppRouter } from '@/hooks/useAppRouter';
 import { Toast } from '@/components/Toast';
 import { createBookGroups, findGroupById, getBreadcrumbs } from './utils/libraryUtils';
 import Spinner from '@/components/Spinner';
+import { announceReady } from '@/services/cozyHost';
 import { holdVerseCover } from '@/services/cozyVerseWait';
 import LibraryHeader from './components/LibraryHeader';
 import Bookshelf from './components/Bookshelf';
@@ -869,6 +870,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       if (loadingTimeout) clearTimeout(loadingTimeout);
       setLoading(false);
       releaseCover?.();
+      announceReady();
     };
 
     const handleOpenWithBooks = async (appService: AppService, library: Book[]) => {
@@ -897,6 +899,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       if (loadingTimeout) clearTimeout(loadingTimeout);
       setLoading(false);
       releaseCover?.();
+      announceReady();
       const unavailableRootDir = getInitializedAppService()?.unavailableRootDir;
       eventDispatcher.dispatch('toast', {
         type: 'error',
