@@ -116,7 +116,7 @@ describe('highlight style marker swatch', () => {
     mockHighlightStyles = { ...mockHighlightStyles, highlight: 'green' };
     const { container } = renderOptions('green');
 
-    expect(getStyleGlyph(container, 'highlight').style.backgroundColor).toBe('rgb(74, 222, 128)');
+    expect(getStyleGlyph(container, 'highlight').style.backgroundColor).toBe('rgb(189, 228, 162)');
   });
 
   it('honors a customized hex for that color, like the color strip does', () => {
@@ -131,7 +131,7 @@ describe('highlight style marker swatch', () => {
     mockHighlightStyles = { highlight: 'violet', underline: 'red', squiggly: 'blue' };
     const { container } = renderOptions('red', 'underline');
 
-    expect(getStyleGlyph(container, 'highlight').style.backgroundColor).toBe('rgb(167, 139, 250)');
+    expect(getStyleGlyph(container, 'highlight').style.backgroundColor).toBe('rgb(207, 189, 242)');
   });
 });
 
@@ -167,10 +167,10 @@ describe('underline and squiggly rule color', () => {
     const { container } = renderOptions('yellow');
 
     expect(getStyleGlyph(container, 'underline').style.textDecorationColor).toBe(
-      'rgb(248, 113, 113)',
+      'rgb(247, 174, 156)',
     );
     expect(getStyleGlyph(container, 'squiggly').style.textDecorationColor).toBe(
-      'rgb(96, 165, 250)',
+      'rgb(173, 228, 238)',
     );
   });
 
@@ -178,11 +178,11 @@ describe('underline and squiggly rule color', () => {
     const { container } = renderOptions('violet', 'underline');
 
     expect(getStyleGlyph(container, 'underline').style.textDecorationColor).toBe(
-      'rgb(167, 139, 250)',
+      'rgb(207, 189, 242)',
     );
     // The unselected squiggly still previews its own stored binding.
     expect(getStyleGlyph(container, 'squiggly').style.textDecorationColor).toBe(
-      'rgb(96, 165, 250)',
+      'rgb(173, 228, 238)',
     );
   });
 
@@ -256,7 +256,7 @@ describe('e-ink chip legibility', () => {
     mockViewSettings = { isEink: true, isColorEink: true };
     const { container } = renderOptions('yellow');
 
-    expect(getStyleGlyph(container, 'highlight').style.backgroundColor).toBe('rgb(250, 204, 21)');
+    expect(getStyleGlyph(container, 'highlight').style.backgroundColor).toBe('rgb(249, 219, 130)');
     expect(getCheck(container).classList.contains('text-base-content')).toBe(true);
   });
 });

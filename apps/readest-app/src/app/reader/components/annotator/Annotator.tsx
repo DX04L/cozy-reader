@@ -94,10 +94,10 @@ import {
 } from '@/utils/annotationToolbar';
 import { AnnotationToolType } from '@/types/annotator';
 import {
-  TEXT_SELECTION_MENU,
-  getTextSelectionMenuGrid,
+  getTextMarkerColors,
   planTextAnnotationChanges,
 } from '@/vendor/shared-engines/text-annotation/engine.mjs';
+import { SELECTION_MENU, getSelectionMenuHeight } from './selectionMenu';
 import { TransformContext } from '@/services/transformers/types';
 import { transformContent } from '@/services/transformService';
 import {
@@ -424,7 +424,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const cozySelectionMenu =
     isWebAppPlatform() && bookData.book?.format === 'EPUB' && !viewSettings.vertical;
   const annotPopupMaxWidth = Math.min(
-    useResponsiveSize(cozySelectionMenu ? TEXT_SELECTION_MENU.maxWidth : 300),
+    useResponsiveSize(cozySelectionMenu ? SELECTION_MENU.width : 300),
     maxWidth,
   );
   const annotPopupToolSize = useResponsiveSize(44);
@@ -459,13 +459,27 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   );
   const highlightOptionsAvailable = shouldShowHighlightOptions(toolbarToolTypes, selection ?? null);
   const showsNotes = annotationNotes.length > 0 || !!noteEditorTarget;
+  // The labeled menu marks by its colors and styles, so Highlight is no line of
+  // its own there; a marked selection gets Delete Highlight instead.
+  const menuToolTypes = toolbarToolTypes.filter((type) => type !== 'highlight');
+  const menuHeight = useResponsiveSize(
+    getSelectionMenuHeight(
+      menuToolTypes.length +
+        Number(!!selection?.annotated) +
+        Number(!!assistantSelection) +
+        bookToolCount,
+      !highlightOptionsAvailable
+        ? 0
+        : viewSettings.isEink && !viewSettings.isColorEink
+          ? 1
+          : getTextMarkerColors(settings.globalReadSettings.userHighlightColors?.map((c) => c.hex))
+              .length,
+    ),
+  );
   // The tools that don't fit wrap onto more rows (#8013).
-  const toolbarGrid = showsNotes
-    ? { rows: 1, columns: 0 }
-    : cozySelectionMenu
-      ? getTextSelectionMenuGrid(
-          toolbarToolTypes.length + Number(!!assistantSelection) + bookToolCount,
-        )
+  const toolbarGrid =
+    showsNotes || cozySelectionMenu
+      ? { rows: 1, columns: 0 }
       : getToolbarGrid(
           toolbarToolTypes.length + Number(!!assistantSelection) + bookToolCount,
           annotPopupMaxWidth,
@@ -484,10 +498,8 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
           ),
           annotPopupMaxWidth,
         );
-  const inlineOptionsHeight = useResponsiveSize(TEXT_SELECTION_MENU.paletteHeight);
-  const annotPopupHeight =
-    useResponsiveSize(TEXT_SELECTION_MENU.rowHeight) * toolbarGrid.rows +
-    (cozySelectionMenu && highlightOptionsAvailable && !showsNotes ? inlineOptionsHeight : 0);
+  const toolbarHeight = useResponsiveSize(44) * toolbarGrid.rows;
+  const annotPopupHeight = cozySelectionMenu && !showsNotes ? menuHeight : toolbarHeight;
   // Other formats keep the floating style/color strip outside their toolbar.
   const highlightOptionsBlock = useResponsiveSize(cozySelectionMenu ? 0 : 28 + 16);
   // Set while the toolbar shares its side with the footnote popup because the
@@ -3112,7 +3124,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     }
   };
 
-  const toolButtons = toolbarToolTypes
+  const toolButtons = (cozySelectionMenu ? menuToolTypes : toolbarToolTypes)
     .map((type) => {
       const button = buildToolButton(type);
       return button && { ...button, separatorBefore: toolbarGroupStarts.has(type) };
@@ -3137,6 +3149,8 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   if (assistantSelection) {
     toolButtons.push({
       tooltipText: 'Pinky-L 閱讀助手',
+      displayLabel: 'Pinky-L',
+      disabled: false,
       Icon: LuSparkles,
       separatorBefore: false,
       onClick: () => {
@@ -3150,6 +3164,11 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         void eventDispatcher.dispatch(READER_ASSISTANT_SELECTION, { bookKey, location, text });
       },
     });
+  }
+
+  if (cozySelectionMenu && selectionAnnotated) {
+    const remove = buildToolButton('highlight');
+    if (remove) toolButtons.push({ ...remove, separatorBefore: false });
   }
 
   // The lookup popups never deselect (handleDictionary / handleTranslation /

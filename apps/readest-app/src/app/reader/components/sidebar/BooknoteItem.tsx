@@ -5,7 +5,7 @@ import { PiBookmarkSimple, PiHighlighter, PiNotePencil, PiScribbleLoop } from 'r
 
 import { getDirFromUILanguage } from '@/utils/rtl';
 import { useEnv } from '@/context/EnvContext';
-import { BookNote, HighlightColor } from '@/types/book';
+import { BookNote } from '@/types/book';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useReaderStore } from '@/store/readerStore';
@@ -19,6 +19,7 @@ import { isCfiInLocation } from '@/utils/cfi';
 import { buildAnnotationUrl } from '@/utils/deeplink';
 import { buildAnnotationCopyMarkdown } from '@/utils/note';
 import { writeTextToClipboard } from '@/utils/clipboard';
+import { resolveHighlightHex } from '@/utils/highlightPalette';
 import { nextBooknoteStamp } from '@/utils/booknoteStamp';
 import { DEFAULT_NOTE_EXPORT_CONFIG } from '@/services/constants';
 import { removeBookNoteOverlays } from '../../utils/annotatorUtil';
@@ -63,6 +64,8 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
 
   const globalReadSettings = settings.globalReadSettings;
   const customColors = globalReadSettings.customHighlightColors;
+
+  const itemColor = item.color && (resolveHighlightHex(customColors, item.color) ?? item.color);
 
   const { text, cfi, note } = item;
   const kind = kindOf(item);
@@ -316,12 +319,12 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
                   {
                     ...(item.style === 'highlight'
                       ? {
-                          backgroundColor: `color-mix(in srgb, ${customColors[item.color as HighlightColor] || item.color} calc(var(--overlayer-highlight-opacity, 0.3) * 100%), transparent)`,
+                          backgroundColor: `color-mix(in srgb, ${itemColor} calc(var(--overlayer-highlight-opacity, 0.3) * 100%), transparent)`,
                         }
                       : {}),
                     ...(item.style === 'underline' || item.style === 'squiggly'
                       ? {
-                          textDecorationColor: `color-mix(in srgb, ${customColors[item.color as HighlightColor] || item.color} 80%, transparent)`,
+                          textDecorationColor: `color-mix(in srgb, ${itemColor} 80%, transparent)`,
                         }
                       : {}),
                   } as React.CSSProperties

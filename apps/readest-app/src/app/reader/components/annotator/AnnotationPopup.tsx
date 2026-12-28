@@ -8,6 +8,7 @@ import AnnotationToolButton from './AnnotationToolButton';
 import AnnotationNoteEditor from './AnnotationNoteEditor';
 import AnnotationNotes from './AnnotationNotes';
 import HighlightOptions from './HighlightOptions';
+import { SELECTION_MENU } from './selectionMenu';
 
 export interface AnnotationNoteEditorTarget {
   value: string;
@@ -79,6 +80,9 @@ const AnnotationPopup: React.FC<AnnotationPopupProps> = ({
   // Tall enough for a few lines plus the Cancel/Save row, so the editor opens
   // at a usable size instead of the 44px toolbar height it replaces.
   const noteEditorSize = useResponsiveSize(180);
+  const menuPadding = useResponsiveSize(SELECTION_MENU.padding);
+  const toolRowHeight = useResponsiveSize(SELECTION_MENU.toolRowHeight);
+  const isMenu = cozyMenu && notes.length === 0 && !noteEditor;
   // The popup's own box, with the vertical-writing swap already applied — the
   // same values AnnotationNotes and HighlightOptions are handed.
   const boxWidth = isVertical ? popupHeight : popupWidth;
@@ -112,8 +116,10 @@ const AnnotationPopup: React.FC<AnnotationPopupProps> = ({
         trianglePosition={trianglePosition}
         className={clsx(
           'selection-popup pointer-events-auto',
+          isMenu && 'not-eink:bg-base-100 theme-dark:not-eink:bg-base-200 rounded-2xl!',
           (notes.length > 0 || noteEditor) && 'bg-transparent',
         )}
+        triangleVisible={!isMenu}
         onDismiss={onDismiss}
       >
         <div
@@ -122,35 +128,9 @@ const AnnotationPopup: React.FC<AnnotationPopupProps> = ({
             cozyMenu ? 'gap-0' : 'gap-4',
             isVertical ? 'flex-row' : 'flex-col',
           )}
+          style={isMenu ? { padding: menuPadding } : undefined}
         >
-          {cozyMenu ? (
-            <div
-              className={clsx(
-                'selection-buttons grid min-h-0 flex-1 grid-cols-2 content-start gap-1 overflow-y-auto p-2',
-                (notes.length > 0 || noteEditor) && 'hidden',
-              )}
-            >
-              {buttons
-                .filter((button) => button.visible !== false)
-                .map((button, index) => (
-                  <button
-                    type='button'
-                    key={index}
-                    title={button.tooltipText}
-                    aria-label={button.tooltipText}
-                    disabled={button.disabled}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => button.onClick()}
-                    className='flex min-h-10 min-w-0 items-center gap-2 rounded-md px-2 text-start text-sm hover:bg-base-200 disabled:opacity-40'
-                  >
-                    <button.Icon className='shrink-0' size={18} />
-                    <span className='min-w-0 truncate'>
-                      {button.displayLabel ?? button.tooltipText}
-                    </span>
-                  </button>
-                ))}
-            </div>
-          ) : (
+          {!cozyMenu && (
             <div
               className={clsx(
                 'selection-buttons h-full w-full p-2',
@@ -294,6 +274,32 @@ const AnnotationPopup: React.FC<AnnotationPopupProps> = ({
                 onDismiss={onDismiss}
               />
             )
+          )}
+          {isMenu && (
+            <div
+              className={clsx(
+                'selection-buttons not-eink:border-base-content/10 min-h-0 flex-1 overflow-y-auto',
+                highlightOptionsVisible && buttons.length > 0 && 'mt-1 border-t pt-1',
+              )}
+            >
+              {buttons
+                .filter((button) => button.visible !== false)
+                .map((button, index) => (
+                  <button
+                    type='button'
+                    key={index}
+                    title={button.tooltipText}
+                    aria-label={button.tooltipText}
+                    disabled={button.disabled}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => button.onClick()}
+                    style={{ height: toolRowHeight }}
+                    className='hover:bg-base-content/10 block w-full truncate rounded-lg px-3 text-start text-[15px] disabled:opacity-40 max-lg:text-base'
+                  >
+                    {button.displayLabel ?? button.tooltipText}
+                  </button>
+                ))}
+            </div>
           )}
         </div>
       </Popup>

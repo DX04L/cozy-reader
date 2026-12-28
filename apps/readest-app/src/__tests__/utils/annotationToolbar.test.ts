@@ -22,19 +22,12 @@ describe('annotationToolbar helpers', () => {
     expect(ALL_ANNOTATION_TOOL_TYPES).toEqual(annotationToolButtons.map((b) => b.type));
   });
 
-  test('default toolbar marks first, then uses the words, then searches', () => {
-    expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).toEqual([
-      'highlight',
-      'annotate',
-      'copy',
-      'translate',
-      'dictionary',
-      'search',
-    ]);
+  test('default toolbar marks, writes a note and copies', () => {
+    expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).toEqual(['highlight', 'annotate', 'copy']);
     expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).not.toContain('share');
   });
 
-  test('a saved copy of the former default gets the new one, any other list is kept', () => {
+  test('a saved copy of a former default gets the new one, any other list is kept', () => {
     const former: AnnotationToolType[] = [
       'copy',
       'highlight',
@@ -46,6 +39,15 @@ describe('annotationToolbar helpers', () => {
       'proofread',
     ];
     expect(getToolbarToolTypes(former, true)).toEqual(DEFAULT_ANNOTATION_TOOLBAR_ITEMS);
+    const second: AnnotationToolType[] = [
+      'highlight',
+      'annotate',
+      'copy',
+      'translate',
+      'dictionary',
+      'search',
+    ];
+    expect(getToolbarToolTypes(second, true)).toEqual(DEFAULT_ANNOTATION_TOOLBAR_ITEMS);
     const chosen = former.slice(0, -1);
     expect(getToolbarToolTypes(chosen, true)).toEqual(chosen);
   });
