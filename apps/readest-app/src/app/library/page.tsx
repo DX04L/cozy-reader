@@ -2,7 +2,8 @@
 
 import BookshelvesDialog from './components/BookshelvesDialog';
 import HomeSidePanel, { type HomeView } from './components/HomeSidePanel';
-import ReadingPlanView, { usePlanSummary } from './components/ReadingPlanView';
+import ReadingPlanView from './components/readingPlan/ReadingPlanView';
+import { usePlanBadge } from './components/readingPlan/usePlan';
 import { BUNDLED_BIBLES } from '@/services/readingPlan/templates';
 import {
   bibleSeedStep,
@@ -35,6 +36,12 @@ import { DEFAULT_NEARBY_WORDS } from '@/utils/searchConfig';
 import { addLibrarySearchHistory } from './utils/searchHistory';
 import type { LibrarySearchTarget } from '@/types/book';
 import { navigateToLibrary, navigateToReader } from '@/utils/nav';
+import { chapterIn } from '@/services/readingPlan/passage';
+import { prepareTranslation } from '@/services/bible/openTranslation';
+import { readTranslationId } from '@/services/bible/biblePosition';
+import { setDestination } from '@/app/reader/components/bookTools/bible/currentVerse';
+import { useReadingPlanStore } from '@/store/readingPlanStore';
+import type { OpenChapter } from './components/readingPlan/PlanDetail';
 import { splitLibraryOpenIds } from '@/utils/audiobook';
 import {
   isTrashExpired,
@@ -336,7 +343,9 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   const librarySearchTargetRef = useRef(librarySearchTarget);
   const librarySearchConfigRef = useRef(librarySearchConfig);
   const [showDetailsBook, setShowDetailsBook] = useState<Book | null>(null);
-  const [homeView, setHomeView] = useState<HomeView>('books');
+  const [homeView, setHomeView] = useState<HomeView>(() =>
+    useReadingPlanStore.getState().returnTo ? 'plan' : 'books',
+  );
   const [sidePanelOpen, setSidePanelOpen] = useState(false);
   useEffect(() => {
     if (!sidePanelOpen) return;
@@ -352,7 +361,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     document.addEventListener('keydown', dismiss);
     return () => document.removeEventListener('keydown', dismiss);
   }, [sidePanelOpen]);
-  const planSummary = usePlanSummary();
+  const planBadge = usePlanBadge();
   const [failedImportsModal, setFailedImportsModal] = useState<FailedImport[] | null>(null);
   // "Import from folder" dialog state. Held as a small object rather
   // than a boolean because we need a default starting directory to seed
@@ -1506,7 +1515,24 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     if (result.importedCount) markBibleSeeded();
   };
 
-  const handleImportBible = () => importBundledBible();
+  const openPlanChapter: OpenChapter = async (planId, portion, chapter) => {
+    // The translation last read, unless it lacks the chapter.
+    const last = readTranslationId();
+    const id = chapterIn(chapter, last) ? last : 'cuv';
+    const ref = chapterIn(chapter, id);
+    try {
+      const book = await prepareTranslation(envConfig, id, ref);
+      if (ref) setDestination(book.hash, ref);
+      useReadingPlanStore.getState().setReturnTo(planId);
+      navigateToReader(router, [book.hash], `plan=${planId}&portion=${portion.index}`);
+    } catch (error) {
+      console.error('Failed to open the Bible', error);
+      eventDispatcher.dispatch('toast', {
+        message: _('Unable to load this translation'),
+        type: 'error',
+      });
+    }
+  };
 
   // A previously seeded book stays deleted if the reader removed it. Older
   // EPUBs keep their original records, progress, notes and backup references.
@@ -2227,9 +2253,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           onShowDetails={(book) => setShowDetailsBook(book)}
           view={homeView}
           activeShelf={homeView === 'books' ? (currentGroupPath?.split('/')[0] ?? null) : null}
-          planBadge={
-            planSummary ? `${planSummary.status.doneCount}/${planSummary.schedule.length}` : null
-          }
+          planBadge={planBadge}
           onSelectView={(view) => {
             setHomeView(view);
             setSidePanelOpen(false);
@@ -2253,13 +2277,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         <div className='flex min-h-0 min-w-0 grow flex-col'>
           {homeView === 'plan' && (
             <div className='min-h-0 grow overflow-y-auto'>
-              <ReadingPlanView
-                books={libraryBooks}
-                onImportBible={handleImportBible}
-                onOpen={(hash, href) =>
-                  navigateToReader(router, [hash], `cfi=${encodeURIComponent(href)}`)
-                }
-              />
+              <ReadingPlanView onOpenChapter={openPlanChapter} />
             </div>
           )}
           {homeView === 'books' && currentGroupPath && (

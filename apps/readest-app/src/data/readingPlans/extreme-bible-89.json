@@ -1,0 +1,140 @@
+{
+  "format": "cozy-plan/1",
+  "id": "extreme-bible-89",
+  "revision": 1,
+  "title": "極限讀經",
+  "description": "89 段讀完整本聖經，每段約 13 章。",
+  "sections": [
+    {
+      "title": "律法書",
+      "days": [
+        ["GEN.1-GEN.14"],
+        ["GEN.15-GEN.28"],
+        ["GEN.29-GEN.42"],
+        ["GEN.43-EXO.6"],
+        ["EXO.7-EXO.20"],
+        ["EXO.21-EXO.33"],
+        ["EXO.34-LEV.6"],
+        ["LEV.7-LEV.19"],
+        ["LEV.20-NUM.5"],
+        ["NUM.6-NUM.18"],
+        ["NUM.19-NUM.31"],
+        ["NUM.32-DEU.8"],
+        ["DEU.9-DEU.21"],
+        ["DEU.22-DEU.34"]
+      ]
+    },
+    {
+      "title": "福音書和教會歷史",
+      "days": [
+        ["MAT.1-MAT.13"],
+        ["MAT.14-MAT.26"],
+        ["MAT.27-MRK.11"],
+        ["MRK.12-LUK.8"],
+        ["LUK.9-LUK.21"],
+        ["LUK.22-JHN.10"],
+        ["JHN.11-ACT.2"],
+        ["ACT.3-ACT.15"],
+        ["ACT.16-ACT.28"]
+      ]
+    },
+    {
+      "title": "歷史書",
+      "days": [
+        ["JOS.1-JOS.14"],
+        ["JOS.15-JDG.4"],
+        ["JDG.5-JDG.18"],
+        ["JDG.19-1SA.7"],
+        ["1SA.8-1SA.21"],
+        ["1SA.22-2SA.4"],
+        ["2SA.5-2SA.18"],
+        ["2SA.19-1KI.8"],
+        ["1KI.9-1KI.22"],
+        ["2KI.1-2KI.14"],
+        ["2KI.15-1CH.3"],
+        ["1CH.4-1CH.17"],
+        ["1CH.18-2CH.2"],
+        ["2CH.3-2CH.16"],
+        ["2CH.17-2CH.30"],
+        ["2CH.31-EZR.7"],
+        ["EZR.8-NEH.10"],
+        ["NEH.11-EST.10"]
+      ]
+    },
+    {
+      "title": "大先知書",
+      "days": [
+        ["ISA.1-ISA.14"],
+        ["ISA.15-ISA.28"],
+        ["ISA.29-ISA.41"],
+        ["ISA.42-ISA.54"],
+        ["ISA.55-JER.1"],
+        ["JER.2-JER.14"],
+        ["JER.15-JER.27"],
+        ["JER.28-JER.40"],
+        ["JER.41-LAM.1"],
+        ["LAM.2-EZK.9"],
+        ["EZK.10-EZK.22"],
+        ["EZK.23-EZK.35"],
+        ["EZK.36-EZK.48"]
+      ]
+    },
+    {
+      "title": "詩篇",
+      "days": [
+        ["PSA.1-PSA.14"],
+        ["PSA.15-PSA.28"],
+        ["PSA.29-PSA.42"],
+        ["PSA.43-PSA.56"],
+        ["PSA.57-PSA.70"],
+        ["PSA.71-PSA.84"],
+        ["PSA.85-PSA.98"],
+        ["PSA.99-PSA.112"],
+        ["PSA.113-PSA.122"],
+        ["PSA.123-PSA.136"],
+        ["PSA.137-PSA.150"]
+      ]
+    },
+    {
+      "title": "小先知書",
+      "days": [
+        ["DAN.1-DAN.12"],
+        ["HOS.1-HOS.14"],
+        ["JOL.1-OBA.1"],
+        ["JON.1-NAM.2"],
+        ["NAM.3-ZEC.4"],
+        ["ZEC.5-MAL.4"]
+      ]
+    },
+    {
+      "title": "智慧書",
+      "days": [
+        ["JOB.1-JOB.14"],
+        ["JOB.15-JOB.28"],
+        ["JOB.29-JOB.42"],
+        ["PRO.1-PRO.13"],
+        ["PRO.14-PRO.26"],
+        ["PRO.27-ECC.8"],
+        ["ECC.9-SNG.8"]
+      ]
+    },
+    {
+      "title": "保羅書信和一般書信",
+      "days": [
+        ["ROM.1-ROM.14"],
+        ["ROM.15-1CO.12"],
+        ["1CO.13-2CO.10"],
+        ["2CO.11-EPH.5"],
+        ["EPH.6-1TH.5"],
+        ["2TH.1-2TI.4"],
+        ["TIT.1-HEB.9"],
+        ["HEB.10-1PE.4"],
+        ["1PE.5-JUD.1"]
+      ]
+    },
+    {
+      "title": "啟示",
+      "days": [["REV.1-REV.11"], ["REV.12-REV.22"]]
+    }
+  ]
+}
