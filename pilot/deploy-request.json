@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "1645ed0e03b32e07b4533a14ffc900c2861558bb",
+  "source": "1320d76e3ba615adc6a467039bb0d314f982b698",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-27 Declutter the reader, page animations to choose from, and a more reliable pinch for the bars."
+  "requested": "2026-12-28 Pinching a page shrinks the pages to flick through."
 }

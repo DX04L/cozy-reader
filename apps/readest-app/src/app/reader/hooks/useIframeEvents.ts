@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookDataStore } from '@/store/bookDataStore';
+import { useSkimStore } from '@/store/skimStore';
 import { eventDispatcher } from '@/utils/event';
 import { MAX_ZOOM_LEVEL, MIN_ZOOM_LEVEL, ZOOM_STEP } from '@/services/constants';
 import type { FoliateView } from '@/types/view';
@@ -242,6 +243,8 @@ export const useTouchEvent = (
   const reflowableMultiTouchRef = useRef(false);
   // The two fingers a reflowable multi-touch began with, until it is decided.
   const reflowablePinchRef = useRef<[IframeTouch, IframeTouch] | null>(null);
+  // How far apart the fingers were when the pinch that shrinks the page began.
+  const skimPinchRef = useRef(0);
 
   const isLifecycleManagedLayeredTurn = () => isLayeredTurnGestureActive(bookKey);
   const isLayeredTurnCandidate = () => {
@@ -308,6 +311,22 @@ export const useTouchEvent = (
     if (closed <= pan && closed < getTouchDistance(...start) * PINCH_CLOSE_RATIO) return;
     reflowablePinchRef.current = null;
     setHoveredBookKey(bookKey);
+    if (
+      useSkimStore.getState().open(bookKey, getTouchDistance(t0, t1) / getTouchDistance(...start))
+    )
+      skimPinchRef.current = getTouchDistance(...start);
+  };
+
+  /** Lets the shrinking page follow the fingers once a pinch has begun it. */
+  const followSkimPinch = (t0: IframeTouch | undefined, t1: IframeTouch | undefined) => {
+    if (!skimPinchRef.current || !t0 || !t1) return;
+    useSkimStore.getState().setPinch(getTouchDistance(t0, t1) / skimPinchRef.current);
+  };
+
+  const endSkimPinch = () => {
+    if (!skimPinchRef.current) return;
+    skimPinchRef.current = 0;
+    useSkimStore.getState().setPinch(null);
   };
 
   /** Where both fingers were as one or both of them left the page. */
@@ -451,6 +470,7 @@ export const useTouchEvent = (
     const t1 = getActiveTouches(e)[1];
     if (reflowableMultiTouchRef.current || latchReflowableMultiTouch(e, t0, t1)) {
       showBarsOnPinch(t0, t1);
+      followSkimPinch(t0, t1);
       return;
     }
     if ((pinchPendingRef.current || isPinchingRef.current) && t0 && t1) {
@@ -559,6 +579,7 @@ export const useTouchEvent = (
     if (reflowableMultiTouchRef.current) {
       const [t0, t1] = getReleasedPair(e);
       showBarsOnPinch(t0, t1);
+      if (getActiveTouches(e).length < 2) endSkimPinch();
       if (getActiveTouches(e).length === 0) {
         reflowableMultiTouchRef.current = false;
         cancelLayeredTurnTouch(bookKey);

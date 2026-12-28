@@ -38,6 +38,7 @@ import BooknotesNav from './sidebar/BooknotesNav';
 import FoliateViewer from './FoliateViewer';
 import HandwritingOverlay from './handwriting/HandwritingOverlay';
 import JumpReturn from './JumpReturn';
+import SkimOverlay from './skim/SkimOverlay';
 import SectionInfo from './SectionInfo';
 import HeaderBar from './HeaderBar';
 import PageNavigationButtons from './PageNavigationButtons';
@@ -375,6 +376,7 @@ const BookCellInner: React.FC<BookCellProps> = ({
           />
         )}
       </div>
+      <SkimOverlay bookKey={bookKey} gridInsets={gridInsets} />
       {/* After the page chrome so it can't paint over ink near the edges. */}
       <HandwritingOverlay bookKey={bookKey} gridInsets={gridInsets} />
       <BookmarkPullDown bookKey={bookKey} ribbonHidden={!!hoveredBookKey} slideRef={slideRef} />
