@@ -55,6 +55,7 @@ import Notebook from './notebook/Notebook';
 import LocalSendManager from '@/components/localsend/LocalSendManager';
 import BooksGrid from './BooksGrid';
 import ReaderTopBar from './ReaderTopBar';
+import PlanReadingBar from './PlanReadingBar';
 import SettingsDialog from '@/components/settings/SettingsDialog';
 import AudiobookPairingDialog from './audiobook/AudiobookPairingDialog';
 import HardcoverLinkDialog from './hardcover/HardcoverLinkDialog';
@@ -616,6 +617,7 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
           </ModalPortal>
         )}
       </div>
+      <PlanReadingBar bookKey={bookKeys[0]!} onBack={() => handleCloseBooksToLibrary()} />
     </div>
   );
 };

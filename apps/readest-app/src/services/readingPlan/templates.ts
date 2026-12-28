@@ -1,4 +1,4 @@
-import type { PlanTemplate } from './engine';
+import type { PlanTemplate } from './legacy';
 import cuvBible from '@/data/readingPlans/cuv-bible.json';
 
 interface CompactBookPlan {
@@ -58,6 +58,3 @@ export const getBibleTemplate = (): PlanTemplate => {
 
 export const getPlanTemplate = (id: string): PlanTemplate | null =>
   id === 'cuv-bible' ? getBibleTemplate() : null;
-
-/** 1 to 3 months. */
-export const PLAN_DURATIONS = [30, 60, 90] as const;
