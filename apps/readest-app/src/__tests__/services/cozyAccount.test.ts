@@ -130,3 +130,14 @@ test('forced logout ends only logins made before it', async () => {
   authChanged();
   await vi.waitFor(() => expect(listener.mock.lastCall?.[0]).toBeNull());
 });
+
+test('whoever asks after the first answer hears that nobody is signed in', async () => {
+  const { watchCozyAccount } = await load();
+  const first = vi.fn();
+  watchCozyAccount(first);
+  expect(first).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(first).toHaveBeenCalledWith(null));
+  const later = vi.fn();
+  watchCozyAccount(later);
+  expect(later).toHaveBeenCalledWith(null);
+});

@@ -27,6 +27,7 @@ import {
 } from '@/services/cozyHost';
 import { enterProfile, isNewProfile, pageProfileId } from '@/services/cozyProfile';
 import { carryVerse, withVerse } from '@/services/cozyVerseWait';
+import { bringPlans } from '@/services/readingPlan/planStorage';
 import { endCozySession } from '@/services/cozySession';
 import { isCozyDriveReady, restoreKeptDrives } from '@/services/sync/providers/cozy/cozyDrive';
 import CozyDriveChooser from './CozyDriveChooser';
@@ -75,9 +76,11 @@ export default function CozyPrivateAuthPanel() {
   const started = useRef(false);
 
   // A full load, so the next page shows this account's own data and is isolated again.
-  const enter = async (signedIn: CozyAccount, adopt: boolean) => {
+  const enter = async (signedIn: CozyAccount, adopt: boolean, leave = false) => {
     setPassing(true);
-    const switched = enterProfile(signedIn.uid, { adopt });
+    const open = () => enterProfile(signedIn.uid, { adopt });
+    // A plan joined before signing in belongs to the person signing in now.
+    const switched = pageProfileId() || adopt || leave ? open() : bringPlans(open);
     const next = await pageAfterSignIn(signedIn.uid, switched);
     carryVerse();
     window.location.assign(next);
@@ -225,7 +228,7 @@ export default function CozyPrivateAuthPanel() {
             <button
               type='button'
               className='btn btn-outline w-full'
-              onClick={() => enter(arrival.account, false)}
+              onClick={() => enter(arrival.account, false, true)}
             >
               {_('Leave them for signed-out use')}
             </button>

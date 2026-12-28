@@ -41,7 +41,7 @@ Cozy Reader signs people in with Google through its own Firebase project.
   with Google as usual. Never commit it.
 
 Data: `users/{uid}` (email, name, role, active, sign-in times, drive) with the account's library in
-`files`, `folders`, `trash` and `notes` below it; `config/access` (`signInOpen`; sign-in is open when
+`files`, `folders`, `trash` and `notes` below it, and reading plans in `plans`; `config/access` (`signInOpen`; sign-in is open when
 the document is missing); `trustedSites` and its log `trustedSiteLog`; `siteEntries` (server only:
 the last login used from each site, so none works twice); `driveGrants` (server only).
 

@@ -236,4 +236,9 @@ The script already has parsers for all of them (`parseOsis`, `parseZefania`, `pa
 - Storage key is `aiebook.readingPlans.v2`. Plans in `aiebook.readingPlans.v1` are converted once with their check-offs, and the old key is kept.
 - Storage keys starting with `cozy.` are shared by every account on a browser (`cozyProfile.ts`), so plans must not use that prefix.
 - Invite links (`/join?...`, `services/readingPlan/invite.ts`): the link itself holds the plan, event name, host and dates, so there is no server part. Joining makes the plan with one tap, and may start before the event does. `openExternalBrowser=1` makes LINE open the phone's browser, whose storage is the one the reader keeps using.
-- Limits: plans are still per browser and nobody sees anyone else's progress. Next stages: save to the account (needs new Firestore rules), a read-only progress API with sharing chosen on the join page, then importing plans. The event page is a separate project.
+- Limits: nobody sees anyone else's progress yet. Next stages: a read-only progress API with sharing chosen on the join page, then importing plans.
+
+## 2026-12-28 Reading plans follow the account (stage 2)
+- Signed in, plans are kept in Firestore `users/{uid}/plans/{planId}` as `{ plan: <JSON text>, updatedAt }` (text, because Firestore has no lists inside lists). A finished plan is about 48 KB. The rules must be published by hand first; until then plans stay in the browser and the plan page says so.
+- The browser's copy stays the one the app reads (`planStorage.ts`). `planSync.ts` merges both sides: per chapter the latest check or uncheck wins, dates and event come from the last change, and a deleted plan stays deleted everywhere. It runs at sign-in, 2 seconds after a change, and when the tab is hidden or shown.
+- Plans made before signing in move to the account that signs in, unless the person chooses to leave what is on the device for signed-out use.

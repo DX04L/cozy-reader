@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import BrandLogo from '@/components/BrandLogo';
+import PlanSavingNote from '@/app/library/components/readingPlan/PlanSavingNote';
 import { usePlans, weekdayName } from '@/app/library/components/readingPlan/usePlan';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { useTheme } from '@/hooks/useTheme';
@@ -106,9 +107,7 @@ const JoinPlan = () => {
             >
               {_('Join')}
             </button>
-            <p className='text-base-content/70 text-sm'>
-              {_('Your check marks stay in this browser. Nobody else sees them.')}
-            </p>
+            <PlanSavingNote />
           </>
         )}
       </>
