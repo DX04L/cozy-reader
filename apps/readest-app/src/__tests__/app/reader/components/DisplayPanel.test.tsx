@@ -60,10 +60,26 @@ afterEach(() => {
 const choose = (name: string) => fireEvent.click(screen.getByRole('radio', { name }));
 
 describe('DisplayPanel', () => {
-  it('sets the theme', () => {
+  it('sets the colour a book is read on, and only that', () => {
+    useThemeStore.getState().setScopedThemeColor('library', 'sky');
     render(<DisplayPanel bookKey='book1' />);
-    choose('Dark Mode');
-    expect(useThemeStore.getState().themeMode).toBe('dark');
+    const look = () => useThemeStore.getState().getScopedTheme('reader');
+    choose('Paper');
+    expect(look()).toEqual({ themeMode: 'light', themeColor: 'sepia' });
+    expect(screen.getByRole('radio', { name: 'Paper' }).getAttribute('aria-checked')).toBe('true');
+
+    choose('Auto');
+    expect(look()).toEqual({ themeMode: 'auto', themeColor: 'sepia' });
+
+    choose('Black');
+    expect(look()).toEqual({ themeMode: 'dark', themeColor: 'default' });
+    expect(useThemeStore.getState().libraryThemeColor).toBe('sky');
+  });
+
+  it('sets the Chinese font of the book', () => {
+    render(<DisplayPanel bookKey='book1' />);
+    choose('Kai');
+    expect(saveViewSettings).toHaveBeenCalledWith({}, 'book1', 'defaultCJKFont', 'LXGW WenKai TC');
   });
 
   it('steps the font size', () => {

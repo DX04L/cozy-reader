@@ -5,15 +5,10 @@ import {
   PiGear,
   PiChartBar,
   PiCardsThree,
-  PiCornersOut,
-  PiInfo,
   PiPalette,
-  PiTrash,
   PiWrench,
 } from 'react-icons/pi';
-import { PiSun, PiMoon } from 'react-icons/pi';
-import { TbSunMoon } from 'react-icons/tb';
-import { MdCloudSync, MdSync, MdSyncProblem, MdOutlineSensors } from 'react-icons/md';
+import { MdSync, MdSyncProblem } from 'react-icons/md';
 
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { isTauriAppPlatform } from '@/services/environment';
@@ -26,7 +21,6 @@ import { useAuth } from '@/context/AuthContext';
 import { useCozyAccount } from '@/hooks/useCozyAccount';
 import { cozyDriveStatus } from '@/services/sync/providers/cozy/cozyDriveStatus';
 import { useEnv } from '@/context/EnvContext';
-import { useThemeStore } from '@/store/themeStore';
 import { useQuotaStats } from '@/hooks/useQuotaStats';
 import { useUserActions } from '@/hooks/useUserActions';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -47,11 +41,10 @@ import {
   isBiometricSupported,
 } from '@/services/biometric';
 import { selectDirectory } from '@/utils/bridge';
-import { nextThemeMode } from '@/utils/ambientLight';
 import UserAvatar from '@/components/UserAvatar';
 import MenuItem from '@/components/MenuItem';
 import Quota from '@/components/Quota';
-import ReadingLookControls from './ReadingLookControls';
+import HomeThemeControls from './HomeThemeControls';
 import { type AppLockDialogMode, useAppLockStore } from '@/store/appLockStore';
 
 interface SettingsMenuProps {
@@ -74,8 +67,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({
   const cozyAccount = useCozyAccount();
   const { quotas } = useQuotaStats(true);
   const { handleLogout } = useUserActions();
-  const { themeMode, setThemeMode } = useThemeStore();
-  const { settings, setSettingsDialogOpen } = useSettingsStore();
+  const { settings, setSettingsDialogOpen, setRequestedPanel } = useSettingsStore();
   const [isAlwaysOnTop, setIsAlwaysOnTop] = useState(settings.alwaysOnTop);
   const [isOpenLastBooks, setIsOpenLastBooks] = useState(settings.openLastBooks);
   const [isAutoImportBooksOnOpen, setIsAutoImportBooksOnOpen] = useState(
@@ -146,10 +138,6 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({
   const onLogout = () => {
     setIsDropdownOpen?.(false);
     void handleLogout();
-  };
-
-  const cycleThemeMode = () => {
-    setThemeMode(nextThemeMode(themeMode, !!appService?.hasAmbientLightSensor));
   };
 
   const handleFullScreen = () => {
@@ -248,6 +236,11 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({
     setVocabularyDialogVisible(true);
   };
 
+  const openThemeSettings = () => {
+    setRequestedPanel('Theme');
+    openSettingsDialog();
+  };
+
   const openSettingsDialog = () => {
     setIsDropdownOpen?.(false);
     setSettingsDialogOpen(true);
@@ -275,15 +268,6 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({
   const avatarUrl = user?.user_metadata?.['picture'] || user?.user_metadata?.['avatar_url'];
   const userFullName = user?.user_metadata?.['full_name'];
   const userDisplayName = userFullName ? userFullName.split(' ')[0] : null;
-  const themeModeLabel =
-    themeMode === 'dark'
-      ? _('Dark Mode')
-      : themeMode === 'light'
-        ? _('Light Mode')
-        : themeMode === 'ambient'
-          ? _('Ambient Mode')
-          : _('Auto Mode');
-
   const savedBookCoverPath = settings.savedBookCoverForLockScreenPath;
   const coverDir = savedBookCoverPath ? savedBookCoverPath.split('/').pop() : 'Images';
   const savedBookCoverDescription = `💾 ${coverDir}/last-book-cover.png`;
@@ -308,6 +292,22 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({
   // Hoisted out of the `_()` call below: i18next-scanner parses the options
   // object with esprima, which chokes on TypeScript's `!` non-null assertion.
   const firstProviderName = syncStatus.providers[0]?.name ?? '';
+
+  const transferStatus = hasActiveTransfers
+    ? _('{{activeCount}} active, {{pendingCount}} pending', {
+        activeCount: stats.active,
+        pendingCount: stats.pending,
+      })
+    : stats.failed > 0
+      ? _('{{failedCount}} failed', { failedCount: stats.failed })
+      : '';
+  const transfersItem = (
+    <MenuItem
+      label={_('Cloud File Transfers')}
+      description={transferStatus}
+      onClick={openTransferQueue}
+    />
+  );
 
   return (
     <>
@@ -367,90 +367,38 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({
             <MenuItem label={_('Account')} onClick={handleUserProfile} />
             <MenuItem label={_('Sign Out')} onClick={onLogout} />
             <MenuItem label={_('Sync Settings')} onClick={handleSyncSettings} />
+            {transfersItem}
+          </ul>
+        </MenuItem>
+      ) : cozyAccount ? (
+        <MenuItem
+          label={cozyAccount.name}
+          Icon={PiUserCircleCheck}
+          description={transferStatus || cozyDriveStatus(_)}
+        >
+          <ul className='ms-0 flex flex-col ps-0 before:hidden'>
+            <MenuItem label={_('Account')} onClick={handleUserLogin} />
+            {transfersItem}
           </ul>
         </MenuItem>
       ) : (
-        <MenuItem
-          label={cozyAccount ? cozyAccount.name : _('Sign In')}
-          Icon={cozyAccount ? PiUserCircleCheck : PiUserCircle}
-          description={cozyAccount ? cozyDriveStatus(_) : undefined}
-          onClick={handleUserLogin}
-        ></MenuItem>
+        <MenuItem label={_('Sign In')} Icon={PiUserCircle} onClick={handleUserLogin} />
       )}
 
-      <MenuItem
-        label={_('Cloud File Transfers')}
-        Icon={MdCloudSync}
-        description={
-          hasActiveTransfers
-            ? _('{{activeCount}} active, {{pendingCount}} pending', {
-                activeCount: stats.active,
-                pendingCount: stats.pending,
-              })
-            : stats.failed > 0
-              ? _('{{failedCount}} failed', { failedCount: stats.failed })
-              : ''
-        }
-        onClick={openTransferQueue}
-      />
       <hr aria-hidden='true' className='border-base-200 my-1' />
-      {children && (
-        <>
-          {children}
-          <hr aria-hidden='true' className='border-base-200 my-1' />
-        </>
-      )}
+      {children}
+      <MenuItem label={_('Home Theme')} Icon={PiPalette}>
+        <HomeThemeControls onOpenMore={openThemeSettings} />
+      </MenuItem>
+      <hr aria-hidden='true' className='border-base-200 my-1' />
       <MenuItem label={_('Reading Statistics')} Icon={PiChartBar} onClick={openReadingStats} />
       <MenuItem label={_('Vocabulary')} Icon={PiCardsThree} onClick={openVocabulary} />
-      <MenuItem label={_('Recently Deleted')} Icon={PiTrash} onClick={openRecentlyDeleted} />
-      <hr aria-hidden='true' className='border-base-200 my-1' />
-      <MenuItem
-        label={themeModeLabel}
-        Icon={
-          themeMode === 'dark'
-            ? PiMoon
-            : themeMode === 'light'
-              ? PiSun
-              : themeMode === 'ambient'
-                ? MdOutlineSensors
-                : TbSunMoon
-        }
-        onClick={cycleThemeMode}
-      />
-      <MenuItem label={_('Appearance')} Icon={PiPalette}>
-        <ReadingLookControls />
-      </MenuItem>
-      {canToggleFullScreen(appService) && (
-        <MenuItem label={_('Fullscreen')} Icon={PiCornersOut} onClick={handleFullScreen} />
-      )}
-      {appService?.hasWindow && (
-        <MenuItem label={_('Always on Top')} toggled={isAlwaysOnTop} onClick={toggleAlwaysOnTop} />
-      )}
-      {appService?.hasWindow && (
-        <MenuItem
-          label={_('Open Book in New Window')}
-          toggled={settings.openBookInNewWindow}
-          onClick={toggleOpenInNewWindow}
-        />
-      )}
       <hr aria-hidden='true' className='border-base-200 my-1' />
       <MenuItem label={_('Settings')} Icon={PiGear} onClick={openSettingsDialog} />
-      {isTauriAppPlatform() && (
-        <MenuItem
-          label={_('Auto Import on File Open')}
-          toggled={isAutoImportBooksOnOpen}
-          onClick={toggleAutoImportBooksOnOpen}
-        />
-      )}
-      {isTauriAppPlatform() && (
-        <MenuItem
-          label={_('Open Last Book on Start')}
-          toggled={isOpenLastBooks}
-          onClick={toggleOpenLastBooks}
-        />
-      )}
-      <MenuItem label={_('Advanced Settings')} Icon={PiWrench}>
+      <MenuItem label={_('Advanced')} Icon={PiWrench}>
         <ul className='ms-0 flex flex-col ps-0 before:hidden'>
+          {!user && !cozyAccount && transfersItem}
+          <MenuItem label={_('Recently Deleted')} onClick={openRecentlyDeleted} />
           <MenuItem label={_('Backup & Restore')} onClick={handleBackupRestore} />
           {appService?.canCustomizeRootDir && (
             <MenuItem label={_('Change Data Location')} onClick={handleSetRootDir} />
@@ -497,9 +445,40 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({
               onClick={handleSetSavedBookCoverForLockScreen}
             />
           )}
+          {canToggleFullScreen(appService) && (
+            <MenuItem label={_('Fullscreen')} onClick={handleFullScreen} />
+          )}
+          {appService?.hasWindow && (
+            <MenuItem
+              label={_('Always on Top')}
+              toggled={isAlwaysOnTop}
+              onClick={toggleAlwaysOnTop}
+            />
+          )}
+          {appService?.hasWindow && (
+            <MenuItem
+              label={_('Open Book in New Window')}
+              toggled={settings.openBookInNewWindow}
+              onClick={toggleOpenInNewWindow}
+            />
+          )}
+          {isTauriAppPlatform() && (
+            <MenuItem
+              label={_('Auto Import on File Open')}
+              toggled={isAutoImportBooksOnOpen}
+              onClick={toggleAutoImportBooksOnOpen}
+            />
+          )}
+          {isTauriAppPlatform() && (
+            <MenuItem
+              label={_('Open Last Book on Start')}
+              toggled={isOpenLastBooks}
+              onClick={toggleOpenLastBooks}
+            />
+          )}
+          <MenuItem label={_('About Cozy Reader')} onClick={showAboutReadest} />
         </ul>
       </MenuItem>
-      <MenuItem label={_('About Cozy Reader')} Icon={PiInfo} onClick={showAboutReadest} />
     </>
   );
 };

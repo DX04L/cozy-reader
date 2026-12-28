@@ -12,10 +12,13 @@ const mocks = vi.hoisted(() => ({
     { name: 'Translation', tooltip: '5% used', used: 5, total: 100, unit: 'K' },
   ],
   setIsDropdownOpen: vi.fn(),
+  user: { email: 'reader@example.test', user_metadata: {} } as object | null,
+  cozyAccount: null as { name: string } | null,
 }));
 
 vi.mock('@/hooks/useAppRouter', () => ({ useAppRouter: () => mocks.router }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
+vi.mock('@/hooks/useCozyAccount', () => ({ useCozyAccount: () => mocks.cozyAccount }));
 vi.mock('@/hooks/useResponsiveSize', () => ({ useResponsiveSize: (size: number) => size }));
 vi.mock('@/hooks/useUserActions', () => ({
   useUserActions: () => ({ handleLogout: mocks.handleLogout }),
@@ -40,15 +43,10 @@ vi.mock('@/hooks/useTransferQueue', () => ({
   }),
 }));
 vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
-    user: { email: 'reader@example.test', user_metadata: {} },
-  }),
+  useAuth: () => ({ user: mocks.user }),
 }));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: {}, appService: { hasWindow: false } }),
-}));
-vi.mock('@/store/themeStore', () => ({
-  useThemeStore: () => ({ themeMode: 'light', setThemeMode: vi.fn() }),
 }));
 vi.mock('@/store/libraryStore', () => ({
   useLibraryStore: () => ({ isSyncing: false, setLibrary: vi.fn() }),
@@ -57,6 +55,7 @@ vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({
     settings: { cloudSyncProvider: 'google-drive', pinCodeEnabled: false },
     setSettingsDialogOpen: vi.fn(),
+    setRequestedPanel: vi.fn(),
   }),
 }));
 vi.mock('@/store/appLockStore', () => ({
@@ -82,7 +81,6 @@ vi.mock('@/utils/window', () => ({
 }));
 vi.mock('@/utils/permission', () => ({ requestStoragePermission: vi.fn() }));
 vi.mock('@/utils/bridge', () => ({ selectDirectory: vi.fn() }));
-vi.mock('@/utils/ambientLight', () => ({ nextThemeMode: () => 'dark' }));
 vi.mock('@/helpers/settings', () => ({ saveSysSettings: vi.fn() }));
 vi.mock('@/components/stats/ReadingStatsDialog', () => ({
   setReadingStatsDialogVisible: vi.fn(),
@@ -98,6 +96,7 @@ vi.mock('@/app/library/components/MigrateDataWindow', () => ({
   setMigrateDataDirDialogVisible: vi.fn(),
 }));
 vi.mock('@/components/AboutWindow', () => ({ setAboutDialogVisible: vi.fn() }));
+vi.mock('@/app/library/components/HomeThemeControls', () => ({ default: () => null }));
 vi.mock('@/components/UserAvatar', () => ({ default: () => null }));
 vi.mock('@/components/Quota', () => ({
   default: ({ quotas }: { quotas: Array<{ name: string }> }) => (
@@ -136,30 +135,51 @@ it('opens each Account menu entry on the account page', () => {
   expect(mocks.handleLogout).toHaveBeenCalledTimes(1);
 });
 
-it('drops Data Sync from Advanced Settings, now Sync Settings under Account', () => {
+it('drops Data Sync from Advanced, now Sync Settings under Account', () => {
   render(<SettingsMenu onPullLibrary={vi.fn()} setIsDropdownOpen={mocks.setIsDropdownOpen} />);
 
-  expect(screen.getByText('Advanced Settings')).toBeTruthy();
+  expect(screen.getByText('Advanced')).toBeTruthy();
   expect(screen.queryByText('Data Sync')).toBeNull();
 });
 
-it('puts the account first, then the library, tools, display and settings', () => {
+it('has few first-level items, with the rare ones inside them', () => {
   const { container } = render(
     <SettingsMenu onPullLibrary={vi.fn()} setIsDropdownOpen={mocks.setIsDropdownOpen}>
-      <p>Library items</p>
+      <button role='menuitem'>Library items</button>
     </SettingsMenu>,
   );
-  const text = container.textContent ?? '';
-  const order = [
+  const topLevel = [...container.querySelectorAll('summary, [role=menuitem]')]
+    .filter((el) => !el.parentElement?.closest('details > :not(summary)'))
+    .map((el) => el.textContent);
+  expect(topLevel).toEqual([
     'Logged in',
-    'Cloud File Transfers',
     'Library items',
+    'Home Theme',
     'Reading Statistics',
-    'Recently Deleted',
-    'Light Mode',
-    'Advanced Settings',
-    'About Cozy Reader',
-  ].map((label) => text.indexOf(label));
-  expect(order).not.toContain(-1);
-  expect(order).toEqual([...order].sort((a, b) => a - b));
+    'Vocabulary',
+    'Settings',
+    'Advanced',
+  ]);
+
+  const inside = (label: string) => screen.getByRole('listitem', { name: label }).textContent;
+  expect(inside('Advanced')).toContain('Recently Deleted');
+  expect(inside('Advanced')).toContain('About Cozy Reader');
+  expect(container.textContent).toContain('Cloud File Transfers');
+});
+
+it('keeps cloud transfers with the Cozy account, or in Advanced when signed out', () => {
+  mocks.user = null;
+  mocks.cozyAccount = { name: 'Reader One' };
+  const view = render(<SettingsMenu onPullLibrary={vi.fn()} />);
+  expect(screen.getByRole('listitem', { name: 'Reader One' }).textContent).toContain(
+    'Cloud File Transfers',
+  );
+  expect(screen.getAllByText('Cloud File Transfers')).toHaveLength(1);
+
+  mocks.cozyAccount = null;
+  view.rerender(<SettingsMenu onPullLibrary={vi.fn()} />);
+  expect(screen.getByText('Sign In')).toBeTruthy();
+  expect(screen.getByRole('listitem', { name: 'Advanced' }).textContent).toContain(
+    'Cloud File Transfers',
+  );
 });

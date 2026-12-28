@@ -10,6 +10,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { saveViewSettings } from '@/helpers/settings';
 import Slider from '@/components/Slider';
 import DisplayControls from '../DisplayControls';
+import { ChineseFont } from '../ReadingLook';
 
 export const FONT_SIZE_LIMITS = {
   MIN: 8,
@@ -172,6 +173,7 @@ export const FontLayoutPanel: React.FC<FontLayoutPanelProps> = ({
         />
       </div>
       <div className='-mt-2 flex w-full flex-col gap-4'>
+        <ChineseFont bookKey={bookKey} />
         <DisplayControls bookKey={bookKey} />
       </div>
       {/* -mt-4 halves the container's gap-y-8 above this row: the sliders are

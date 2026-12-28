@@ -67,7 +67,7 @@ const DisplayControls: React.FC<{ bookKey: string }> = ({ bookKey }) => {
   const viewSettings = getViewSettings(bookKey);
   const provider = useBookToolProvider(bookKey);
   const isFixedLayout = !!useBookData(bookKey)?.isFixedLayout;
-  // Fixed layouts choose their flow with the page controls in the ⋮ menu, and
+  // Fixed layouts choose their flow with the page controls in the reader's menu, and
   // nothing animates their turns on the web.
   if (!viewSettings || isFixedLayout) return null;
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { PiSelectionAll } from 'react-icons/pi';
+import { PiSelectionAll, PiSquaresFour } from 'react-icons/pi';
 
 import { useTranslation } from '@/hooks/useTranslation';
 import Menu from '@/components/Menu';
@@ -38,7 +38,11 @@ const LibraryMenu: React.FC<LibraryMenuProps> = ({
             }}
           />
         )}
-        <ViewMenu setIsDropdownOpen={setIsDropdownOpen} />
+        <MenuItem label={_('Display Options')} Icon={PiSquaresFour}>
+          <div className='ms-0 flex flex-col ps-4 before:hidden'>
+            <ViewMenu setIsDropdownOpen={setIsDropdownOpen} />
+          </div>
+        </MenuItem>
       </SettingsMenu>
     </Menu>
   );
