@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "46d0498b370175751e56b76272b8cb496e8f2447",
+  "source": "8fd54d9bddf331943b5c6541b7fe63b2631a9c21",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-28 Show the home background image in the installed app."
+  "requested": "2026-12-28 One waiting screen inside LinFamily, and asking once where to keep books when no drive is connected."
 }
