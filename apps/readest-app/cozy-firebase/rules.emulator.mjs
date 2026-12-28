@@ -137,7 +137,7 @@ test('connecting a drive records its kind and nothing else', async () => {
 });
 
 test('a library belongs to its account alone', async () => {
-  const paths = ['files/a', 'files/a/parts/000', 'folders/a', 'trash/a', 'notes/a'];
+  const paths = ['files/a', 'files/a/parts/000', 'folders/a', 'trash/a', 'notes/a', 'plans/a'];
   for (const path of paths) {
     await assertSucceeds(setDoc(doc(as('ann'), `users/ann/${path}`), { a: 1 }));
     await assertSucceeds(getDoc(doc(as('ann'), `users/ann/${path}`)));

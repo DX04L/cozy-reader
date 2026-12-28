@@ -1,53 +1,20 @@
 import { create } from 'zustand';
 import {
   catchUpPlan,
-  doneKey,
   toLocalDate,
   type MyPlan,
   type PlanEvent,
   type PlanFile,
   type Portion,
 } from '@/services/readingPlan/engine';
-import { convertLegacyPlan, type LegacyPlan } from '@/services/readingPlan/legacy';
-import { getPlanTemplate } from '@/services/readingPlan/templates';
-
-// Local to this browser for now. Not a `cozy.` key: those are shared by everyone who signs in
-// on this browser (cozyProfile.ts).
-const STORAGE_KEY = 'aiebook.readingPlans.v2';
-// Kept after conversion, so nothing is lost if a conversion has to be repeated.
-const LEGACY_KEY = 'aiebook.readingPlans.v1';
-
-const readList = <T>(key: string): T[] | null => {
-  const raw = localStorage.getItem(key);
-  if (raw === null) return null;
-  const parsed: unknown = JSON.parse(raw);
-  return Array.isArray(parsed) ? parsed : null;
-};
-
-/** Null when nothing can be read from this browser. */
-const load = (): MyPlan[] | null => {
-  if (typeof window === 'undefined') return null;
-  try {
-    const plans = readList<MyPlan>(STORAGE_KEY);
-    if (plans) return plans;
-    return (readList<LegacyPlan>(LEGACY_KEY) ?? []).flatMap((plan) => {
-      const template = getPlanTemplate(plan.templateId);
-      return template ? [convertLegacyPlan(plan, template)] : [];
-    });
-  } catch {
-    return null;
-  }
-};
-
-const save = (plans: MyPlan[]) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(plans));
-    return true;
-  } catch {
-    // Storage full or blocked: keep the in-memory state.
-    return false;
-  }
-};
+import {
+  isPlanKept,
+  markChapters,
+  mergePlans,
+  readPlans,
+  removedPlan,
+  writePlans,
+} from '@/services/readingPlan/planStorage';
 
 export type PlanDates = Pick<MyPlan, 'startDate' | 'endDate' | 'restDays' | 'remindTime'>;
 
@@ -58,6 +25,14 @@ interface ReadingPlanState {
   returnTo: string | null;
   setReturnTo: (id: string | null) => void;
   init: () => void;
+  /** Goes up with every change made here, not with changes that sync brings in. */
+  changes: number;
+  /** Where the plans are kept now; `failed` when the account cannot be reached. */
+  saving: 'browser' | 'account' | 'failed';
+  setSaving: (saving: ReadingPlanState['saving']) => void;
+  /** Deleted plans included, for sync. */
+  allPlans: () => MyPlan[];
+  mergeIn: (plans: MyPlan[]) => void;
   startPlan: (file: PlanFile, dates: PlanDates, event?: PlanEvent) => string;
   /** Makes a plan the event that others are invited to. */
   hostEvent: (id: string, event: PlanEvent) => void;
@@ -68,23 +43,37 @@ interface ReadingPlanState {
 
 export const useReadingPlanStore = create<ReadingPlanState>((set, get) => {
   let saved = true;
-  // Another tab may have checked something off since, so changes build on what is stored.
-  const change = (update: (plans: MyPlan[]) => MyPlan[]) => {
-    const plans = update((saved && load()) || get().plans);
-    saved = save(plans);
-    set({ plans });
+  // Includes deleted plans, which the app does not show.
+  let all: MyPlan[] = [];
+  const show = (plans: MyPlan[]) => {
+    all = plans;
+    set({ plans: plans.filter(isPlanKept), loaded: true });
   };
-  const changePlan = (id: string, update: (plan: MyPlan) => MyPlan) =>
+  // Another tab may have checked something off since, so changes build on what is stored.
+  const latest = () => (saved && readPlans()) || all;
+  const change = (update: (plans: MyPlan[]) => MyPlan[]) => {
+    const plans = update(latest());
+    saved = writePlans(plans);
+    show(plans);
+  };
+  const changePlan = (id: string, update: (plan: MyPlan) => MyPlan) => {
     change((plans) => plans.map((plan) => (plan.id === id ? update(plan) : plan)));
+    set({ changes: get().changes + 1 });
+  };
+  const now = () => new Date().toISOString();
   return {
     plans: [],
     loaded: false,
+    changes: 0,
+    saving: 'browser',
+    setSaving: (saving) => set({ saving }),
     returnTo: null,
     setReturnTo: (returnTo) => set({ returnTo }),
     init: () => {
-      if (get().loaded) return;
-      set({ plans: load() ?? [], loaded: true });
+      if (!get().loaded) show(readPlans() ?? []);
     },
+    allPlans: latest,
+    mergeIn: (plans) => change((own) => mergePlans(own, plans)),
     startPlan: (file, dates, event) => {
       const id = `${file.id}-${Date.now()}`;
       const plan: MyPlan = {
@@ -92,25 +81,22 @@ export const useReadingPlanStore = create<ReadingPlanState>((set, get) => {
         file,
         ...dates,
         done: {},
-        createdAt: new Date().toISOString(),
+        createdAt: now(),
         ...(event && { event }),
       };
       change((plans) => [...plans, plan]);
+      set({ changes: get().changes + 1 });
       return id;
     },
-    hostEvent: (id, event) => changePlan(id, (plan) => ({ ...plan, event, hosting: true })),
-    removePlan: (id) => change((plans) => plans.filter((plan) => plan.id !== id)),
+    hostEvent: (id, event) =>
+      changePlan(id, (plan) => ({ ...plan, event, hosting: true, changedAt: now() })),
+    removePlan: (id) => changePlan(id, (plan) => removedPlan(plan, now())),
     setChapters: (id, items, done) =>
-      changePlan(id, (plan) => {
-        const marks = { ...plan.done };
-        const now = new Date().toISOString();
-        for (const [portion, chapter] of items) {
-          const key = doneKey(portion, chapter);
-          if (!done) delete marks[key];
-          else marks[key] ??= now;
-        }
-        return { ...plan, done: marks };
-      }),
-    catchUp: (id) => changePlan(id, (plan) => catchUpPlan(plan, toLocalDate(new Date()))),
+      changePlan(id, (plan) => markChapters(plan, items, done, now())),
+    catchUp: (id) =>
+      changePlan(id, (plan) => ({
+        ...catchUpPlan(plan, toLocalDate(new Date())),
+        changedAt: now(),
+      })),
   };
 });

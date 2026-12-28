@@ -17,6 +17,7 @@ import {
 } from '@/services/readingPlan/engine';
 import { getLocale } from '@/utils/misc';
 import PlanInviteDialog from './PlanInviteDialog';
+import PlanSavingNote from './PlanSavingNote';
 import { planLang, shortDate, usePlanDetails } from './usePlan';
 
 export type OpenChapter = (planId: string, portion: Portion, chapter: string) => Promise<void>;
@@ -309,6 +310,7 @@ const PlanDetail: React.FC<PlanDetailProps> = ({ plan, onBack, onOpenChapter }) 
         })}
       </div>
 
+      <PlanSavingNote />
       <div className='flex flex-wrap gap-2'>
         <button
           type='button'

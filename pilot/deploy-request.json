@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "8d183db43c2089b5be905a5a925e1310f9229bba",
+  "source": "41cde0490ce41b3f9f2163dd4329426f6eec1729",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-28 Bible reading plans with start and end dates, check-off by chapter, and invite links."
+  "requested": "2026-12-28 Reading plans and check marks kept in the signed-in account."
 }

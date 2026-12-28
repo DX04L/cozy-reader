@@ -73,7 +73,7 @@ service cloud.firestore {
 
       // Everyone's own library. Nobody else reads it, Superusers included.
       match /{kind}/{document=**} {
-        allow read, write: if kind in ['files', 'folders', 'trash', 'notes']
+        allow read, write: if kind in ['files', 'folders', 'trash', 'notes', 'plans']
           && request.auth != null && request.auth.uid == uid && activeUser();
       }
     }

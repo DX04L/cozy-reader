@@ -3109,5 +3109,8 @@
   "I Start On": "我从哪天开始",
   "You can start early. About {{average}} chapters a day.": "可以提前开始。每天约 {{average}} 章。",
   "Join": "加入",
-  "Your check marks stay in this browser. Nobody else sees them.": "打勾的进度只存在这个浏览器，别人看不到。"
+  "Your check marks stay in this browser. Nobody else sees them.": "打勾的进度只存在这个浏览器，别人看不到。",
+  "Saved to your account. Nobody else sees your check marks.": "已存到你的账号，别人看不到你的打勾。",
+  "Not saved to your account yet. Your check marks are kept in this browser.": "还没存到账号，打勾先保留在这个浏览器。",
+  "Sign in to keep them on every device": "登录后，换设备也看得到"
 }

@@ -61,7 +61,13 @@ export interface MyPlan {
   done: Record<string, string>;
   /** The portions still unread when the reader last caught up, spread out again from that date. */
   catchUp?: { from: string; portions: number[] };
+  /** Checked off once and then taken back: `portion:chapter` -> ISO time of that. */
+  undone?: Record<string, string>;
   createdAt: string;
+  /** When anything but the check marks changed last. */
+  changedAt?: string;
+  /** Set on a deleted plan, which stays until every device knows. */
+  removedAt?: string;
   /** Set for a plan read together with others. */
   event?: PlanEvent;
   /** The event was started here, so its name and dates can be changed here. */

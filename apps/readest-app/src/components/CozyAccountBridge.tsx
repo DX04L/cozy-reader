@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useCozyAccount } from '@/hooks/useCozyAccount';
+import { usePlanSync } from '@/hooks/usePlanSync';
 import { enterProfile, onProfileSwitchedElsewhere, pageProfileId } from '@/services/cozyProfile';
 import { persistCloudProviderEnabled } from '@/services/sync/cloudSyncActivation';
 import { catchUpCozyDrive } from '@/services/sync/providers/cozy/CozyProvider';
@@ -32,6 +33,8 @@ export default function CozyAccountBridge() {
       state.library.filter((book) => !book.deletedAt && book.downloadedAt && !book.uploadedAt)
         .length,
   );
+
+  usePlanSync(uid && uid === pageProfileId() ? uid : '');
 
   useEffect(() => onProfileSwitchedElsewhere(reopen), []);
 

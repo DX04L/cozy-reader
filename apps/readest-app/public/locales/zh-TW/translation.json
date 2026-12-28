@@ -3197,5 +3197,8 @@
   "I Start On": "我從哪天開始",
   "You can start early. About {{average}} chapters a day.": "可以提前開始。每天約 {{average}} 章。",
   "Join": "加入",
-  "Your check marks stay in this browser. Nobody else sees them.": "打勾的進度只存在這個瀏覽器，別人看不到。"
+  "Your check marks stay in this browser. Nobody else sees them.": "打勾的進度只存在這個瀏覽器，別人看不到。",
+  "Saved to your account. Nobody else sees your check marks.": "已存到你的帳號，別人看不到你的打勾。",
+  "Not saved to your account yet. Your check marks are kept in this browser.": "還沒存到帳號，打勾先保留在這個瀏覽器。",
+  "Sign in to keep them on every device": "登入後，換裝置也看得到"
 }

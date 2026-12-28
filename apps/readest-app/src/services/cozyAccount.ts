@@ -24,11 +24,14 @@ const codeOf = (error: unknown) => (error as { code?: string } | null)?.code ?? 
 
 const listeners = new Set<(account: CozyAccount | null) => void>();
 let current: CozyAccount | null = null;
+// False until the first answer, which may be that nobody is signed in.
+let known = false;
 let signingIn = false;
 let started = false;
 
 function publish(account: CozyAccount | null) {
   current = account;
+  known = true;
   listeners.forEach((listener) => listener(account));
 }
 
@@ -90,11 +93,11 @@ function start() {
 
 export const currentCozyAccount = () => current;
 
-/** Calls back with the signed-in account now and whenever it changes. */
+/** Calls back with the signed-in account as soon as it is known and whenever it changes. */
 export function watchCozyAccount(listener: (account: CozyAccount | null) => void) {
   if (!isCozyAccountEnabled()) return () => {};
   listeners.add(listener);
-  if (current) listener(current);
+  if (known) listener(current);
   start();
   return () => {
     listeners.delete(listener);
