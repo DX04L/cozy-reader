@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "690b564291112eebf13423bd7d56fb0538271297",
+  "source": "8d183db43c2089b5be905a5a925e1310f9229bba",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-28 Shorter text selection menu in the QT pastels, with Pinky-L opening straight on the selection."
+  "requested": "2026-12-28 Pinky-L answers inside the reader with the Cozy Reader login, with free translation and a daily limit for the AI."
 }

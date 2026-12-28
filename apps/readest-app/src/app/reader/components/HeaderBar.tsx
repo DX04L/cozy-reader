@@ -370,7 +370,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
                 onClick={() => searchInBook(bookKey)}
               />
             )}
-            <ReaderAssistantPanel bookKey={bookKey} bookTitle={bookTitle} />
+            <ReaderAssistantPanel bookKey={bookKey} />
           </>
         ) : (
           <TranslationToggler bookKey={bookKey} />

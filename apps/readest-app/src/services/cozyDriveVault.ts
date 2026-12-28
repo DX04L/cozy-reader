@@ -108,8 +108,8 @@ type Session = {
   write(change: Record<string, string | undefined>): Promise<void>;
 };
 
-/** Admits a login that may use its own library right now. */
-async function admit(idToken: string): Promise<Session> {
+/** Admits a login that may use its own library right now, and connects as the server. */
+export async function admitLogin(idToken: string) {
   const account = cozyServiceAccount() ?? refuse('unavailable');
   let claims: { sub?: string; email?: string } = {};
   try {
@@ -130,10 +130,15 @@ async function admit(idToken: string): Promise<Session> {
   if (check.status !== 404 && !check.ok) refuse('unavailable');
 
   const { request } = await connectAsServer(account);
+  return { uid, email: (claims.email ?? '').toLowerCase(), documents, request };
+}
+
+async function admit(idToken: string): Promise<Session> {
+  const { uid, email, documents, request } = await admitLogin(idToken);
   const name = `${documents.slice(documents.indexOf('projects/'))}/driveGrants/${uid}`;
   return {
     uid,
-    email: (claims.email ?? '').toLowerCase(),
+    email,
     async read() {
       const response = await request(`${documents}/driveGrants/${uid}`);
       if (response.status === 404) return {};

@@ -1942,3 +1942,45 @@ div:has(> .foliate-viewer):has(~ [data-skim-overlay]) {
 div:has(~ [data-skim-overlay]) > .foliate-viewer ~ * {
   visibility: hidden;
 }
+
+/* Pinky-L's own dialog (public/pinky-l/assistant.v1.css) in the reader's colors. */
+.pinky-engine {
+  --pinky-font: system-ui, 'Microsoft JhengHei', sans-serif;
+  --pinky-paper: var(--color-base-100);
+  --pinky-ink: var(--color-base-content);
+  --pinky-bg: var(--color-base-200);
+  --pinky-line: color-mix(in srgb, var(--color-base-content) 20%, transparent);
+  --pinky-muted: color-mix(in srgb, var(--color-base-content) 70%, transparent);
+  --pinky-accent: var(--color-base-content);
+}
+.pinky-engine dialog {
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+  margin: auto;
+}
+/* A whole passage can be the title. */
+.pinky-engine #explainTitle {
+  max-height: 4.5em;
+  overflow-y: auto;
+  font-size: 18px;
+}
+.pinky-engine .helper-msg {
+  font-size: 17px;
+}
+.pinky-engine .pinky-share {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--pinky-muted);
+  font-size: 12px;
+}
+[data-eink='true'] .pinky-engine {
+  --pinky-bg: var(--color-base-100);
+  --pinky-line: var(--color-base-content);
+  --pinky-muted: var(--color-base-content);
+}
+[data-eink='true'] .pinky-engine .helper-msg {
+  border: 1px solid var(--color-base-content);
+}
