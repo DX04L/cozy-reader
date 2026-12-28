@@ -1,4 +1,5 @@
 # core-ai｜本 repo 連到 Second Brain 的部分
+**接手開發先讀 [HANDOFF.md](../HANDOFF.md)**：目前狀態、架構、部署、未完成清單、已決定的事。
 代碼：待確認（Cozy Reader）｜規格正本：DX04L/core-AI `development/CORE.STD.DECISION-RECALL.000019.md`（Private）
 **只記大事**：改過又被改回來、或同一種錯一再重犯的決定。一次性設定、修好就沒事的、當下的選擇不收。
 **上限（暫定）**：特別提醒（type: reminder）最多 5 筆、觸發表 active 最多 12 筆。AI 開工前先數；超過就告訴 Darren 並建議哪些可退場（已有守門測試的、很久沒觸發的、已取代的），由 Darren 決定；退場只標 retired／superseded，不刪檔。

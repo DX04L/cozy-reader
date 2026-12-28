@@ -1,4 +1,6 @@
 # AI eBook Reader v0.1 | Web baseline
+
+> 這是開發日誌。目前狀態與接手方式以 [HANDOFF.md](../HANDOFF.md) 為準；下面 2026-12-20 的兩節交接已被取代。
 2026-12-05
 - Source fork: DX04L/cozy-reader; upstream package version 0.12.26; actual fork base 37e39c7fee97915be61bbf7c5acb53022c271281 (main head at inspection, not asserted identical to release tag).
 - Pilot branch: pilot/web-baseline. Preserve upstream AGPL and licenses; no product code changed.
