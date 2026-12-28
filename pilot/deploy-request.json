@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "1320d76e3ba615adc6a467039bb0d314f982b698",
+  "source": "e4da8250b13d59107c1a2b110f6fb6e29979aed5",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-28 Pinching a page shrinks the pages to flick through."
+  "requested": "2026-12-28 Shorter home menu with a home theme picker."
 }

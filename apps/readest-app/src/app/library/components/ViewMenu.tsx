@@ -8,7 +8,7 @@ import {
 import { updateBookshelf } from '@/services/bookshelves/persistence';
 import { readBookshelves } from '@/services/bookshelves/state';
 import React from 'react';
-import { PiBooks, PiSortAscending, PiSquaresFour, PiStack } from 'react-icons/pi';
+import { PiBooks, PiGridFour, PiSortAscending, PiStack } from 'react-icons/pi';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEnv } from '@/context/EnvContext';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -275,7 +275,7 @@ const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
       </MenuItem>
 
       {/* View Mode and Columns - Collapsible */}
-      <MenuItem label={_('Layout')} Icon={PiSquaresFour}>
+      <MenuItem label={_('Layout')} Icon={PiGridFour}>
         <div className='ms-0 flex flex-col ps-0 before:hidden'>
           {viewOptions.map((option) => (
             <MenuItem

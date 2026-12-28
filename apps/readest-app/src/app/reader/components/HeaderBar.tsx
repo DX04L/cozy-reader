@@ -5,7 +5,7 @@ import { PiScribbleLoop } from 'react-icons/pi';
 import { VscLibrary } from 'react-icons/vsc';
 import { LuALargeSmall, LuArrowLeft, LuSearch } from 'react-icons/lu';
 import { isWebAppPlatform } from '@/services/environment';
-import { MdMoreVert } from 'react-icons/md';
+import { MdOutlineMenu } from 'react-icons/md';
 
 import { Insets } from '@/types/misc';
 import { useEnv } from '@/context/EnvContext';
@@ -381,7 +381,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           containerClassName='h-8'
           className='exclude-title-bar-mousedown dropdown-bottom dropdown-end'
           buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0 mt-0'
-          toggleButton={<MdMoreVert size={iconSize18} />}
+          toggleButton={<MdOutlineMenu size={iconSize18} />}
           onToggle={handleToggleDropdown}
         >
           <ViewMenu

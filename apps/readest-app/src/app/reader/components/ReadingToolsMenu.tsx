@@ -19,7 +19,7 @@ interface ReadingToolsMenuProps {
   setIsDropdownOpen?: (isOpen: boolean) => void;
 }
 
-/** The less common ways to read, one level down in the reader's ⋮ menu. */
+/** The less common ways to read, one level down in the reader's menu. */
 const ReadingToolsMenu: React.FC<ReadingToolsMenuProps> = ({
   bookKey,
   showDraw,

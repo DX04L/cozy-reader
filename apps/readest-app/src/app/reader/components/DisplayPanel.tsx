@@ -5,12 +5,11 @@ import { useEnv } from '@/context/EnvContext';
 import { useBookData } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { saveViewSettings } from '@/helpers/settings';
-import type { ThemeMode } from '@/styles/themes';
 import Menu from '@/components/Menu';
-import DisplayControls, { DisplayChoice, DisplayRow } from './DisplayControls';
+import DisplayControls from './DisplayControls';
+import { ChineseFont, ReadingBackground } from './ReadingLook';
 import { FONT_SIZE_LIMITS, LINE_HEIGHT_LIMITS } from './footerbar/FontLayoutPanel';
 
 const Stepper: React.FC<{
@@ -62,22 +61,12 @@ interface DisplayPanelProps {
 /** The "Aa" panel: how this book looks, in one place. Everything else is in Settings. */
 const DisplayPanel: React.FC<DisplayPanelProps> = ({ bookKey, setIsDropdownOpen }) => {
   const _ = useTranslation();
-  const { envConfig, appService } = useEnv();
+  const { envConfig } = useEnv();
   const { getViewSettings } = useReaderStore();
   const { setSettingsDialogBookKey, setSettingsDialogOpen, setRequestedPanel } = useSettingsStore();
-  const { themeMode, setThemeMode } = useThemeStore();
   const isFixedLayout = !!useBookData(bookKey)?.isFixedLayout;
   const viewSettings = getViewSettings(bookKey);
   if (!viewSettings) return null;
-
-  const themeModes: { value: ThemeMode; label: string }[] = [
-    { value: 'light', label: _('Light Mode') },
-    { value: 'dark', label: _('Dark Mode') },
-    { value: 'auto', label: _('Auto Mode') },
-    ...(appService?.hasAmbientLightSensor
-      ? [{ value: 'ambient' as const, label: _('Ambient Mode') }]
-      : []),
-  ];
 
   const openSettings = () => {
     setIsDropdownOpen?.(false);
@@ -92,14 +81,7 @@ const DisplayPanel: React.FC<DisplayPanelProps> = ({ bookKey, setIsDropdownOpen 
       onCancel={() => setIsDropdownOpen?.(false)}
     >
       <div className='flex flex-col gap-4'>
-        <DisplayRow label={_('Theme')}>
-          <DisplayChoice
-            label={_('Theme')}
-            value={themeMode}
-            options={themeModes}
-            onChange={setThemeMode}
-          />
-        </DisplayRow>
+        <ReadingBackground />
         {!isFixedLayout && (
           <div>
             <Stepper
@@ -122,6 +104,7 @@ const DisplayPanel: React.FC<DisplayPanelProps> = ({ bookKey, setIsDropdownOpen 
             />
           </div>
         )}
+        <ChineseFont bookKey={bookKey} />
         <DisplayControls bookKey={bookKey} />
         <button
           type='button'
