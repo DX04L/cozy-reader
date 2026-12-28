@@ -46,7 +46,10 @@ vi.mock('@/store/settingsStore', () => ({
           underline: 'red',
           squiggly: 'blue',
         },
-        customHighlightColors: {} as Record<string, string>,
+        // Plain CSS names, so the screenshots don't follow the app's palette.
+        customHighlightColors: Object.fromEntries(
+          ['red', 'yellow', 'green', 'blue', 'violet'].map((name) => [name, name]),
+        ),
         get userHighlightColors() {
           return mockUserColors;
         },
@@ -85,8 +88,12 @@ vi.mock('@/app/reader/utils/annotatorUtil', () => ({
 // ── Real component imports ──────────────────────────────────────────────
 
 import AnnotationPopup from '@/app/reader/components/annotator/AnnotationPopup';
+import {
+  SELECTION_MENU,
+  getSelectionMenuHeight,
+} from '@/app/reader/components/annotator/selectionMenu';
 import { annotationToolButtons } from '@/app/reader/components/annotator/AnnotationTools';
-import { DEFAULT_ANNOTATION_TOOLBAR_ITEMS, getToolbarGrid } from '@/utils/annotationToolbar';
+import { getToolbarGrid } from '@/utils/annotationToolbar';
 
 // ── Constants ───────────────────────────────────────────────────────────
 
@@ -103,10 +110,11 @@ const POPUP_Y = OPTIONS_OFFSET;
 const POPUP_X = 0;
 const WRAPPER_H = POPUP_Y + POPUP_H + 14; // +14 for triangle below
 
-// Render the default-enabled tools (Share is hidden by default; users add it
-// via Customize Toolbar), matching what the popup shows out of the box.
+// Six tools, enough for the wide strip.
 const toolButtons = annotationToolButtons
-  .filter((button) => DEFAULT_ANNOTATION_TOOLBAR_ITEMS.includes(button.type))
+  .filter((button) =>
+    ['copy', 'highlight', 'annotate', 'search', 'dictionary', 'translate'].includes(button.type),
+  )
   .map(({ label, Icon }) => ({
     tooltipText: label,
     Icon,
@@ -738,5 +746,53 @@ describe('toolbar separators', () => {
       height: 44,
     });
     expect(lines).toHaveLength(0);
+  });
+});
+
+describe('labeled selection menu', () => {
+  it.each([
+    [0, 3],
+    [0, 6],
+    [4, 4],
+  ])('shows every color and tool without scrolling (%s extra colors, %s tools)', async (extra, tools) => {
+    mockUserColors = [
+      { hex: '#111111' },
+      { hex: '#222222' },
+      { hex: '#333333' },
+      { hex: '#444444' },
+    ].slice(0, extra);
+    const height = getSelectionMenuHeight(tools, 6 + extra);
+    const { container } = render(
+      <div style={{ position: 'relative', width: 400, height: 560 }}>
+        <AnnotationPopup
+          bookKey='test'
+          isVertical={false}
+          cozyMenu
+          buttons={toolButtons.slice(0, tools)}
+          notes={[]}
+          position={{ dir: 'down', point: { x: 20, y: 20 } }}
+          trianglePosition={{ dir: 'down', point: { x: 130, y: 20 } }}
+          highlightOptionsVisible
+          selectedStyle='highlight'
+          selectedColor='yellow'
+          popupWidth={SELECTION_MENU.width}
+          popupHeight={height}
+          onHighlight={vi.fn()}
+          onDismiss={vi.fn()}
+        />
+      </div>,
+    );
+    const box = container.querySelector('#popup-container') as HTMLElement;
+    const list = container.querySelector('.selection-buttons') as HTMLElement;
+    expect(list.scrollHeight).toBeLessThanOrEqual(list.clientHeight);
+    const inside = box.getBoundingClientRect();
+    const buttons = [...box.querySelectorAll('button')];
+    expect(buttons).toHaveLength(6 + extra + 3 + tools);
+    for (const button of buttons) {
+      const rect = button.getBoundingClientRect();
+      expect(rect.bottom).toBeLessThanOrEqual(inside.bottom);
+      expect(rect.right).toBeLessThanOrEqual(inside.right);
+    }
+    expect(container.querySelector('.popup-triangle-outer')).toBeNull();
   });
 });

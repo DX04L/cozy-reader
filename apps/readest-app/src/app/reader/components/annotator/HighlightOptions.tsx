@@ -6,7 +6,6 @@ import { HighlightColor, HighlightStyle } from '@/types/book';
 import {
   TEXT_MARKER_STYLES,
   TEXT_MARKER_EXTRA_COLOR,
-  TEXT_SELECTION_MENU,
   getTextMarkerColors,
 } from '@/vendor/shared-engines/text-annotation/engine.mjs';
 import { useEnv } from '@/context/EnvContext';
@@ -18,11 +17,19 @@ import { useDragScroll } from '@/hooks/useDragScroll';
 import { saveSysSettings } from '@/helpers/settings';
 import { LONG_HOLD_THRESHOLD } from '@/services/constants';
 import { getHighlightColorLabel } from '../../utils/annotatorUtil';
+import { resolveHighlightHex } from '@/utils/highlightPalette';
 import { stubTranslation as _ } from '@/utils/misc';
+import { SELECTION_MENU } from './selectionMenu';
 
 // Register strings for the i18next extractor. These keys are translated by the
 // component via `useTranslation` below.
 const styles = TEXT_MARKER_STYLES;
+// The names on the labeled menu's style buttons.
+const styleNames: Record<HighlightStyle, string> = {
+  highlight: _('Marker'),
+  underline: _('Underline'),
+  squiggly: _('Wavy'),
+};
 void [_('highlight'), _('underline'), _('squiggly')];
 void [_('red'), _('yellow'), _('green'), _('blue'), _('violet'), _('orange')];
 
@@ -98,10 +105,13 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   const size16 = useResponsiveSize(16);
   const size30 = useResponsiveSize(30);
   // Keep four colors visible for compact toolbars and five for larger toolbars.
-  const minColors = inline ? 6 : compact ? 4 : 5;
+  const minColors = compact ? 4 : 5;
   const colorStripMinLength = minColors * size16 + (minColors - 1) * size6 + 2 * size8 + 2;
   const highlightOptionsHeightPx = useResponsiveSize(OPTIONS_HEIGHT_PIX);
   const highlightOptionsPaddingPx = useResponsiveSize(OPTIONS_PADDING_PIX);
+  const swatchSize = useResponsiveSize(SELECTION_MENU.swatchSize);
+  const colorRowHeight = useResponsiveSize(SELECTION_MENU.colorRowHeight);
+  const styleRowHeight = useResponsiveSize(SELECTION_MENU.styleRowHeight);
   const optionsRef = useRef<HTMLDivElement>(null);
   const preferBefore = triangleDir === 'up' || triangleDir === 'left';
   const [placeBefore, setPlaceBefore] = useState(preferBefore);
@@ -228,7 +238,7 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   const resolveStyleColor = (style: HighlightStyle): string => {
     const color =
       selectedStyle === style ? selectedColor : globalReadSettings.highlightStyles[style];
-    return customColors[color] || color;
+    return resolveHighlightHex(customColors, color) || color;
   };
 
   const handleSelectStyle = (style: HighlightStyle) => {
@@ -251,28 +261,145 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
     onDismiss?.();
   };
 
+  const globalToggle = globalToggleAvailable && (
+    <button
+      type='button'
+      aria-label={_('Apply to every occurrence in the book')}
+      aria-pressed={globalToggleActive}
+      title={_('Apply to every occurrence in the book')}
+      onClick={() => onToggleGlobal?.()}
+      className={clsx(
+        'not-eink:border-base-content/20 eink-bordered not-eink:shadow-xs flex shrink-0 items-center justify-center rounded-full border p-0 transition-colors',
+        'bg-base-300 theme-dark:bg-base-100',
+        // E-ink flattens the icon ink, so the active state inverts the chip.
+        globalToggleActive
+          ? 'not-eink:text-primary eink-contrast'
+          : 'not-eink:text-base-content/80 hover:not-eink:text-base-content',
+      )}
+      style={{ width: size30, height: size30 }}
+    >
+      <MdLibraryAddCheck size={size16} />
+    </button>
+  );
+
+  // The labeled menu's own layout: the colors on a grid of their own, so none of
+  // them scrolls out of sight, over the three styles by name.
+  if (inline) {
+    // Yellow first, like the QT marker.
+    const menuColors = ['yellow', ...allColors.filter((color) => color !== 'yellow')];
+    return (
+      <div ref={optionsRef} className='highlight-options shrink-0'>
+        <div
+          className='grid px-1'
+          style={{ gridTemplateColumns: `repeat(${SELECTION_MENU.colorsPerRow}, minmax(0, 1fr))` }}
+        >
+          {menuColors
+            .filter((color) => !isBwEink || selectedColor === color)
+            .map((color) => {
+              const label = resolveHighlightLabel(color);
+              const selected = selectedColor === color;
+              return (
+                <button
+                  key={color}
+                  type='button'
+                  aria-label={_('Select {{color}} color', { color: label })}
+                  aria-pressed={selected}
+                  title={label}
+                  onClick={() => handleColorClick(color)}
+                  onPointerDown={(event) => handleColorPointerDown(event, color)}
+                  onPointerUp={handleColorPointerEnd}
+                  onPointerLeave={handleColorPointerEnd}
+                  onPointerCancel={handleColorPointerEnd}
+                  className='relative flex items-center justify-center'
+                  style={{ height: colorRowHeight }}
+                >
+                  {previewColor === color && (
+                    <span
+                      className='eink-bordered pointer-events-none absolute -top-5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-gray-800 px-2 py-0.5 text-[10px] text-white'
+                      style={{ maxWidth: 120 }}
+                    >
+                      {label}
+                    </span>
+                  )}
+                  <span
+                    className='flex items-center justify-center rounded-full border border-black/10'
+                    style={{
+                      width: swatchSize,
+                      height: swatchSize,
+                      backgroundColor: isBwEink
+                        ? einkFgColor
+                        : resolveHighlightHex(customColors, color) || color,
+                      // Every pastel is light, in dark themes too.
+                      color: isBwEink ? einkBgColor : '#1f2937',
+                    }}
+                  >
+                    {selected && <FaCheck size={size10} />}
+                  </span>
+                </button>
+              );
+            })}
+        </div>
+        <div className='flex items-center gap-1 px-1' style={{ height: styleRowHeight }}>
+          {styles.map((style) => (
+            <button
+              key={style}
+              type='button'
+              aria-label={_('Select {{style}} style', { style: _(style) })}
+              aria-pressed={selectedStyle === style}
+              onClick={() => handleSelectStyle(style)}
+              className={clsx(
+                'flex h-[82%] min-w-0 flex-1 items-center justify-center rounded-lg border text-[13px]',
+                selectedStyle === style ? 'border-current' : 'border-transparent',
+              )}
+            >
+              <span
+                className={clsx(
+                  'truncate leading-normal',
+                  style === 'highlight' ? 'rounded-xs px-1' : 'pb-1',
+                )}
+                style={
+                  style === 'highlight'
+                    ? {
+                        backgroundColor: isBwEink ? einkFgColor : resolveStyleColor(style),
+                        color: isBwEink ? einkBgColor : '#1f2937',
+                      }
+                    : {
+                        textDecorationLine: 'underline',
+                        textDecorationStyle: style === 'squiggly' ? 'wavy' : 'solid',
+                        textDecorationThickness: '2px',
+                        textUnderlineOffset: '3px',
+                        textDecorationColor: isBwEink ? einkFgColor : resolveStyleColor(style),
+                      }
+                }
+              >
+                {_(styleNames[style])}
+              </span>
+            </button>
+          ))}
+          {globalToggle}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={optionsRef}
       className={clsx(
         'highlight-options flex items-center justify-between',
-        inline ? 'shrink-0 flex-wrap px-2 pb-2 pt-1' : 'absolute',
-        !inline && (isVertical ? 'flex-col' : 'flex-row'),
+        'absolute',
+        isVertical ? 'flex-col' : 'flex-row',
       )}
       // The strip and its padding, beside the toolbar: past all of its rows
       // when the tools wrap (#8013).
-      style={
-        inline
-          ? { gap: optionsGap }
-          : {
-              gap: optionsGap,
-              width: `${isVertical ? optionsOffset : popupWidth}px`,
-              height: `${isVertical ? popupHeight : optionsOffset}px`,
-              ...(isVertical
-                ? { left: `${placeBefore ? -optionsOffset : popupWidth}px` }
-                : { top: `${placeBefore ? -optionsOffset : popupHeight}px` }),
-            }
-      }
+      style={{
+        gap: optionsGap,
+        width: `${isVertical ? optionsOffset : popupWidth}px`,
+        height: `${isVertical ? popupHeight : optionsOffset}px`,
+        ...(isVertical
+          ? { left: `${placeBefore ? -optionsOffset : popupWidth}px` }
+          : { top: `${placeBefore ? -optionsOffset : popupHeight}px` }),
+      }}
     >
       <div
         className={clsx('flex shrink-0', isVertical ? 'flex-col' : 'flex-row')}
@@ -341,26 +468,7 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
         ))}
       </div>
 
-      {globalToggleAvailable && (
-        <button
-          type='button'
-          aria-label={_('Apply to every occurrence in the book')}
-          aria-pressed={globalToggleActive}
-          title={_('Apply to every occurrence in the book')}
-          onClick={() => onToggleGlobal?.()}
-          className={clsx(
-            'not-eink:border-base-content/20 eink-bordered not-eink:shadow-xs flex shrink-0 items-center justify-center rounded-full border p-0 transition-colors',
-            'bg-base-300 theme-dark:bg-base-100',
-            // E-ink flattens the icon ink, so the active state inverts the chip.
-            globalToggleActive
-              ? 'not-eink:text-primary eink-contrast'
-              : 'not-eink:text-base-content/80 hover:not-eink:text-base-content',
-          )}
-          style={{ width: size30, height: size30 }}
-        >
-          <MdLibraryAddCheck size={size16} />
-        </button>
-      )}
+      {globalToggle}
 
       <div
         ref={colorStripRef}
@@ -368,13 +476,12 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
         className={clsx(
           'not-eink:border-base-content/20 eink-bordered not-eink:shadow-xs flex items-center rounded-3xl border',
           'bg-base-300 theme-dark:bg-base-100',
-          inline && 'w-full justify-start',
           isVertical ? 'flex-col overflow-y-auto' : 'flex-row overflow-x-auto',
           !isVertical && 'cursor-grab',
           !isVertical && isDraggingColorStrip && 'cursor-grabbing',
         )}
         style={{
-          gap: inline ? 4 : size6,
+          gap: size6,
           ...(isVertical
             ? {
                 width: size30,
@@ -382,9 +489,9 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
                 paddingBlock: size8,
               }
             : {
-                height: inline ? size30 + 6 : size30,
-                minWidth: isBwEink || inline ? undefined : colorStripMinLength,
-                paddingInline: inline ? 6 : size8,
+                height: size30,
+                minWidth: isBwEink ? undefined : colorStripMinLength,
+                paddingInline: size8,
               }),
           scrollbarWidth: 'none',
           msOverflowStyle: 'none',
@@ -396,7 +503,7 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
           .filter((c) => (isBwEink ? selectedColor === c : true))
           .map((color) => {
             const label = resolveHighlightLabel(color);
-            const swatchColor = customColors[color] || color;
+            const swatchColor = resolveHighlightHex(customColors, color) || color;
             return (
               <div key={color} className='relative flex shrink-0 items-center justify-center'>
                 {previewColor === color && (
@@ -416,8 +523,8 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
                   onPointerLeave={handleColorPointerEnd}
                   onPointerCancel={handleColorPointerEnd}
                   style={{
-                    width: inline ? TEXT_SELECTION_MENU.swatchSize : size16,
-                    height: inline ? TEXT_SELECTION_MENU.swatchSize : size16,
+                    width: size16,
+                    height: size16,
                     backgroundColor: isBwEink ? einkFgColor : swatchColor,
                   }}
                   className='flex items-center justify-center rounded-full p-0'

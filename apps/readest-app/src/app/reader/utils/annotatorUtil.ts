@@ -1,5 +1,5 @@
 import { Overlayer } from 'foliate-js/overlayer.js';
-import { HIGHLIGHT_COLOR_HEX } from '@/services/constants';
+import { resolveHighlightHex } from '@/utils/highlightPalette';
 import {
   BookNote,
   BooknoteGroup,
@@ -31,9 +31,7 @@ export const getHighlightColorHex = (
   color?: HighlightColor,
 ): string | undefined => {
   if (!color) return undefined;
-  if (color.startsWith('#')) return color;
-  const customColors = settings.globalReadSettings.customHighlightColors;
-  return customColors?.[color] ?? HIGHLIGHT_COLOR_HEX[color];
+  return resolveHighlightHex(settings.globalReadSettings.customHighlightColors, color);
 };
 
 /**

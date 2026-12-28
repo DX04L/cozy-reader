@@ -1,4 +1,3 @@
-import { TEXT_MARKER_COLOR_HEX } from '@/vendor/shared-engines/text-annotation/engine.mjs';
 import {
   AnnotatorConfig,
   BookFont,
@@ -47,6 +46,7 @@ import {
   DEFAULT_MARKER_COLOR,
   DEFAULT_MARKER_WIDTH,
 } from './handwriting/model';
+import { PASTEL_HIGHLIGHT_COLORS } from '@/utils/highlightPalette';
 import { DEFAULT_ANNOTATION_TOOLBAR_ITEMS } from '@/utils/annotationToolbar';
 import { DEFAULT_PARAGRAPH_GAP_SEC, DEFAULT_SENTENCE_GAP_SEC } from './tts/gap';
 
@@ -338,7 +338,7 @@ export const DEFAULT_MOBILE_SYSTEM_SETTINGS: Partial<SystemSettings> = {
   autoImportBooksOnOpen: true,
 };
 
-export const HIGHLIGHT_COLOR_HEX: Record<HighlightColor, string> = { ...TEXT_MARKER_COLOR_HEX };
+export const HIGHLIGHT_COLOR_HEX: Record<HighlightColor, string> = { ...PASTEL_HIGHLIGHT_COLORS };
 
 export const READING_RULER_COLORS: Record<ReadingRulerColor, string> = {
   transparent: '#00000000',
@@ -455,7 +455,7 @@ export const DEFAULT_BOOK_STYLE: BookStyle = {
   codeLanguage: 'auto-detect',
   dialogueHighlight: false,
   dialogueHighlightCustomColor: false,
-  dialogueHighlightColor: HIGHLIGHT_COLOR_HEX['yellow'] ?? '#facc15',
+  dialogueHighlightColor: '#facc15',
   dialogueHighlightCustomTextColor: false,
   dialogueHighlightTextColor: '',
   dialogueHighlightItalic: false,

@@ -2,6 +2,7 @@ import { mergeBookshelfStates, migrateBookshelfSettings } from '@/services/books
 import { readPendingBookshelves } from '@/services/bookshelves/journal';
 import { FileSystem } from '@/types/system';
 import { LibrarySecondarySortByType, ReadSettings, SystemSettings } from '@/types/settings';
+import { upgradeHighlightPalette } from '@/utils/highlightPalette';
 import { DEFAULT_HIGHLIGHT_COLORS, UserHighlightColor, ViewSettings } from '@/types/book';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -107,6 +108,7 @@ export function migrateHighlightColorPrefs(read: ReadSettings): void {
   }
 
   read.userHighlightColors = userColors;
+  read.customHighlightColors = upgradeHighlightPalette(read.customHighlightColors);
 }
 
 /**
