@@ -19,6 +19,17 @@ const PILOT_ORIGINS = [
   'https://aiebook.darren710404.workers.dev',
   'https://ai-ebook-reader-pilot.darren710404.workers.dev',
 ];
+const MAX_SHARED_LENGTH = 320;
+// On unless the reader unticked it on this device (owner, 2026-12).
+const SHARE_SELECTION_KEY = 'pinky-l:share-selection';
+const readShareSelection = () => {
+  try {
+    return localStorage.getItem(SHARE_SELECTION_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+};
+
 type PinkyIntro = {
   show: (options: {
     app: string;
@@ -40,20 +51,39 @@ export default function ReaderAssistantPanel({
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [context, setContext] = useState<ReaderAssistantContext | null>(null);
+  // What the open panel hands to Pinky-L; null while it isn't loaded.
   const [sharedText, setSharedText] = useState<string | null>(null);
+  const [shareSelection, setShareSelection] = useState(readShareSelection);
   const frame = useRef<HTMLIFrameElement>(null);
   const sent = useRef(false);
-  const openPanel = () => {
+  const frameReady = useRef(false);
+  // Pinky-L only accepts being embedded by these origins; elsewhere the panel
+  // links to it instead.
+  const openPanel = (selection = '') => {
+    if (PILOT_ORIGINS.includes(window.location.origin)) {
+      sent.current = false;
+      setSharedText(readShareSelection() ? selection.trim().slice(0, MAX_SHARED_LENGTH) : '');
+    }
     if (!dialog.current?.open) dialog.current?.showModal();
+  };
+  const changeShareSelection = (share: boolean) => {
+    setShareSelection(share);
+    try {
+      localStorage.setItem(SHARE_SELECTION_KEY, share ? 'on' : 'off');
+    } catch {}
+    // Nothing can be taken back once sent, so unticking counts from the next time.
+    if (!share || sharedText !== '' || !context?.selection) return;
+    sent.current = false;
+    setSharedText(context.selection.trim().slice(0, MAX_SHARED_LENGTH));
   };
   const showIntro = () => {
     (window as Window & { PinkyLIntro?: PinkyIntro }).PinkyLIntro?.show({
       app: 'ebook-reader',
-      version: '20261206-1',
+      version: '20261228-1',
       role: '閱讀助手',
       avatarUrl: '/pinky-l/pinky-l.webp',
       description:
-        '在閱讀頁反白詞語或句子，選 Pinky-L，就能解釋、翻譯、追問和語音朗讀。只有確認後才會分享選取文字。',
+        '在閱讀頁反白詞語或句子，選 Pinky-L，就能解釋、翻譯、追問和語音朗讀。選取的文字（最多 320 字）會直接傳給 Pinky-L，不想分享時可在面板裡取消勾選。',
     });
   };
   const sendSelection = () => {
@@ -72,19 +102,19 @@ export default function ReaderAssistantPanel({
         event.data?.type !== 'pinky-l-ready'
       )
         return;
+      frameReady.current = true;
       sendSelection();
     };
     window.addEventListener('message', receive);
+    if (frameReady.current) sendSelection();
     return () => window.removeEventListener('message', receive);
-    // The active, explicitly consented selection is the only transmitted value.
+    // The selection, unless sharing is unticked, is the only transmitted value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharedText]);
 
   useEffect(() => {
     const onSelection = ({ detail }: CustomEvent<ReaderAssistantSelection>) => {
       if (detail.bookKey !== bookKey) return;
-      sent.current = false;
-      setSharedText(null);
       const progress = getBookProgress(bookKey);
       setContext({
         version: 1,
@@ -95,7 +125,7 @@ export default function ReaderAssistantPanel({
         location: detail.location ?? progress?.location,
         selection: detail.text,
       });
-      if (!dialog.current?.open) dialog.current?.showModal();
+      openPanel(detail.text);
     };
     eventDispatcher.on(READER_ASSISTANT_SELECTION, onSelection);
     return () => eventDispatcher.off(READER_ASSISTANT_SELECTION, onSelection);
@@ -104,7 +134,11 @@ export default function ReaderAssistantPanel({
   return (
     <>
       <Script src='/pinky-l/onboarding.v1.js' strategy='afterInteractive' onReady={showIntro} />
-      <Button icon={<LuSparkles size={18} />} label='Pinky-L 閱讀助手' onClick={openPanel} />
+      <Button
+        icon={<LuSparkles size={18} />}
+        label='Pinky-L 閱讀助手'
+        onClick={() => openPanel()}
+      />
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
@@ -113,6 +147,7 @@ export default function ReaderAssistantPanel({
           setContext(null);
           setSharedText(null);
           sent.current = false;
+          frameReady.current = false;
         }}
       >
         <div className='mb-4 flex items-center justify-between gap-4'>
@@ -133,29 +168,29 @@ export default function ReaderAssistantPanel({
             {context.selection}
           </blockquote>
         )}
+        {context?.selection && (
+          <label className='mb-3 flex cursor-pointer items-start gap-2 text-sm'>
+            <input
+              type='checkbox'
+              className='checkbox checkbox-sm mt-0.5'
+              checked={shareSelection}
+              onChange={(event) => changeShareSelection(event.target.checked)}
+            />
+            <span>
+              把選取的文字傳給 LinFamily 的 Pinky-L（最多 320
+              字）。書名、章節、閱讀進度和整本書不會傳送。
+            </span>
+          </label>
+        )}
         {sharedText === null ? (
-          <div className='space-y-3'>
-            <p className='text-sm'>
-              選取文字後可解釋、翻譯並繼續語音或文字對話。AI 使用 LF 授權帳號。
-            </p>
-            <p className='text-sm'>
-              按下開啟才會將最多 320 字的選取文字傳給 LinFamily 的 Pinky-L。書名、書籍
-              ID、章節、閱讀進度及整本書不會傳送。
-            </p>
-            <button
-              className='btn btn-primary w-full'
-              onClick={() => {
-                if (!PILOT_ORIGINS.includes(window.location.origin)) {
-                  window.open(PINKY_URL, '_blank', 'noopener,noreferrer');
-                  return;
-                }
-                sent.current = false;
-                setSharedText((context?.selection || '').trim().slice(0, 320));
-              }}
-            >
-              {context?.selection ? '同意分享選字並開啟 Pinky-L' : '開啟 Pinky-L'}
-            </button>
-          </div>
+          <a
+            className='btn btn-primary w-full'
+            href={PINKY_URL}
+            target='_blank'
+            rel='noopener noreferrer'
+          >
+            開啟 Pinky-L
+          </a>
         ) : (
           <iframe
             ref={frame}
@@ -163,7 +198,10 @@ export default function ReaderAssistantPanel({
             src={PINKY_URL}
             allow='microphone'
             referrerPolicy='origin'
-            onLoad={sendSelection}
+            onLoad={() => {
+              frameReady.current = true;
+              sendSelection();
+            }}
             className='h-[65dvh] min-h-80 w-full rounded-lg border'
           />
         )}

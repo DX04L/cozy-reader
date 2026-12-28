@@ -3092,5 +3092,22 @@
   "Delete Plan": "删除计划",
   "Start Date": "开始日期",
   "Daily Reminder": "每日提醒",
-  "Start Plan": "开始计划"
+  "Start Plan": "开始计划",
+  "Invite": "邀请",
+  "Invite to Read Together": "邀请一起读",
+  "Whoever opens the link joins with one tap. The plan and dates are filled in.": "打开链接按一下就加入，计划和日期会自动带入。",
+  "Event Name": "活动名称",
+  "Your Nickname": "你的昵称",
+  "Enter a name, and an end date after the start date.": "请填活动名称，结束日期要在开始日期之后。",
+  "Share Link": "分享链接",
+  "This invitation link is incomplete. Ask for it again.": "这个邀请链接不完整，请对方再发一次。",
+  "{{name}} invites you to read together": "{{name}} 邀请你一起读",
+  "Event Dates": "活动日期",
+  "No Reading On": "休息日",
+  "You have already joined.": "你已经加入了。",
+  "Open My Plan": "打开我的计划",
+  "I Start On": "我从哪天开始",
+  "You can start early. About {{average}} chapters a day.": "可以提前开始。每天约 {{average}} 章。",
+  "Join": "加入",
+  "Your check marks stay in this browser. Nobody else sees them.": "打勾的进度只存在这个浏览器，别人看不到。"
 }

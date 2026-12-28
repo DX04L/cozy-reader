@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "8fd54d9bddf331943b5c6541b7fe63b2631a9c21",
+  "source": "690b564291112eebf13423bd7d56fb0538271297",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-28 One waiting screen inside LinFamily, and asking once where to keep books when no drive is connected."
+  "requested": "2026-12-28 Shorter text selection menu in the QT pastels, with Pinky-L opening straight on the selection."
 }

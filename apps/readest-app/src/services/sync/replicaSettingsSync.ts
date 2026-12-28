@@ -31,6 +31,7 @@
  * encrypted path's snapshot is empty / matches "" so the diff doesn't
  * include them.
  */
+import { upgradeHighlightPalette } from '@/utils/highlightPalette';
 import type { SystemSettings } from '@/types/settings';
 import type { EnvConfigType } from '@/services/environment';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -539,6 +540,12 @@ const mergeSettings = (current: SystemSettings, patch: Partial<SystemSettings>):
   }
   if (patch.globalReadSettings) {
     out.globalReadSettings = { ...current.globalReadSettings, ...patch.globalReadSettings };
+    // Another device can still hold the former default palette.
+    if (patch.globalReadSettings.customHighlightColors) {
+      out.globalReadSettings.customHighlightColors = upgradeHighlightPalette(
+        patch.globalReadSettings.customHighlightColors,
+      );
+    }
   }
   if (patch.kosync) {
     out.kosync = { ...current.kosync, ...patch.kosync };

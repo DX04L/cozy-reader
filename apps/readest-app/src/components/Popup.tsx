@@ -59,10 +59,13 @@ const Popup = ({
   className = '',
   additionalStyle = {},
   isOpen = true,
+  triangleVisible = true,
   safeAreaInsets,
   onDismiss,
 }: {
   isOpen?: boolean;
+  /** False draws a plain box; `trianglePosition` still places it. */
+  triangleVisible?: boolean;
   width: number;
   height?: number;
   minHeight?: number;
@@ -164,7 +167,7 @@ const Popup = ({
           the cell origin makes WebKitGTK stop presenting an ~80x124 device-px
           rect there — the Linux stale/black corner square (#5609, bisected to
           #5351's triangle filter). */}
-      {trianglePosition && (
+      {triangleVisible && trianglePosition && (
         <div
           className={clsx(
             'popup-triangle-outer text-base-content/20 absolute z-50',
@@ -198,7 +201,7 @@ const Popup = ({
       >
         {children}
       </div>
-      {trianglePosition && (
+      {triangleVisible && trianglePosition && (
         <div
           className={clsx(
             'popup-triangle-inner text-base-300 theme-dark:text-base-100 absolute z-50',
