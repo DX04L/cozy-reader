@@ -1933,3 +1933,12 @@ dialog[data-pinky-intro] {
     filter: brightness(0.7);
   }
 }
+
+/* The pages shown small to flick through (SkimOverlay): the space around them,
+   and none of what belongs to one full-size page. */
+div:has(> .foliate-viewer):has(~ [data-skim-overlay]) {
+  background-color: var(--color-base-300);
+}
+div:has(~ [data-skim-overlay]) > .foliate-viewer ~ * {
+  visibility: hidden;
+}

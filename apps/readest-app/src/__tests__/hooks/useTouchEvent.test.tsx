@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => {
     getView: vi.fn(),
     getBookData: vi.fn(),
     dispatch: vi.fn(),
+    skim: { open: vi.fn(() => true), setPinch: vi.fn() },
   };
 });
 
@@ -28,6 +29,8 @@ vi.mock('@/store/readerStore', () => ({
 vi.mock('@/store/bookDataStore', () => ({
   ...bookDataStoreHooks(() => ({ getBookData: mocks.getBookData })),
 }));
+
+vi.mock('@/store/skimStore', () => ({ useSkimStore: { getState: () => mocks.skim } }));
 
 vi.mock('@/utils/event', () => ({
   eventDispatcher: { dispatch: mocks.dispatch },
@@ -1035,6 +1038,21 @@ describe('useTouchEvent pinch shows the bars on phones', () => {
     h.current.onTouchMove(touchEvent([touch(200, 300)], 16));
     h.current.onTouchEnd(touchEvent([], 32, [touch(200, 300)]));
     expect(mocks.setHoveredBookKey).not.toHaveBeenCalledWith('book-1');
+  });
+
+  test('the page shrinks with the fingers and comes to rest when they lift', () => {
+    mocks.skim.open.mockClear();
+    mocks.skim.setPinch.mockClear();
+    const handlers = renderTouchHook(true).current;
+    handlers.onTouchStart(touchEvent([touch(100, 300), touch(300, 300)]));
+    handlers.onTouchMove(touchEvent([touch(120, 300), touch(280, 300)], 20));
+    expect(mocks.skim.open).toHaveBeenCalledExactlyOnceWith('book-1', 0.8);
+    handlers.onTouchMove(touchEvent([touch(140, 300), touch(260, 300)], 40));
+    expect(mocks.skim.setPinch).toHaveBeenLastCalledWith(0.6);
+    handlers.onTouchEnd(touchEvent([touch(140, 300)], 60, [touch(260, 300)]));
+    handlers.onTouchEnd(touchEvent([], 80, [touch(140, 300)]));
+    expect(mocks.skim.setPinch).toHaveBeenLastCalledWith(null);
+    expect(mocks.skim.open).toHaveBeenCalledOnce();
   });
 
   test('a pinch made while the hand drifts still shows the bars', () => {
