@@ -18,6 +18,10 @@ export const usePlans = () => {
 /** The language of Bible book names. */
 export const planLang = () => (getLocale().startsWith('zh') ? 'zh' : 'en');
 
+// 2023-01-01 was a Sunday.
+export const weekdayName = (day: number) =>
+  new Date(2023, 0, 1 + day).toLocaleDateString(getLocale(), { weekday: 'short' });
+
 export const shortDate = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
 
 /** A plan's days and where its reader stands today. */

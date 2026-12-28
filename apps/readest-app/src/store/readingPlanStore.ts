@@ -4,14 +4,16 @@ import {
   doneKey,
   toLocalDate,
   type MyPlan,
+  type PlanEvent,
   type PlanFile,
   type Portion,
 } from '@/services/readingPlan/engine';
 import { convertLegacyPlan, type LegacyPlan } from '@/services/readingPlan/legacy';
 import { getPlanTemplate } from '@/services/readingPlan/templates';
 
-// Local to this browser for now.
-const STORAGE_KEY = 'cozy.readingPlans.v2';
+// Local to this browser for now. Not a `cozy.` key: those are shared by everyone who signs in
+// on this browser (cozyProfile.ts).
+const STORAGE_KEY = 'aiebook.readingPlans.v2';
 // Kept after conversion, so nothing is lost if a conversion has to be repeated.
 const LEGACY_KEY = 'aiebook.readingPlans.v1';
 
@@ -56,7 +58,9 @@ interface ReadingPlanState {
   returnTo: string | null;
   setReturnTo: (id: string | null) => void;
   init: () => void;
-  startPlan: (file: PlanFile, dates: PlanDates) => string;
+  startPlan: (file: PlanFile, dates: PlanDates, event?: PlanEvent) => string;
+  /** Makes a plan the event that others are invited to. */
+  hostEvent: (id: string, event: PlanEvent) => void;
   removePlan: (id: string) => void;
   setChapters: (id: string, items: [Portion, string][], done: boolean) => void;
   catchUp: (id: string) => void;
@@ -81,7 +85,7 @@ export const useReadingPlanStore = create<ReadingPlanState>((set, get) => {
       if (get().loaded) return;
       set({ plans: load() ?? [], loaded: true });
     },
-    startPlan: (file, dates) => {
+    startPlan: (file, dates, event) => {
       const id = `${file.id}-${Date.now()}`;
       const plan: MyPlan = {
         id,
@@ -89,10 +93,12 @@ export const useReadingPlanStore = create<ReadingPlanState>((set, get) => {
         ...dates,
         done: {},
         createdAt: new Date().toISOString(),
+        ...(event && { event }),
       };
       change((plans) => [...plans, plan]);
       return id;
     },
+    hostEvent: (id, event) => changePlan(id, (plan) => ({ ...plan, event, hosting: true })),
     removePlan: (id) => change((plans) => plans.filter((plan) => plan.id !== id)),
     setChapters: (id, items, done) =>
       changePlan(id, (plan) => {

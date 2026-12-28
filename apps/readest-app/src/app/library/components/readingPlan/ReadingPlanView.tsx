@@ -28,7 +28,7 @@ const PlanCard: React.FC<{ plan: MyPlan; onClick: () => void }> = ({ plan, onCli
     <button type='button' className={cardClass} onClick={onClick}>
       <span className='flex min-w-0 grow flex-col gap-1'>
         <span className='flex items-baseline justify-between gap-2'>
-          <span className='truncate font-medium'>{plan.file.title}</span>
+          <span className='truncate font-medium'>{plan.event?.name ?? plan.file.title}</span>
           <span className='text-base-content/70 shrink-0 text-sm'>{status.percent}%</span>
         </span>
         <progress

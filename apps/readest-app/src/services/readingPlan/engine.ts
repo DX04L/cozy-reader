@@ -34,6 +34,18 @@ export interface Portion {
   chapters: string[];
 }
 
+/** A group reading the same plan together. */
+export interface PlanEvent {
+  id: string;
+  name: string;
+  /** Who invited, as they call themselves. */
+  host: string;
+  /** The event's own dates. Its readers may start earlier or later. */
+  startDate: string;
+  endDate: string;
+  restDays: number[];
+}
+
 export interface MyPlan {
   id: string;
   /** The plan as it was when it was started. */
@@ -50,6 +62,10 @@ export interface MyPlan {
   /** The portions still unread when the reader last caught up, spread out again from that date. */
   catchUp?: { from: string; portions: number[] };
   createdAt: string;
+  /** Set for a plan read together with others. */
+  event?: PlanEvent;
+  /** The event was started here, so its name and dates can be changed here. */
+  hosting?: boolean;
 }
 
 export interface PlanDay {

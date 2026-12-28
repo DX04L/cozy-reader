@@ -233,5 +233,7 @@ The script already has parsers for all of them (`parseOsis`, `parseZefania`, `pa
 - A plan is a data file (`cozy-plan/1`, `src/data/readingPlans/extreme-bible-89.json`): sections, and one list of passages per portion in USFM codes (`GEN.43-EXO.6`). The page has no Bible knowledge of its own, so other plans can be added as files. The first is 極限讀經: 9 sections, 89 portions, 1,189 chapters.
 - The reader sets the start date, end date and rest days; `engine.ts` spreads the portions over the days. Checking off is per chapter. 補進度 moves everything unread from today to the end date.
 - `PlanReadingBar` appears under the reader when it was opened from a plan (`?plan=&portion=`): it checks the chapter off and opens the next one.
-- Storage key is `cozy.readingPlans.v2`. Plans in `aiebook.readingPlans.v1` are converted once with their check-offs, and the old key is kept.
-- Limits: plans are still per browser. Next stages: save to the account (needs new Firestore rules), import plans, invite links and a read-only progress API. The event page is a separate project.
+- Storage key is `aiebook.readingPlans.v2`. Plans in `aiebook.readingPlans.v1` are converted once with their check-offs, and the old key is kept.
+- Storage keys starting with `cozy.` are shared by every account on a browser (`cozyProfile.ts`), so plans must not use that prefix.
+- Invite links (`/join?...`, `services/readingPlan/invite.ts`): the link itself holds the plan, event name, host and dates, so there is no server part. Joining makes the plan with one tap, and may start before the event does. `openExternalBrowser=1` makes LINE open the phone's browser, whose storage is the one the reader keeps using.
+- Limits: plans are still per browser and nobody sees anyone else's progress. Next stages: save to the account (needs new Firestore rules), a read-only progress API with sharing chosen on the join page, then importing plans. The event page is a separate project.

@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useEffect, useRef, useState } from 'react';
-import { MdArrowBack, MdCheckCircle, MdRadioButtonUnchecked } from 'react-icons/md';
+import { MdArrowBack, MdCheckCircle, MdPersonAdd, MdRadioButtonUnchecked } from 'react-icons/md';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useReadingPlanStore } from '@/store/readingPlanStore';
 import {
@@ -16,6 +16,7 @@ import {
   type Portion,
 } from '@/services/readingPlan/engine';
 import { getLocale } from '@/utils/misc';
+import PlanInviteDialog from './PlanInviteDialog';
 import { planLang, shortDate, usePlanDetails } from './usePlan';
 
 export type OpenChapter = (planId: string, portion: Portion, chapter: string) => Promise<void>;
@@ -72,6 +73,7 @@ const PlanDetail: React.FC<PlanDetailProps> = ({ plan, onBack, onOpenChapter }) 
   const lang = planLang();
   const [picked, setPicked] = useState<number | null>(null);
   const [opening, setOpening] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Until a day is picked: today's or the first unfinished one, else the last.
   const next = status.next >= 0 ? status.next : days.length - 1;
@@ -134,9 +136,19 @@ const PlanDetail: React.FC<PlanDetailProps> = ({ plan, onBack, onOpenChapter }) 
         >
           <MdArrowBack aria-hidden='true' className='rtl:-scale-x-100' size={22} />
         </button>
-        <h1 className='min-w-0 grow truncate text-2xl font-semibold'>{plan.file.title}</h1>
-        <span className='text-base-content/70 shrink-0 text-sm'>{status.percent}%</span>
+        <h1 className='min-w-0 grow truncate text-2xl font-semibold'>
+          {plan.event?.name ?? plan.file.title}
+        </h1>
+        <button
+          type='button'
+          className='btn btn-ghost btn-sm bg-base-100 eink-bordered min-h-11 shrink-0'
+          onClick={() => setInviting(true)}
+        >
+          <MdPersonAdd aria-hidden='true' size={18} />
+          {_('Invite')}
+        </button>
       </div>
+      {inviting && <PlanInviteDialog plan={plan} onClose={() => setInviting(false)} />}
       <progress
         aria-label={_('Progress')}
         className='progress h-1.5 w-full'
@@ -149,7 +161,8 @@ const PlanDetail: React.FC<PlanDetailProps> = ({ plan, onBack, onOpenChapter }) 
           {_('{{done}} / {{total}} readings', {
             done: status.portionsDone,
             total: portions.length,
-          })}
+          })}{' '}
+          · {status.percent}%
         </span>
         {status.daysBehind > 0 && (
           <button

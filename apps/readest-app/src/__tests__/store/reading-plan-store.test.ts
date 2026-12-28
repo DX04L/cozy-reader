@@ -5,7 +5,7 @@ import { getBibleTemplate } from '@/services/readingPlan/templates';
 import { PLAN_CATALOG } from '@/services/readingPlan/catalog';
 
 const LEGACY = 'aiebook.readingPlans.v1';
-const CURRENT = 'cozy.readingPlans.v2';
+const CURRENT = 'aiebook.readingPlans.v2';
 const freshStore = async () => {
   vi.resetModules();
   const { useReadingPlanStore } = await import('@/store/readingPlanStore');
@@ -73,5 +73,20 @@ describe('reading plan store', () => {
     localStorage.setItem(CURRENT, JSON.stringify(other));
     store.getState().setChapters(id, [[first!, 'GEN.2']], true);
     expect(Object.keys(store.getState().plans[0]!.done)).toEqual(['0:GEN.1', '0:GEN.2']);
+  });
+
+  it('keeps the plans of people who share a browser apart', async () => {
+    (await freshStore()).getState().startPlan(PLAN_CATALOG[0]!, dates);
+    const { enterProfile } = await import('@/services/cozyProfile');
+    enterProfile('ann');
+    expect((await freshStore()).getState().plans).toEqual([]);
+  });
+
+  it('remembers the event a plan was joined through', async () => {
+    const event = { id: 'e1', name: 'Spring', host: 'Lin', ...dates };
+    (await freshStore()).getState().startPlan(PLAN_CATALOG[0]!, dates, event);
+    const [plan] = (await freshStore()).getState().plans;
+    expect(plan!.event).toEqual(event);
+    expect(plan!.hosting).toBeUndefined();
   });
 });

@@ -11,17 +11,14 @@ import {
   toLocalDate,
   type PlanFile,
 } from '@/services/readingPlan/engine';
-import { getLocale } from '@/utils/misc';
+import { isPlanPeriod } from '@/services/readingPlan/invite';
+import { weekdayName } from './usePlan';
 
 interface PlanIntroProps {
   file: PlanFile;
   onBack: () => void;
   onStarted: (id: string) => void;
 }
-
-// 2023-01-01 was a Sunday.
-const weekdayName = (day: number) =>
-  new Date(2023, 0, 1 + day).toLocaleDateString(getLocale(), { weekday: 'short' });
 
 /** What a plan holds, and the dates to read it in. */
 const PlanIntro: React.FC<PlanIntroProps> = ({ file, onBack, onStarted }) => {
@@ -33,7 +30,7 @@ const PlanIntro: React.FC<PlanIntroProps> = ({ file, onBack, onStarted }) => {
   const [restDays, setRestDays] = useState<number[]>([]);
   const [remindTime, setRemindTime] = useState('07:00');
   const chapters = portions.reduce((sum, p) => sum + p.chapters.length, 0);
-  const valid = endDate >= startDate && daysBetween(startDate, endDate) < 3660;
+  const valid = isPlanPeriod(startDate, endDate);
   const preview = useMemo(() => {
     if (!valid) return null;
     const days = buildDays(portions, { startDate, endDate, restDays });
