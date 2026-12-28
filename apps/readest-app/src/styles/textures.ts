@@ -93,7 +93,9 @@ const createTextureCSS = (texture: BackgroundTexture) => {
       position: relative;
     }
 
-    body::before, .sidebar-container::before, .notebook-container::before,
+    /* The installed web app fixes the library page, whose own colour then
+       covers the body's texture. */
+    body::before, .library-page.fixed::before, .sidebar-container::before, .notebook-container::before,
     .foliate-viewer::before, .notch-masked::before, .footnote-popup::before,
     .footnote-popup + .popup-triangle-inner::before {
       content: "";
