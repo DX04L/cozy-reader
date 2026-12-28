@@ -67,7 +67,20 @@ pnpm lint                         # biome + tsc
 
 Worker secrets（只列名稱，值在 Cloudflare）：`COZY_FIREBASE_SERVICE_ACCOUNT`、`COZY_GOOGLE_CLIENT_SECRET`、`COZY_MICROSOFT_CLIENT_SECRET`（OneDrive 目前停用）。
 
-## 5. 未完成清單
+## 5. 狀態與未完成清單
+
+### 驗證狀態（2026-12-28）
+
+| 項目 | 已驗證 | 還沒驗證 |
+|---|---|---|
+| 閱讀計劃、邀請連結（PR #40，已上線） | 單元測試；正式站用模擬手機走過加入、打勾、開經文 | 真手機、LINE |
+| 計劃進度存到帳號（PR #42，已上線；`plans` 規則 Henry 已發布） | 規則測試、模擬資料庫的兩裝置合併；正式站的未登入流程 | 真的 Google 帳號、兩台真裝置 |
+| 閱讀畫面、捏合快速滑頁、首頁選單（PR #34、#35、#37、#39，已上線） | 單元測試；正式站用電腦和模擬手機操作過 | 真手機的手感 |
+| 選字選單（PR #41，已上線） | 正式站確認顏色、劃線、刪除劃線正常 | — （其中的 Pinky-L 已確認是壞的） |
+| 登入、Drive 同步、從 LF 進入（PR #20 到 #38，已上線） | 單元測試、模擬的登入與 Drive；正式站未登入時經文卡只出現一次 | 真帳號的跨裝置檔案同步 |
+| AI 助理試作（**未合併、沒有 PR**） | 單元測試、假的 AI 回答 | 真的 AI 回答 |
+
+**AI 助理試作在分支 `claude/project-thread-ccy15n`，裡面改了 `pilot/deploy-request.json`，合併到 `main` 就會自動部署。** 不要直接合併；`DX04L/LinFamily` 的同名分支也不要合併。
 
 ### A. 等 Henry 在真的裝置或帳號上確認
 
