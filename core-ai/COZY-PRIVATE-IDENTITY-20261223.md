@@ -2,7 +2,7 @@
 Status: draft. Owner requested Google-only sign-in, LF sign-in inheritance,
 one logical identity for the three Owner accounts, and no Readest Cloud sync.
 
-Authority: DX04L/core-AI identity/README.md and dev-guidelines/06-auth.md.
+Authority: DX04L/core-AI profiles/owner/CORE.PROFILE.OWNER-IDENTITY.000034.md and development/guidelines/06-auth.md.
 Use the authorized build-time Identity Engine projection; do not duplicate
 or expand the owner allowlist in browser code. Preserve individual Firebase
 UIDs for authentication and audit. Use the canonical person ID for Cozy
