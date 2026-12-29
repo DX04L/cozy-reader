@@ -157,3 +157,29 @@ Cozy Reader 主要給 Henry 和家人讀書用，親友只是順便。選取文�
 - [ ] 在正式網站用真的帳號測試，包括手機和從 LinFamily 進入的情況
 
 專案規則：先寫會失敗的測試；檢查深色、電子紙、手機、由右至左的畫面；只手動修改 `zh-TW` 翻譯；合併和部署都要 Henry 同意。
+
+## 9. 2026-12-29 接手開發計畫（提案／開工前基準）
+
+目的：修復已失效的閱讀助理，不改既有閱讀畫面與選字工具列；讓符合服務條款且已登入的使用者可以自備 API Key，站主可選擇性提供共享額度。先可用再擴展，第一版僅規劃 Gemini adapter，未來供應商透過共用閘道擴充。
+
+### 基準及影響
+
+- 主線 `e5d63756a46c03cf46686be7360c5cc3a0923646`；最後部署紀錄 PR #42，尚未重新做正式網站實測；查無開啟中的 PR。
+- 原型 `f9b4e48b8` 相對 main 分歧（落後 3、領先 1）；只移植必要程式與測試，不合併整支原型，不帶入部署請求、不動 LinFamily。
+- 保留選字入口、書名／章節、選取原文、320 字上限、分享選字預設與可取消、翻譯／解釋／追問／朗讀的既有目的及面板關閉；保留選字高亮、底線、波浪線、筆記、複製、聖經比較、書庫、搜尋、進度、登入與同步。不改 COEP、閱讀引擎或其他品牌/介面。
+- 涉及 Cozy Reader 直接開啟、LF 內嵌、桌面／手機／平板、一般 EPUB／Bible；不改其他站點。新 UI 沿用既有面板與 settings primitives、i18n、dark/e-ink/RTL、安全區；先確認示意與操作。
+- 共用 AI Gateway 正本：DX04L/shared-engines 的 `components/ai-gateway/ai-gateway.v1.js`（blob `9784bc1733108d9599edd93b232cb10c378f9b20`）。依 CORE 04-shared-components 規定，固定 revision vendor，使用 `callAI(env, options)`；不直接 fetch AI 供應商。原本規格第 4、7、8 節的「直接呼叫 Gemini」改為 Cozy Reader 後端經共用閘道，不轉 LinFamily。原始 gateway 模擬測試已於本機 Node 24 執行成功；尚未測整合。
+
+### 分階段（每階段保持可用、各自驗收）
+
+1. **助理與翻譯**：保留原 `ReaderAssistantPanel.tsx` 的入口，把失效 iframe 替換成原生 React/現有可重用元件；Cozy Reader 內統一名稱「AI 助理」，不再顯示 Pinky-L 頭像或外站依賴。優先沿用 `translators/providers/google.ts` 翻譯（既有非官方端點，可能限流；失敗提示、不得無聲轉付費）。未開通 AI 仍可翻譯，明確提示其他功能尚未開通，禁止空白面板；既有 TTS/原生朗讀按能力保留。保留選取文字與分享開關，關閉時不外送。先寫失敗測試再修改；保留原 ReaderAssistantPanel 測試，不刪既有測試掩蓋回歸。
+2. **自備 Key（BYOK）**：登入後設定頁提供申請、測試、儲存、替換、刪除，僅顯示狀態及末四碼。後端驗證登入、帳號狀態與 uid；用伺服器專用秘密金鑰 AES-GCM 加密後存 server-only Firestore `aiKeys/{uid}`，綁 uid/供應商；瀏覽器不讀回原始 Key，不寫到 log、網址、同步或 GitHub。Key 設定與呼叫依共用 gateway；限制模型輸入/輸出、請求大小及頻率。自己的 Key 優先，失效、配額不足時明確提示，不擅自扣其他人的共享額度；未啟用則翻譯。私密資料和整本書不得送第三方，僅送使用者選取的有限文字及主動追問。建議跨裝置跟帳號走，待站主確認。
+3. **共享額度**：沿用 /admin 使用者清單，Superuser 可逐人開關（預設關閉），不給 admin/一般使用者改自己開關；共享 Key 在 Worker secret，後台不顯示。先驗證帳號狀態與授權再以 transaction 做限額檢查及保留請求次數，避免並行超額；建議每人每日 50 次（台灣日界）、共享全站用量上限待站主核准；顯示用量及剩餘次數。變更 Firestore rules 與測試，Console 手動發布、Worker secret 由站主設定；不得在 repo 寫入任何金鑰或 email。
+4. **驗收及發布**：測試正常/無 Key/無權限/無效 Key/用量上限/並行/帳號停用/撤銷/跨帳號隔離、錯誤回應與日誌不洩漏，翻譯限流/離線、選字開關、閱讀器回歸；1280×800、手機直橫/平板、dark/light/e-ink/RTL、直接及 LF 內嵌。必跑相關測試、全套 unit/lint、Firestore rules emulator（規則變更時）、Web 預覽，正式真帳號與裝置待站主驗收。每階段的程式 PR 不修改 deploy-request，除非站主當次明確核准發布；回退只 revert 本次 PR。
+
+### 上線門禁及目前開發環境
+
+- Google Gemini API [現行條款](https://ai.google.dev/gemini-api/terms)（2026-12-29 查核）要求 API 使用者滿 18 歲，並限制用於以未成年人為對象或可能被未成年人使用的 App。也有專業／商業開發用途限制。**未確認本 App 適用資格、用途及供應商條款之前，不開通 Gemini 或共享 Key；單純替未成年人隱藏入口並非已證實符合條款。** 翻譯與模擬測試可先開發。免費與付費的資料處理差異要在開通前說明，不送敏感資料。
+- 待確認：適用服務條款之使用者範圍、共享 Key 免費／付費方案、共享上限、個人 Key 跨裝置及 UI。上述皆為提案，尚非新決策。
+- 本機 Git 和 Node 24 可用，但目前工作區沒有 checkout、pnpm 不在 PATH、GitHub HTTPS clone 遇網路限制。GitHub connector 可讀寫版本與 PR；不能假稱可執行整套本機測試。最新 main 的 GitHub PR checks 部分成功（兩個 test_web_app、test_web_browser），build_web_app 失敗，需單獨確認原因和可用替代 runner。未過發布門禁不合併。不以原型的舊測試結果替代新版本驗收。
+- 本次只建立開發分支及計畫，不改任何程式、規則、正式資料或 deploy-request。
