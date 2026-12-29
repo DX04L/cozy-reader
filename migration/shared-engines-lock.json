@@ -14,6 +14,22 @@
       "sourcePath": "engines/markup/text-annotation/engine.d.mts",
       "sha": "933fdcad6bbeee3b3fbabef369cf30159ac7e230",
       "version": "0.1.0-candidate"
+    },
+    {
+      "sourcePath": "engine/assistant.v1.js",
+      "path": "apps/readest-app/public/vendor/pinky-l/assistant.v1.js",
+      "sourceRepository": "DX04L/Pinky-L",
+      "sourceRevision": "01ce842edee37dc619ffa869101b4a22f2849de7",
+      "sha": "4be189b4959d6527f5641e5388109c6db3e8124a",
+      "version": "1.2.0-candidate"
+    },
+    {
+      "sourcePath": "engine/assistant.v1.css",
+      "path": "apps/readest-app/public/vendor/pinky-l/assistant.v1.css",
+      "sourceRepository": "DX04L/Pinky-L",
+      "sourceRevision": "01ce842edee37dc619ffa869101b4a22f2849de7",
+      "sha": "9c1e12c578a85c570a884a094d20ae686b5b6271",
+      "version": "1.2.0-candidate"
     }
   ]
 }

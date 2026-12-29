@@ -183,3 +183,12 @@ Cozy Reader 主要給 Henry 和家人讀書用，親友只是順便。選取文�
 - 待確認：適用服務條款之使用者範圍、共享 Key 免費／付費方案、共享上限、個人 Key 跨裝置及 UI。上述皆為提案，尚非新決策。
 - 本機 Git 和 Node 24 可用，但目前工作區沒有 checkout、pnpm 不在 PATH、GitHub HTTPS clone 遇網路限制。GitHub connector 可讀寫版本與 PR；不能假稱可執行整套本機測試。最新 main 的 GitHub PR checks 部分成功（兩個 test_web_app、test_web_browser），build_web_app 失敗，需單獨確認原因和可用替代 runner。未過發布門禁不合併。不以原型的舊測試結果替代新版本驗收。
 - 本次只建立開發分支及計畫，不改任何程式、規則、正式資料或 deploy-request。
+
+### 2026-12-29 — Shared Engine／Build-time Vendoring（Owner 指定）
+
+使用既有共用正本，不新增重複引擎。依 Shared Engines README 的不可變 revision 建置時 vendoring，先修改及測試正本，再將已鎖定來源檔引入產品；禁止 runtime 抓私有 repo、禁止直接修改 vendored 檔。每個 consumer 的 lock 保留來源 repo、commit、blob SHA、版本及路徑；更新時一次同步並回歸、各站自行部署，可回退至上一 pin。
+
+- 對話框：已有登錄 `pinky-l-assistant`，正本移至 DX04L/Pinky-L `engine/`；新增可配置品牌與右側全高面板、繁中翻譯、translation-only capability，原 Pinky-L 預設不改。候選 [PR #3](https://github.com/DX04L/Pinky-L/pull/3)，commit `01ce842edee37dc619ffa869101b4a22f2849de7`。Node 24 原 contract test 與新 mock DOM test 通過；實際視覺、手機和消費端尚未驗收。已將 UI 兩個原檔逐位元 vendoring 到 `apps/readest-app/public/vendor/pinky-l/`、來源鎖登錄在既有 `migration/shared-engines-lock.json`（新增 per-file source repo/revision；不動原 text-annotation pin）。候選版本僅供開發，未接入 ReaderAssistantPanel、未發布。
+- AI Gateway：沿用 DX04L/shared-engines `components/ai-gateway`，新增 server-only `account-access.v1.mjs`（個人 Key 優先、共享授權及原子限額 adapter、eligibility fail-closed、錯誤資料去敏），不另寫 Gemini provider。候選 [PR #50](https://github.com/DX04L/shared-engines/pull/50)，commit `091a018eab3d99405e3cc98ca109d7dbef6983b5`。Node 24 模擬提供者測試通過；未接 Cozy Reader API、未測正式金鑰或 Firestore。後端整合時從同一 pin 同步 gateway 及 account-access 至既有 src/vendor/shared-engines 路徑；不得放公開靜態檔。
+- Cozy Reader adapter 負責自己的登入、Firestore vault、分享資格及 quota、API 路由、設定與後台、選字 consent、翻譯及語音能力；引擎不存個資、金鑰或站名。
+- 下一步：讓原 ReaderAssistantPanel 使用已 pin 之 UI engine，保留原選字分享與書名章節等資訊及現有驗收；之後才接 server-only gateway 與個人金鑰設定。上游候選需回歸並經核准後才能正式部署，現階段未觸發任何部署或啟用 AI。
