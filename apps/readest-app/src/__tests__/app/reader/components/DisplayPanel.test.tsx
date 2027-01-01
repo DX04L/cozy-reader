@@ -2,6 +2,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DisplayPanel from '@/app/reader/components/DisplayPanel';
+import { FontLayoutPanel } from '@/app/reader/components/footerbar/FontLayoutPanel';
+import { NavigationBar } from '@/app/reader/components/footerbar/NavigationBar';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useBibleStore } from '@/app/reader/components/bookTools/bible/bibleStore';
 import { getTranslation } from '@/services/bible/translations';
 import { useBookDataStore } from '@/store/bookDataStore';
@@ -58,6 +61,62 @@ afterEach(() => {
 });
 
 const choose = (name: string) => fireEvent.click(screen.getByRole('radio', { name }));
+
+describe('shared Aa reading settings', () => {
+  const renderMobile = () =>
+    render(
+      <FontLayoutPanel
+        bookKey='book1'
+        actionTab='font'
+        bottomOffset='64px'
+        marginIconSize={20}
+        forceMobileLayout
+      />,
+    );
+
+  it.each([
+    'regular',
+    'Bible',
+  ])('provides the same reading themes on mobile for a %s book', (type) => {
+    if (type === 'Bible') {
+      openBook({ bookDoc: { metadata: { identifier: getTranslation('web')!.identifier } } });
+    }
+    useThemeStore.getState().setScopedThemeColor('library', 'sky');
+    renderMobile();
+    choose('Paper');
+    expect(useThemeStore.getState().getScopedTheme('reader')).toEqual({
+      themeMode: 'light',
+      themeColor: 'sepia',
+    });
+    expect(useThemeStore.getState().libraryThemeColor).toBe('sky');
+    expect(screen.getByRole('radio', { name: 'Paper' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('group', { name: 'Font Size' })).toBeTruthy();
+  });
+
+  it('exposes a single mobile Aa entry and keeps the other footer actions', () => {
+    const onSetActionTab = vi.fn();
+    render(
+      <NavigationBar
+        bookKey='book1'
+        actionTab=''
+        gridInsets={{ top: 0, right: 0, bottom: 0, left: 0 }}
+        forceMobileLayout
+        onSetActionTab={onSetActionTab}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Color' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reading Progress' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Speak' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reading Settings' }));
+    expect(onSetActionTab).toHaveBeenCalledWith('font');
+  });
+
+  it('opens advanced themes from the desktop Aa panel', () => {
+    render(<DisplayPanel bookKey='book1' />);
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced Settings' }));
+    expect(useSettingsStore.getState().requestedPanel).toBe('Theme');
+  });
+});
 
 describe('DisplayPanel', () => {
   it('sets the colour a book is read on, and only that', () => {
