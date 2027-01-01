@@ -3,6 +3,7 @@ import React from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useReaderStore } from '@/store/readerStore';
 import ReadingSettingsContent from '../ReadingSettingsContent';
+import ScreenBrightnessControl from '../ScreenBrightnessControl';
 
 interface FontLayoutPanelProps {
   bookKey: string;
@@ -49,7 +50,7 @@ export const FontLayoutPanel: React.FC<FontLayoutPanelProps> = ({
     >
       <ReadingSettingsContent
         bookKey={bookKey}
-        active={active}
+        brightnessControl={<ScreenBrightnessControl active={active} />}
         onClose={() => setHoveredBookKey('')}
         marginIconSize={marginIconSize}
       />

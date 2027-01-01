@@ -9,7 +9,6 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { saveViewSettings } from '@/helpers/settings';
 import Slider from '@/components/Slider';
-import ScreenBrightnessControl from './ScreenBrightnessControl';
 import DisplayControls from './DisplayControls';
 import { ChineseFont, ReadingBackground } from './ReadingLook';
 const FONT_SIZE_LIMITS = { MIN: 8, MAX: 30 } as const;
@@ -59,7 +58,7 @@ const Stepper: React.FC<{
 
 interface ReadingSettingsContentProps {
   bookKey: string;
-  active?: boolean;
+  brightnessControl?: React.ReactNode;
   onClose?: () => void;
   marginIconSize?: number;
 }
@@ -67,7 +66,7 @@ interface ReadingSettingsContentProps {
 /** Identical appearance controls for the desktop popover and the mobile Aa sheet. */
 const ReadingSettingsContent: React.FC<ReadingSettingsContentProps> = ({
   bookKey,
-  active = true,
+  brightnessControl,
   onClose,
   marginIconSize = 20,
 }) => {
@@ -145,7 +144,7 @@ const ReadingSettingsContent: React.FC<ReadingSettingsContentProps> = ({
           </div>
         </>
       )}
-      <ScreenBrightnessControl active={active} />
+      {brightnessControl}
       <DisplayControls bookKey={bookKey} />
       <button
         type='button'
