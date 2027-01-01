@@ -140,7 +140,7 @@ const openAdaptiveBook = async (
   await reader.openTocChapter(tocItem);
   if (scrolled) {
     await reader.revealHeader();
-    await reader.headerBar.locator('button[aria-label="Display"]').click();
+    await reader.headerBar.getByRole('button', { name: 'Reading Settings', exact: true }).click();
     await reader.page.getByRole('radio', { name: 'Scroll', exact: true }).click();
     await reader.page.keyboard.press('Escape');
     await expect
