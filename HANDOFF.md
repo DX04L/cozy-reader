@@ -65,7 +65,9 @@ pnpm lint                         # biome + tsc
 
 **Firestore 規則是手動發布的：** 合併不會生效，要由 Henry 在 Firebase Console 發布。Superuser 的 email 只在 Console 填入，不要 commit。
 
-Worker secrets（只列名稱，值在 Cloudflare）：`COZY_FIREBASE_SERVICE_ACCOUNT`、`COZY_GOOGLE_CLIENT_SECRET`、`COZY_MICROSOFT_CLIENT_SECRET`（OneDrive 目前停用）。
+Worker 變數（可選）：`COZY_AI_MODELS`，逗號分隔，Gemini 換模型時用，不必改程式。
+
+Worker secrets（只列名稱，值在 Cloudflare）：`COZY_FIREBASE_SERVICE_ACCOUNT`、`COZY_GOOGLE_CLIENT_SECRET`（也用來加密 AI 金鑰，更換後大家要重貼一次金鑰）、`COZY_MICROSOFT_CLIENT_SECRET`（OneDrive 目前停用）。
 
 ## 5. 狀態與未完成清單
 
@@ -79,9 +81,10 @@ Worker secrets（只列名稱，值在 Cloudflare）：`COZY_FIREBASE_SERVICE_AC
 | 統一 Aa 閱讀設定（2027-01-01） | 96 項相關單元測試；Chromium 7 項色票對比、280–560px、LTR/RTL 檢查；TypeScript、變更檔格式檢查 | 完整 CI、正式站及設備實機驗收；合併不等於部署 |
 | 選字選單（PR #41，已上線） | 正式站確認顏色、劃線、刪除劃線正常 | — （其中的 Pinky-L 已確認是壞的） |
 | 登入、Drive 同步、從 LF 進入（PR #20 到 #38，已上線） | 單元測試、模擬的登入與 Drive；正式站未登入時經文卡只出現一次 | 真帳號的跨裝置檔案同步 |
-| AI 助理試作（**未合併、沒有 PR**） | 單元測試、假的 AI 回答 | 真的 AI 回答 |
+| AI 助理與自備 Gemini 金鑰（2027-01-02） | 單元測試（金鑰加密、帳號隔離、刪除、不外洩）；Chromium 電腦和手機尺寸，用假的 AI 回答 | 真的 Gemini 金鑰和回答、真帳號、真手機 |
+| 首頁選單合併（2027-01-02） | 單元測試；Chromium 電腦和手機尺寸 | 真手機 |
 
-**AI 助理試作在分支 `claude/project-thread-ccy15n`，裡面改了 `pilot/deploy-request.json`，合併到 `main` 就會自動部署。** 不要直接合併；`DX04L/LinFamily` 的同名分支也不要合併。
+**舊的 AI 助理試作在分支 `claude/project-thread-ccy15n`，已被內建的 AI 助理取代。裡面改了 `pilot/deploy-request.json`，合併到 `main` 就會自動部署。** 不要直接合併；`DX04L/LinFamily` 的同名分支也不要合併。
 
 ### A. 等 Henry 在真的裝置或帳號上確認
 
@@ -95,7 +98,7 @@ Worker secrets（只列名稱，值在 Cloudflare）：`COZY_FIREBASE_SERVICE_AC
 
 ### B. 已知問題
 
-- [x] 選字選單裡的 Pinky-L 打開是空白的。2027-01-02 已先藏起所有 Pinky-L 入口（`READER_ASSISTANT_ENABLED`），並把「翻譯」放回選單。這是**暫時**做法，內建的 AI 助理完成後取代。
+- [x] 選字選單裡的 Pinky-L 打開是空白的。2027-01-02 起由內建的「AI 助理」取代，不再嵌入 LinFamily。
 - [ ] GitHub 的 `build_web_app`（網頁 e2e）在 `main` 上長期失敗，不是單一 PR 造成的，但它因此擋不住真正的問題。
 - [ ] 部署後的 `deployed guest smoke` 也失敗：4 項都等不到畫面元素而逾時（2026-12-28）。原因還沒查，可能是測試沒跟上新畫面，也可能是真的問題。
 - [ ] 手機的「A」面板底部會露出一絲內文，原因未查。
@@ -104,7 +107,7 @@ Worker secrets（只列名稱，值在 Cloudflare）：`COZY_FIREBASE_SERVICE_AC
 
 ### C. 接下來要做的
 
-1. **AI 助理**：Henry 已決定交給下一個 AI。結論、待決定事項和待辦都在 [AI 助理計畫](core-ai/AI-ASSISTANT-20261228.md)。
+1. **AI 助理第二段**：在 `/admin` 讓 Henry 把自己的 Gemini 額度開給指定的人（每日次數上限、`sharedAi` 欄位與 Firestore 規則）。共用引擎已支援，`src/services/cozyAiKeys.ts` 目前固定為關閉。見 [AI 助理計畫](core-ai/AI-ASSISTANT-20261228.md)。
 2. **閱讀計劃的進度 API、加入時的分享開關、退出活動**：2027-02-01 活動開始前需要。規格見 [閱讀計劃規格](core-ai/READING-PLANS-20261228.md)。
 3. 匯入其他閱讀計劃（JSON 或貼上文字）。
 4. 活動頁：**另開專案，不做在 Cozy Reader 裡。**
@@ -127,7 +130,9 @@ Worker secrets（只列名稱，值在 Cloudflare）：`COZY_FIREBASE_SERVICE_AC
 | 一個功能只留一個入口；書裡和首頁都用三條線圖示 | — |
 | 閱讀畫面上方的搜尋預設搜本書，可切換到書庫 | 預設搜書庫 |
 | 首頁主題與背景保留既有獨立設定；聖經及一般書籍共用「Aa」閱讀設定（四款快速主題：白、紙張、黑、自動；環境光支援裝置保留；自訂配色與進階功能在 Theme 設定） | 手機另設顏色面板：與 Aa 重複 |
-| 選字選單：6 個粉色、螢光／底線／波浪、筆記、複製、比較（只在聖經）、AI | 詞典、翻譯、搜尋各占一行 |
+| 選字選單：6 個粉色、螢光／底線／波浪、筆記、複製、翻譯、比較（只在聖經）、AI 助理。翻譯免金鑰，比照 Google Play 圖書一鍵可用 | 詞典、搜尋各占一行 |
+| 首頁選單：「首頁外觀」含主題、版面、背景；「分組與排序」含書架。有書時只用上方「＋」匯入 | 主題和版面分兩處；書架上再放一個大「＋」 |
+| 「劃線與註解」（側欄）和「讀書筆記」（自由書寫）分開 | 合併：兩者的內容不同 |
 | 活動用邀請連結加入；分享預設開啟，可當場關掉 | plugin（外來程式可能碰到帳號）；所有人自動分享（沒參加的人也被公開） |
 | 自己開始讀計劃的人不分享進度 | — |
 

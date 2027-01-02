@@ -9,6 +9,7 @@ import { getLibraryViewSettings, saveSysSettings } from '@/helpers/settings';
 import { customThemeToTheme, themes, type ThemeMode } from '@/styles/themes';
 import { PREDEFINED_TEXTURES } from '@/styles/textures';
 import SegmentedControl from '@/components/SegmentedControl';
+import LibraryLayoutControls from './LibraryLayoutControls';
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div role='radiogroup' aria-label={label} className='flex flex-col gap-2'>
@@ -49,6 +50,7 @@ const HomeThemeControls: React.FC<{ onOpenMore: () => void }> = ({ onOpenMore })
         fullWidth
         className='bg-base-300/50! [&>button]:min-h-10 [&>button]:px-1!'
       />
+      <LibraryLayoutControls />
       <Row label={_('Color')}>
         <div className='grid grid-cols-6 gap-2'>
           {themes.concat(customThemes.map(customThemeToTheme)).map(({ name, label, colors }) => {

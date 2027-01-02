@@ -4,7 +4,6 @@ import clsx from 'clsx';
 import { MdManageSearch } from 'react-icons/md';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PiPlus } from 'react-icons/pi';
 import { useOverlayScrollbars } from 'overlayscrollbars-react';
 import 'overlayscrollbars/overlayscrollbars.css';
 import { Book, BooksGroup, type LibrarySearchConfig, ReadingStatus } from '@/types/book';
@@ -19,7 +18,6 @@ import { selectActiveBookDownloadProgress, useTransferStore } from '@/store/tran
 import { useTranslation } from '@/hooks/useTranslation';
 import { useMedianPageDurationsSecs } from '@/hooks/useMedianPageDurationSecs';
 import { useBookshelfDate } from '@/hooks/useBookshelfDate';
-import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { navigateToLibrary, navigateToReader, showReaderWindow } from '@/utils/nav';
 import {
   bookshelfStreamKeys,
@@ -244,7 +242,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
   const selectAllAppliedRef = useRef(false);
   const isImportingBook = useRef(false);
   const parentAfterMove = useRef<{ groupId: string; parent: string } | null>(null);
-  const iconSize15 = useResponsiveSize(15);
   const autofocusRef = useAutoFocus<HTMLDivElement>();
   useSpatialNavigation(autofocusRef);
 
@@ -1225,37 +1222,13 @@ const Bookshelf: React.FC<BookshelfProps> = ({
       dragDisabled,
     ],
   );
-  const lastShelf = sections.at(-1)?.definition;
-  const coverOnly = !!lastShelf?.coverOnly;
-  const importTile =
-    visibleBooks.length > 0 && (lastShelf?.layout === 'grid' || lastShelf?.layout === 'masonry') ? (
-      <div
-        className='bookshelf-import-item mx-0 my-2 sm:mx-4 sm:my-4'
-        style={
-          !coverOnly && lastShelf.coverFit === 'fit'
-            ? { display: 'flex', paddingBottom: `${iconSize15 + 24}px` }
-            : undefined
-        }
-      >
-        <button
-          type='button'
-          aria-label={_('Import Books')}
-          aria-haspopup='menu'
-          className={clsx(
-            'bookitem-main eink-bordered bg-base-100/50 hover:bg-base-300/50 flex aspect-28/41 w-full items-center justify-center rounded-sm',
-            'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
-          )}
-          onClick={(event) => handleImportBooks(event.currentTarget)}
-        >
-          <PiPlus aria-hidden className='text-base-content/60 size-10' />
-        </button>
+  // With books on the shelf, the header's ＋ is the one place to add more.
+  const importAction =
+    !visibleBooks.length || !sections.length ? (
+      <div className='flex justify-center px-4 py-4'>
+        <LibraryImportButton onImport={handleImportBooks} />
       </div>
     ) : undefined;
-  const importAction = !importTile ? (
-    <div className='flex justify-center px-4 py-4'>
-      <LibraryImportButton onImport={handleImportBooks} />
-    </div>
-  ) : undefined;
 
   return (
     <div
@@ -1322,7 +1295,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
               fixedColumns={settings.libraryColumns}
               footerHeight={footerHeight}
               importAction={importAction}
-              importTile={importTile}
               renderItem={renderBookshelfItem}
               onScrollerRef={handleScrollerRef}
             />

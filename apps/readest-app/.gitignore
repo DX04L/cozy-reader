@@ -66,7 +66,9 @@ src-tauri/tauri.*.local.json
 
 # vendor: only what the reader fetches by URL at runtime. Modules the bundler
 # imports resolve straight from packages/ (see vendor-aliases-outside-public.test.ts).
-/public/vendor
+/public/vendor/*
+# The shared assistant dialog, pinned in migration/shared-engines-lock.json.
+!/public/vendor/pinky-l
 
 # docs
 docs/superpowers

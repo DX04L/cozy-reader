@@ -370,7 +370,7 @@ describe('ViewMenu layout', () => {
       .filter((el) => !folded.contains(el))
       .map((el) => el.textContent);
     expect(own).toEqual(
-      ['Fullscreen', 'Share Book', 'About This Book', 'Sign in to Sync', 'Settings'].map((label) =>
+      ['Fullscreen', 'Share Book', 'Book Details', 'Sign in to Sync', 'Settings'].map((label) =>
         expect.stringContaining(label),
       ),
     );
@@ -421,7 +421,7 @@ describe('ViewMenu About This Book', () => {
     const show = vi.fn(() => true);
     eventDispatcher.onSync('show-book-details', show);
     render(<ViewMenu bookKey='book-1' />);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'About This Book' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Book Details' }));
     eventDispatcher.offSync('show-book-details', show);
     expect((show.mock.calls as unknown as [CustomEvent][])[0]![0].detail).toEqual(
       progress ? { ...mockBookData.book, progress } : mockBookData.book,

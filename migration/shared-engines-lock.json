@@ -14,6 +14,38 @@
       "sourcePath": "engines/markup/text-annotation/engine.d.mts",
       "sha": "933fdcad6bbeee3b3fbabef369cf30159ac7e230",
       "version": "0.1.0-candidate"
+    },
+    {
+      "path": "apps/readest-app/src/vendor/shared-engines/ai-gateway/ai-gateway.v1.js",
+      "sourcePath": "components/ai-gateway/ai-gateway.v1.js",
+      "sourceRepository": "DX04L/shared-engines",
+      "sourceRevision": "091a018eab3d99405e3cc98ca109d7dbef6983b5",
+      "sha": "9784bc1733108d9599edd93b232cb10c378f9b20",
+      "version": "1.0.0-candidate"
+    },
+    {
+      "path": "apps/readest-app/src/vendor/shared-engines/ai-gateway/account-access.v1.mjs",
+      "sourcePath": "components/ai-gateway/account-access.v1.mjs",
+      "sourceRepository": "DX04L/shared-engines",
+      "sourceRevision": "091a018eab3d99405e3cc98ca109d7dbef6983b5",
+      "sha": "262b3412a63bdd4647fa5bbe0695ab7f6f3b8307",
+      "version": "1.0.0-candidate"
+    },
+    {
+      "path": "apps/readest-app/public/vendor/pinky-l/assistant.v1.js",
+      "sourcePath": "engine/assistant.v1.js",
+      "sourceRepository": "DX04L/Pinky-L",
+      "sourceRevision": "5b5c9b5290881e5d44e46d301d3711d9c5cc6362",
+      "sha": "da4a2231731ab44ddc5dc76fd0bb642d726d0b0e",
+      "version": "1.2.0-candidate"
+    },
+    {
+      "path": "apps/readest-app/public/vendor/pinky-l/assistant.v1.css",
+      "sourcePath": "engine/assistant.v1.css",
+      "sourceRepository": "DX04L/Pinky-L",
+      "sourceRevision": "5b5c9b5290881e5d44e46d301d3711d9c5cc6362",
+      "sha": "3c689ad3325f4d7188f213edc545ab4e6ccb210d",
+      "version": "1.2.0-candidate"
     }
   ]
 }

@@ -387,7 +387,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({
 
       <hr aria-hidden='true' className='border-base-200 my-1' />
       {children}
-      <MenuItem label={_('Home Theme')} Icon={PiPalette}>
+      <MenuItem label={_('Home Appearance')} Icon={PiPalette}>
         <HomeThemeControls onOpenMore={openThemeSettings} />
       </MenuItem>
       <hr aria-hidden='true' className='border-base-200 my-1' />

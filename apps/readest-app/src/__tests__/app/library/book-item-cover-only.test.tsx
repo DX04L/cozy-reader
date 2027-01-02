@@ -56,7 +56,7 @@ describe('BookItem Cover only mode (#7746)', () => {
     expect(screen.getByTestId('book-cover')).toBeTruthy();
     expect(screen.queryByText('Dune')).toBeNull();
     expect(screen.queryByTestId('reading-progress')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Show Book Details' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Book Details' })).toBeNull();
     const main = container.querySelector('.bookitem-main');
     expect(main?.getAttribute('title')).toBe('Dune');
   });
@@ -74,6 +74,6 @@ describe('BookItem Cover only mode (#7746)', () => {
     renderBook(false);
     expect(screen.getByText('Dune')).toBeTruthy();
     expect(screen.getByTestId('reading-progress')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Show Book Details' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Book Details' })).toBeTruthy();
   });
 });

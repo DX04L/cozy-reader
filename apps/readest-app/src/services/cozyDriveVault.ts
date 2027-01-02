@@ -5,6 +5,7 @@
 // with a key made from the provider's client secret. That secret is only in the Worker, and the
 // providers refuse the access without it, so a copy of the database alone opens nothing.
 import { cozyServiceAccount, connectAsServer } from './cozyEntry';
+import { sealText, unsealText, type SealFor } from './cozySeal';
 import { aboutUrl } from './sync/providers/gdrive/driveRest';
 import { MICROSOFT_TOKEN_ENDPOINT } from './sync/providers/onedrive/microsoftOAuthConfig';
 import { resolveOneDriveAccountLabel } from './sync/providers/onedrive/onedriveAuth';
@@ -56,48 +57,15 @@ export const keepableDrives = (): CozyDriveKind[] =>
       })
     : [];
 
-const bytes = (text: string) => new TextEncoder().encode(text);
-
-async function cipherKey(kind: CozyDriveKind) {
-  const secret = await crypto.subtle.importKey(
-    'raw',
-    bytes(providerOf(kind).clientSecret!),
-    'HKDF',
-    false,
-    ['deriveKey'],
-  );
-  return crypto.subtle.deriveKey(
-    { name: 'HKDF', hash: 'SHA-256', salt: bytes('cozy-drive-v1'), info: bytes(kind) },
-    secret,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt'],
-  );
-}
-/** Bound to its account and drive, so an entry copied to another account does not open. */
-const cipher = (uid: string, kind: CozyDriveKind, iv: Uint8Array<ArrayBuffer>) => ({
-  name: 'AES-GCM',
-  iv,
-  additionalData: bytes(`${uid}:${kind}`),
+const sealFor = (uid: string, kind: CozyDriveKind): SealFor => ({
+  secret: providerOf(kind).clientSecret!,
+  purpose: 'cozy-drive-v1',
+  name: kind,
+  uid,
 });
-
-export async function seal(uid: string, kind: CozyDriveKind, text: string): Promise<string> {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt(
-    cipher(uid, kind, iv),
-    await cipherKey(kind),
-    bytes(text),
-  );
-  return [iv, new Uint8Array(data)].map((part) => btoa(String.fromCharCode(...part))).join('.');
-}
-export async function unseal(uid: string, kind: CozyDriveKind, sealed: string): Promise<string> {
-  const [iv, data] = sealed
-    .split('.')
-    .map((part) => Uint8Array.from(atob(part), (char) => char.charCodeAt(0)));
-  return new TextDecoder().decode(
-    await crypto.subtle.decrypt(cipher(uid, kind, iv!), await cipherKey(kind), data!),
-  );
-}
+const seal = (uid: string, kind: CozyDriveKind, text: string) => sealText(sealFor(uid, kind), text);
+const unseal = (uid: string, kind: CozyDriveKind, sealed: string) =>
+  unsealText(sealFor(uid, kind), sealed);
 
 type Fields = Record<string, { stringValue?: string }>;
 type Session = {
@@ -108,8 +76,14 @@ type Session = {
   write(change: Record<string, string | undefined>): Promise<void>;
 };
 
-/** Admits a login that may use its own library right now. */
-async function admit(idToken: string): Promise<Session> {
+/**
+ * Admits a login that may use its own library right now, to its own document in a collection
+ * that no rule opens to anyone.
+ */
+export async function admitLogin(
+  idToken: string,
+  collection: 'driveGrants' | 'aiKeys',
+): Promise<Session> {
   const account = cozyServiceAccount() ?? refuse('unavailable');
   let claims: { sub?: string; email?: string } = {};
   try {
@@ -130,12 +104,12 @@ async function admit(idToken: string): Promise<Session> {
   if (check.status !== 404 && !check.ok) refuse('unavailable');
 
   const { request } = await connectAsServer(account);
-  const name = `${documents.slice(documents.indexOf('projects/'))}/driveGrants/${uid}`;
+  const name = `${documents.slice(documents.indexOf('projects/'))}/${collection}/${uid}`;
   return {
     uid,
     email: (claims.email ?? '').toLowerCase(),
     async read() {
-      const response = await request(`${documents}/driveGrants/${uid}`);
+      const response = await request(`${documents}/${collection}/${uid}`);
       if (response.status === 404) return {};
       if (!response.ok) refuse('unavailable');
       return ((await response.json()) as { fields?: Fields }).fields ?? {};
@@ -153,6 +127,8 @@ async function admit(idToken: string): Promise<Session> {
     },
   };
 }
+
+const admit = (idToken: string) => admitLogin(idToken, 'driveGrants');
 
 async function askForTokens(kind: CozyDriveKind, grant: Record<string, string>): Promise<TokenSet> {
   const { tokenEndpoint, clientId, clientSecret } = providerOf(kind);

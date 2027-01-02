@@ -36,12 +36,6 @@ export const createReaderAssistant = (adapter: ReaderAssistantAdapter) => ({
   },
 });
 
-/**
- * Off while the panel can only frame LinFamily, which the reader's cross-origin isolation
- * blocks: it opened blank. Temporary: the built-in assistant replaces the panel.
- */
-export const READER_ASSISTANT_ENABLED: boolean = false;
-
 /** In-process handoff from the selection toolbar. No document data leaves the browser here. */
 export const READER_ASSISTANT_SELECTION = 'reader-assistant-selection';
 

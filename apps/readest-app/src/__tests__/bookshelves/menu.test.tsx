@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import LibraryLayoutControls from '@/app/library/components/LibraryLayoutControls';
 import ViewMenu from '@/app/library/components/ViewMenu';
 import { useSettingsStore } from '@/store/settingsStore';
 import { DEFAULT_SYSTEM_SETTINGS } from '@/services/constants';
@@ -252,7 +253,7 @@ describe('bookshelf layouts from the View menu', () => {
     ]);
     const before = readBookshelves(useSettingsStore.getState().settings);
     const pending = readPendingBookshelves();
-    render(<ViewMenu />);
+    render(<LibraryLayoutControls />);
     for (const [label, value] of [
       ['List', 'list'],
       ['Grid', 'grid'],
@@ -271,7 +272,7 @@ describe('bookshelf layouts from the View menu', () => {
     ]);
     const before = readBookshelves(useSettingsStore.getState().settings);
     const pending = readPendingBookshelves();
-    render(<ViewMenu />);
+    render(<LibraryLayoutControls />);
     fireEvent.click(screen.getByText('List'));
     await waitFor(() => expect(useSettingsStore.getState().settings.libraryViewMode).toBe('list'));
     expect(readBookshelves(useSettingsStore.getState().settings)).toEqual(before);

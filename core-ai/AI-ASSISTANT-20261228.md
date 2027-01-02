@@ -2,6 +2,12 @@
 
 整體現況與工作規則在 [HANDOFF.md](../HANDOFF.md)。本 repo 公開，不要在這裡寫金鑰或個人資料。
 
+> **2027-01-02 進度：**自備金鑰和內建對話面板已完成，下面第 2 節的空白面板已移除。
+> 程式：`src/services/cozyAiKeys.ts`（伺服器：加密保存、測試、提問）、`src/app/api/cozy/assistant/route.ts`、`src/services/cozyAssistant.ts`（瀏覽器）、`src/components/settings/CozyAiKeyPanel.tsx`（設定頁）。
+> AI 一律經過共用的 `ai-gateway`，對話框是共用的 Pinky-L engine；兩者都是固定版本的原樣複製，版本記在 `migration/shared-engines-lock.json`，不要在這裡改。
+> 已採用：金鑰跟著帳號走；設定金鑰前要確認滿 18 歲。「翻譯」保留在選字選單（第 3 節第 5 點已更新）。
+> 還沒做：Henry 把自己的額度分享給指定的人（第 4 節「後台」）。
+
 更新：2026-12-28。給接手的 AI。Henry 決定先不做，由下一位接手；開工前先讀第 6 節的待決定事項。
 
 標示方式：**已決定** 是 Henry 說的；**建議** 是我提的，Henry 還沒同意；**已查證** 附來源；**未驗證** 就是還沒測過。

@@ -25,7 +25,9 @@ import DialogMenu from './DialogMenu';
 import ControlPanel from './ControlPanel';
 import LangPanel from './LangPanel';
 import MiscPanel from './MiscPanel';
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
 import AIPanel from './AIPanel';
+import CozyAiKeyPanel from './CozyAiKeyPanel';
 import TTSPanel from './TTSPanel';
 import {
   SettingsSubPageBackScope,
@@ -123,7 +125,7 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
       tab: 'AI',
       icon: PiRobot,
       label: _('AI Assistant'),
-      disabled: process.env.NODE_ENV === 'production',
+      disabled: process.env.NODE_ENV === 'production' && !isCozyPrivateMode(),
     },
     {
       tab: 'TTS',
@@ -619,7 +621,7 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
               onRegisterReset={(fn) => registerResetFunction('Language', fn)}
             />
           )}
-          {activePanel === 'AI' && <AIPanel />}
+          {activePanel === 'AI' && (isCozyPrivateMode() ? <CozyAiKeyPanel /> : <AIPanel />)}
           {activePanel === 'Integrations' && <IntegrationsPanel />}
           {activePanel === 'Custom' && (
             <MiscPanel

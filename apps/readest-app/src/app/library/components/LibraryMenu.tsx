@@ -38,7 +38,7 @@ const LibraryMenu: React.FC<LibraryMenuProps> = ({
             }}
           />
         )}
-        <MenuItem label={_('Display Options')} Icon={PiSquaresFour}>
+        <MenuItem label={_('Group and Sort')} Icon={PiSquaresFour}>
           <div className='ms-0 flex flex-col ps-4 before:hidden'>
             <ViewMenu setIsDropdownOpen={setIsDropdownOpen} />
           </div>

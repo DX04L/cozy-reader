@@ -1469,13 +1469,16 @@ describe('library bookshelf integration', () => {
     render(<Bookshelf {...props} />);
     expect(screen.getAllByRole('button', { name: /^Book \d+$/ })).toHaveLength(20);
   });
-  it('selects all carousel results and keeps import access with Default disabled', async () => {
+  it('selects all carousel results, and leaves importing to the header once there are books', async () => {
     configure([
       { ...createBookshelf('Custom'), limit: 3 },
       ...defaultBookshelves(DEFAULT_SYSTEM_SETTINGS).map((s) => ({ ...s, enabled: false })),
     ]);
     render(<Bookshelf {...props} isSelectAll />);
     await waitFor(() => expect(useLibraryStore.getState().selectedBooks.size).toBe(20));
+    expect(screen.queryByRole('button', { name: 'Import Books' })).toBeNull();
+    cleanup();
+    render(<Bookshelf {...props} libraryBooks={[]} />);
     expect(screen.getByRole('button', { name: 'Import Books' })).toBeTruthy();
   });
 });

@@ -29,7 +29,7 @@ describe('Sidebar TabNavigation', () => {
       .map((tab) => [tab.getAttribute('aria-label'), tab.getAttribute('aria-pressed')]);
     expect(pressed).toEqual([
       ['TOC', 'false'],
-      ['Annotate', 'true'],
+      ['Highlights & Notes', 'true'],
       ['Bookmark', 'false'],
     ]);
   });

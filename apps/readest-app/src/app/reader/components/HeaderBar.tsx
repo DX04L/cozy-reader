@@ -40,7 +40,7 @@ import TranslationToggler from './TranslationToggler';
 import DuoBookModeToggler from './DuoBookModeToggler';
 import DisplayPanel from './DisplayPanel';
 import ViewMenu from './ViewMenu';
-import { READER_ASSISTANT_ENABLED } from '@/services/readerAssistant';
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
 import ReaderAssistantPanel from './ReaderAssistantPanel';
 import SyncInfoDialog from './SyncInfoDialog';
 
@@ -371,7 +371,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
                 onClick={() => searchInBook(bookKey)}
               />
             )}
-            {READER_ASSISTANT_ENABLED && (
+            {isCozyPrivateMode() && (
               <ReaderAssistantPanel bookKey={bookKey} bookTitle={bookTitle} />
             )}
           </>

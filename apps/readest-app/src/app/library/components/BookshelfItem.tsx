@@ -239,7 +239,7 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
         },
       },
       showDetails: {
-        text: _('Show Book Details'),
+        text: _('Book Details'),
         action: async () => {
           showBookDetailsModal(book);
         },

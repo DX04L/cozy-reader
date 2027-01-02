@@ -300,7 +300,7 @@ const BookItem: React.FC<BookItemProps> = ({
             <div className='flex shrink-0 items-center justify-center gap-x-2'>
               {!appService?.isMobile && (
                 <button
-                  aria-label={_('Show Book Details')}
+                  aria-label={_('Book Details')}
                   className='show-detail-button -m-2 p-2 sm:opacity-0 sm:group-hover:opacity-100'
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => {

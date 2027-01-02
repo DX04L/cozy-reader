@@ -30,9 +30,10 @@ export const ALL_ANNOTATION_TOOL_TYPES: AnnotationToolType[] = [
   'quotecard',
 ];
 
-// Default toolbar (owner, 2027-01): mark, write a note, copy, translate. Translate
-// is here until the AI assistant has it; searching has its own bar. Read Aloud and Proofread are opt-in like the rest,
-// since the reader has both elsewhere: add them in Customize Toolbar.
+// Default toolbar (owner, 2027-01): mark, write a note, copy, translate. As in
+// Play Books, translating is one tap and needs no AI key; searching has its own bar. Read Aloud
+// and Proofread are opt-in like the rest, since the reader has both elsewhere: add them in
+// Customize Toolbar.
 // 'share' starts hidden in the Available tray per the #4014 design, and so do
 // 'copylink' (#5452), 'contextdictionary', which asks the AI alone and spends
 // the user's tokens (#7497), 'xray', which asks the X-Ray alone,
