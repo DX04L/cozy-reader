@@ -1,3 +1,4 @@
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
 import { Fzf, FzfResultItem, byLengthAsc } from 'fzf';
 import { SettingsPanelType } from '@/components/settings/SettingsDialog';
 import { RiFontSize, RiDashboardLine, RiTranslate2, RiShareLine } from 'react-icons/ri';
@@ -695,6 +696,16 @@ const languagePanelItems = [
   },
 ];
 
+// The private build has only the reader's own key there.
+const cozyAiPanelItems = [
+  {
+    id: 'settings.ai.geminiKey',
+    labelKey: _('Gemini API key'),
+    keywords: ['ai', 'assistant', 'gemini', 'api', 'key'],
+    section: 'AI Assistant',
+  },
+];
+
 // ai panel items
 const aiPanelItems = [
   {
@@ -875,8 +886,8 @@ export const buildCommandRegistry = (options: CommandRegistryOptions): CommandIt
   }
 
   // add ai panel items (only in dev, as of now atleast)
-  if (process.env.NODE_ENV !== 'production') {
-    for (const def of aiPanelItems) {
+  if (isCozyPrivateMode() || process.env.NODE_ENV !== 'production') {
+    for (const def of isCozyPrivateMode() ? cozyAiPanelItems : aiPanelItems) {
       items.push(createSettingsItem(def, 'AI'));
     }
   }

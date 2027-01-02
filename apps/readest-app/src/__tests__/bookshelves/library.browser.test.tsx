@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import { defaultBookshelves } from '@/services/bookshelves/definitions';
 import { applyBookshelfDraft } from '@/services/bookshelves/state';
 import { HlcGenerator } from '@/libs/crdt';
@@ -156,69 +156,14 @@ describe('library scrollbar integration in Chromium', () => {
           <Bookshelf {...props} libraryBooks={books.slice(0, 3)} />
         </div>,
       );
+      // The header adds books; an empty shelf offers it as well.
       await waitFor(() => {
-        const button = getByRole('button', { name: 'Import Books' });
-        const row = button.closest('[data-shelf-layout="grid"]');
-        if (empty) {
-          expect(row).toBeNull();
-          expect(container.querySelector('[data-shelf-layout]')).toBeNull();
-        } else {
-          expect(row).toBeTruthy();
-          expect(row!.querySelectorAll('button')).toHaveLength(1);
-          expect(row!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-            getByRole('button', { name: 'Book 2' }).getBoundingClientRect().bottom,
-          );
-        }
-        expect(container.querySelectorAll('[aria-label="Import Books"]')).toHaveLength(1);
+        if (!empty) expect(getByRole('button', { name: 'Book 2' })).toBeTruthy();
+        expect(container.querySelectorAll('[aria-label="Import Books"]')).toHaveLength(
+          empty ? 1 : 0,
+        );
       });
     });
-  }
-  for (const layout of ['grid', 'list', 'carousel'] as const) {
-    for (const width of [375, 1200]) {
-      it(`places the import action after the last ${layout} shelf at ${width}px`, async () => {
-        const base = defaultBookshelves(DEFAULT_SYSTEM_SETTINGS);
-        const clock = new HlcGenerator('test');
-        const state = applyBookshelfDraft(
-          { rows: {} },
-          base,
-          base.map((s) => (s.id === 'default' ? { ...s, layout } : s)),
-          { userId: '', deviceId: 'test', next: () => clock.next() },
-        ).state;
-        useSettingsStore.setState({
-          settings: {
-            ...useSettingsStore.getState().settings,
-            bookshelves: state,
-            libraryViewMode: layout === 'list' ? 'list' : 'grid',
-          },
-        });
-        const onImport = vi.fn();
-        // A phone's grid has two columns: one book leaves room for the import tile.
-        const shown = books.slice(0, width < 600 ? 1 : 2);
-        const { getByRole, container } = render(
-          <div style={{ width, height: 900, display: 'flex' }}>
-            <Bookshelf {...props} libraryBooks={shown} handleImportBooks={onImport} />
-          </div>,
-        );
-        await waitFor(() => {
-          const button = getByRole('button', { name: 'Import Books' });
-          const row = button.closest('[data-shelf-layout]');
-          if (layout === 'grid') {
-            expect(row?.getAttribute('data-shelf-layout')).toBe('grid');
-            expect(row?.contains(getByRole('button', { name: shown.at(-1)!.title }))).toBe(true);
-            expect(button.getBoundingClientRect().width).toBeLessThan(width / 2);
-          } else {
-            // List and carousel shelves share the standalone Import Books button.
-            expect(row).toBeNull();
-            expect(button.getBoundingClientRect().width).toBeLessThanOrEqual(320);
-            expect(button.getBoundingClientRect().height).toBe(48);
-          }
-          expect(container.querySelectorAll('[aria-label="Import Books"]')).toHaveLength(1);
-        });
-        const button = getByRole('button', { name: 'Import Books' });
-        fireEvent.click(button);
-        expect(onImport).toHaveBeenCalledWith(button);
-      });
-    }
   }
   for (const width of [375, 1200]) {
     for (const dir of ['ltr', 'rtl']) {

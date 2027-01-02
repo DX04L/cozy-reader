@@ -130,7 +130,7 @@ describe('library context menu on Linux desktop (issue #5360)', () => {
       'Group Books',
       'Mark as Finished',
       'Mark as On hold',
-      'Show Book Details',
+      'Book Details',
       'Reveal in Folder',
       'Search on Goodreads',
       'Upload Book',
@@ -149,7 +149,7 @@ describe('library context menu on Linux desktop (issue #5360)', () => {
 
     openContextMenu();
 
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Show Book Details' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Book Details' }));
 
     expect(props.handleShowDetailsBook).toHaveBeenCalledWith(book);
     expect(screen.queryByRole('menuitem')).toBeNull();

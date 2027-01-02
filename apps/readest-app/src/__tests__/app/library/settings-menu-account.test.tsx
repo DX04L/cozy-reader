@@ -154,7 +154,7 @@ it('has few first-level items, with the rare ones inside them', () => {
   expect(topLevel).toEqual([
     'Logged in',
     'Library items',
-    'Home Theme',
+    'Home Appearance',
     'Reading Statistics',
     'Vocabulary',
     'Settings',

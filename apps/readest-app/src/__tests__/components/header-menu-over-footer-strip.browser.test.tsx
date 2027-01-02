@@ -14,7 +14,6 @@ vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string) => key,
 }));
 // The reading assistant's script opens an introduction dialog over the page.
-vi.mock('next/script', () => ({ __esModule: true, default: () => null }));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: {}, appService: { isMobile: false } }),
 }));

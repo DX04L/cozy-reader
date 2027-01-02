@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { LuSparkles } from 'react-icons/lu';
 import { isWebAppPlatform } from '@/services/environment';
-import { READER_ASSISTANT_ENABLED, READER_ASSISTANT_SELECTION } from '@/services/readerAssistant';
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
+import { READER_ASSISTANT_SELECTION } from '@/services/readerAssistant';
 import { RiDeleteBinLine } from 'react-icons/ri';
 
 import * as CFI from 'foliate-js/epubcfi.js';
@@ -435,7 +436,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     isSystemDictionarySupported(),
   );
   const assistantSelection =
-    READER_ASSISTANT_ENABLED && isWebAppPlatform() && selection?.text.trim() ? selection : null;
+    isCozyPrivateMode() && isWebAppPlatform() && selection?.text.trim() ? selection : null;
   // The book type's own tool; a footnote window isn't part of the book's text.
   const { selectionTool } =
     getBookToolProvider({
@@ -3149,8 +3150,8 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   // Last, after everything that works on the text itself.
   if (assistantSelection) {
     toolButtons.push({
-      tooltipText: 'Pinky-L 閱讀助手',
-      displayLabel: 'Pinky-L',
+      tooltipText: _('AI Assistant'),
+      displayLabel: _('AI Assistant'),
       disabled: false,
       Icon: LuSparkles,
       separatorBefore: false,

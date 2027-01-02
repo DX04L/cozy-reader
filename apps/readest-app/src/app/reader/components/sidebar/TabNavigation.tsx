@@ -34,7 +34,7 @@ const TabNavigation: React.FC<{
       case 'toc':
         return _('TOC');
       case 'annotations':
-        return _('Annotate');
+        return _('Highlights & Notes');
       case 'bookmarks':
         return _('Bookmark');
       case 'history':

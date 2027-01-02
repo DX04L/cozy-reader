@@ -139,7 +139,7 @@ describe('library context menu item ownership (issue #6142)', () => {
     expect(passed).toEqual(built);
     expect(passed.map((item) => item.text)).toEqual(built.map((item) => item.text));
 
-    const details = passed.find((item) => item.text === 'Show Book Details');
+    const details = passed.find((item) => item.text === 'Book Details');
     expect(details).toBeDefined();
     details!.action();
     expect(handleShowDetailsBook).toHaveBeenCalledWith(book);

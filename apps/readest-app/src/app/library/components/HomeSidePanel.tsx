@@ -153,7 +153,7 @@ const HomeSidePanel: React.FC<HomeSidePanelProps> = ({
               onContextMenu={menuFor([
                 { text: _('Open'), action: () => onOpenBook(book) },
                 ...(onShowDetails
-                  ? [{ text: _('Show Book Details'), action: () => onShowDetails(book) }]
+                  ? [{ text: _('Book Details'), action: () => onShowDetails(book) }]
                   : []),
               ])}
             />

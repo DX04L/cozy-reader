@@ -537,7 +537,7 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
       <hr aria-hidden='true' className='border-base-300 my-1' />
 
       <MenuItem label={_('Share Book')} Icon={IoShareOutline} onClick={handleShare} />
-      <MenuItem label={_('About This Book')} Icon={MdInfoOutline} onClick={showAboutBook} />
+      <MenuItem label={_('Book Details')} Icon={MdInfoOutline} onClick={showAboutBook} />
 
       <hr aria-hidden='true' className='border-base-300 my-1' />
 

@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "e0f5609b1733416eacd44f7b2f9aa4b5f1927639",
+  "source": "6ef19f1dfe4320245ec493817837fe6fb7142b61",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2027-01-02 One Aa reading panel (#44); hide the blank Pinky-L and put Translate back in the selection menu."
+  "requested": "2027-01-02 AI assistant with the reader's own Gemini key; Home Appearance and Group and Sort in the home menu."
 }
