@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { LuSparkles } from 'react-icons/lu';
 import { isWebAppPlatform } from '@/services/environment';
-import { READER_ASSISTANT_SELECTION } from '@/services/readerAssistant';
+import { READER_ASSISTANT_ENABLED, READER_ASSISTANT_SELECTION } from '@/services/readerAssistant';
 import { RiDeleteBinLine } from 'react-icons/ri';
 
 import * as CFI from 'foliate-js/epubcfi.js';
@@ -434,7 +434,8 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     canShare,
     isSystemDictionarySupported(),
   );
-  const assistantSelection = isWebAppPlatform() && selection?.text.trim() ? selection : null;
+  const assistantSelection =
+    READER_ASSISTANT_ENABLED && isWebAppPlatform() && selection?.text.trim() ? selection : null;
   // The book type's own tool; a footnote window isn't part of the book's text.
   const { selectionTool } =
     getBookToolProvider({

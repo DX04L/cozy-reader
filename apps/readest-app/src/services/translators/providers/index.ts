@@ -1,6 +1,7 @@
+import { isCozyPrivateMode } from '@/services/cozyPrivacy';
 import { useCustomTranslatorStore } from '@/store/customTranslatorStore';
 import { TranslationProvider } from '../types';
-import { createCustomTranslator } from '../custom';
+import { createCustomTranslator, isCustomTranslatorName } from '../custom';
 import { deeplProvider } from './deepl';
 import { azureProvider } from './azure';
 import { googleProvider } from './google';
@@ -40,8 +41,17 @@ export const getTranslators = (): TranslationProvider[] => {
     .getState()
     .getAvailableTranslators()
     .map(createCustomTranslator);
-  return [...availableTranslators, ...custom];
+  // Cozy Reader has no Readest login, so the services that need one never answer there.
+  const builtIn = isCozyPrivateMode()
+    ? availableTranslators.filter((translator) => !translator.authRequired)
+    : availableTranslators;
+  return [...builtIn, ...custom];
 };
+
+/** The saved translator, or the first one offered when that one isn't here. */
+export const getOfferedTranslatorName = (name: TranslatorName): TranslatorName =>
+  // A custom translator may still be loading.
+  isCustomTranslatorName(name) || getTranslator(name) ? name : getTranslators()[0]!.name;
 
 export const getTranslator = (name: TranslatorName): TranslationProvider | undefined => {
   return getTranslators().find((translator) => translator.name === name);

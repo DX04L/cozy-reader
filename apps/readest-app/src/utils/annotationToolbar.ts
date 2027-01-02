@@ -30,8 +30,8 @@ export const ALL_ANNOTATION_TOOL_TYPES: AnnotationToolType[] = [
   'quotecard',
 ];
 
-// Default toolbar (owner, 2026-12): mark, write a note, copy. Translate and
-// Dictionary are in Pinky-L, and searching has its own bar. Read Aloud and Proofread are opt-in like the rest,
+// Default toolbar (owner, 2027-01): mark, write a note, copy, translate. Translate
+// is here until the AI assistant has it; searching has its own bar. Read Aloud and Proofread are opt-in like the rest,
 // since the reader has both elsewhere: add them in Customize Toolbar.
 // 'share' starts hidden in the Available tray per the #4014 design, and so do
 // 'copylink' (#5452), 'contextdictionary', which asks the AI alone and spends
@@ -43,6 +43,7 @@ export const DEFAULT_ANNOTATION_TOOLBAR_ITEMS: AnnotationToolType[] = [
   'highlight',
   'annotate',
   'copy',
+  'translate',
 ];
 
 // The defaults before that. Settings store the whole list, so a reader who
@@ -50,6 +51,7 @@ export const DEFAULT_ANNOTATION_TOOLBAR_ITEMS: AnnotationToolType[] = [
 const FORMER_DEFAULTS: AnnotationToolType[][] = [
   ['copy', 'highlight', 'annotate', 'search', 'dictionary', 'translate', 'tts', 'proofread'],
   ['highlight', 'annotate', 'copy', 'translate', 'dictionary', 'search'],
+  ['highlight', 'annotate', 'copy'],
 ];
 const isFormerDefault = (items: AnnotationToolbarItem[]) =>
   FORMER_DEFAULTS.some(

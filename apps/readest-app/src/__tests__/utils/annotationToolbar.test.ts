@@ -23,7 +23,12 @@ describe('annotationToolbar helpers', () => {
   });
 
   test('default toolbar marks, writes a note and copies', () => {
-    expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).toEqual(['highlight', 'annotate', 'copy']);
+    expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).toEqual([
+      'highlight',
+      'annotate',
+      'copy',
+      'translate',
+    ]);
     expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).not.toContain('share');
   });
 
@@ -48,6 +53,8 @@ describe('annotationToolbar helpers', () => {
       'search',
     ];
     expect(getToolbarToolTypes(second, true)).toEqual(DEFAULT_ANNOTATION_TOOLBAR_ITEMS);
+    const third: AnnotationToolType[] = ['highlight', 'annotate', 'copy'];
+    expect(getToolbarToolTypes(third, true)).toEqual(DEFAULT_ANNOTATION_TOOLBAR_ITEMS);
     const chosen = former.slice(0, -1);
     expect(getToolbarToolTypes(chosen, true)).toEqual(chosen);
   });
