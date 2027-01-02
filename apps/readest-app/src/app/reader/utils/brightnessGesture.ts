@@ -6,7 +6,7 @@
  * past `BRIGHTNESS_GESTURE_ACTIVATION_PX`, finger travel maps to brightness.
  *
  * Brightness math happens in the same perceptual "position" space the menu
- * slider uses (`ColorPanel.tsx`: position = value^0.5, value = position^2), so
+ * slider uses (`ScreenBrightnessControl.tsx`: position = value^0.5, value = position^2), so
  * the gesture, the overlay fill, and the slider all agree.
  */
 

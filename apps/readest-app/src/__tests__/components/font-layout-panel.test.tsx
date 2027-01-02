@@ -39,8 +39,8 @@ afterEach(() => {
   });
 });
 
-describe('FontLayoutPanel More Settings', () => {
-  it('deep-links to the Font panel and dismisses the footer bar', () => {
+describe('FontLayoutPanel Advanced Settings', () => {
+  it('deep-links to the Theme panel and dismisses the footer bar', () => {
     render(
       <FontLayoutPanel
         bookKey='book-1'
@@ -51,10 +51,10 @@ describe('FontLayoutPanel More Settings', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'More Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced Settings' }));
 
     const state = useSettingsStore.getState();
-    expect(state.requestedPanel).toBe('Font');
+    expect(state.requestedPanel).toBe('Theme');
     expect(state.settingsDialogBookKey).toBe('book-1');
     expect(state.isSettingsDialogOpen).toBe(true);
     // The footer bar is tied to hoveredBookKey; leaving it set would strand the

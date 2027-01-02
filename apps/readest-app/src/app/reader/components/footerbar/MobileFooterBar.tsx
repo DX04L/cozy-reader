@@ -5,7 +5,6 @@ import { getHorizontalInsetStyle } from '@/utils/insets';
 import { FooterBarChildProps } from './types';
 import { NavigationPanel } from './NavigationPanel';
 import { FontLayoutPanel } from './FontLayoutPanel';
-import { ColorPanel } from './ColorPanel';
 import { NavigationBar } from './NavigationBar';
 
 const MobileFooterBar: React.FC<FooterBarChildProps> = ({
@@ -31,12 +30,6 @@ const MobileFooterBar: React.FC<FooterBarChildProps> = ({
 
   return (
     <>
-      <ColorPanel
-        actionTab={actionTab}
-        bottomOffset={bottomOffset}
-        forceMobileLayout={forceMobileLayout}
-        insetStyle={panelInsetStyle}
-      />
       <NavigationPanel
         bookKey={bookKey}
         actionTab={actionTab}
