@@ -95,7 +95,7 @@ Worker secrets（只列名稱，值在 Cloudflare）：`COZY_FIREBASE_SERVICE_AC
 
 ### B. 已知問題
 
-- [ ] **選字選單裡的 Pinky-L 打開是空白的**，而預設選單已經沒有翻譯和詞典，所以選字後目前沒有可用的翻譯或解釋。原因與解法見 [AI 助理計畫](core-ai/AI-ASSISTANT-20261228.md)。是否先放回翻譯、藏起 Pinky-L，**等 Henry 決定**。
+- [x] 選字選單裡的 Pinky-L 打開是空白的。2027-01-02 已先藏起所有 Pinky-L 入口（`READER_ASSISTANT_ENABLED`），並把「翻譯」放回選單。這是**暫時**做法，內建的 AI 助理完成後取代。
 - [ ] GitHub 的 `build_web_app`（網頁 e2e）在 `main` 上長期失敗，不是單一 PR 造成的，但它因此擋不住真正的問題。
 - [ ] 部署後的 `deployed guest smoke` 也失敗：4 項都等不到畫面元素而逾時（2026-12-28）。原因還沒查，可能是測試沒跟上新畫面，也可能是真的問題。
 - [ ] 手機的「A」面板底部會露出一絲內文，原因未查。

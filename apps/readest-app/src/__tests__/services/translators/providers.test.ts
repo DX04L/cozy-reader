@@ -1462,6 +1462,23 @@ describe('provider registry availability handling', () => {
 // ---------------------------------------------------------------------------
 // Inline-markup capability (#1582)
 // ---------------------------------------------------------------------------
+describe('Cozy Reader private mode', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('offers only translators that need no Readest login, and answers with one', async () => {
+    const { getOfferedTranslatorName, getTranslators } = await import(
+      '@/services/translators/providers'
+    );
+    expect(getOfferedTranslatorName('deepl')).toBe('deepl');
+    vi.stubEnv('NEXT_PUBLIC_COZY_PRIVATE_MODE', 'true');
+    expect(getTranslators().map((t) => t.name)).not.toContain('deepl');
+    expect(getTranslators().some((t) => t.authRequired)).toBe(false);
+    expect(getTranslators().map((t) => t.name)).toContain(getOfferedTranslatorName('deepl'));
+    expect(getOfferedTranslatorName('google')).toBe('google');
+    expect(getOfferedTranslatorName('custom:mine')).toBe('custom:mine');
+  });
+});
+
 describe('preservesMarkup capability', () => {
   it('is enabled only for providers verified against their live API', async () => {
     const { getTranslators } = await import('@/services/translators');

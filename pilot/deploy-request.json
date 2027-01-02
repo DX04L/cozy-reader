@@ -1,8 +1,8 @@
 {
   "target": "cozy-reader",
   "authorized": true,
-  "source": "41cde0490ce41b3f9f2163dd4329426f6eec1729",
+  "source": "e0f5609b1733416eacd44f7b2f9aa4b5f1927639",
   "verification_run": null,
   "previous_worker_version": null,
-  "requested": "2026-12-28 Reading plans and check marks kept in the signed-in account."
+  "requested": "2027-01-02 One Aa reading panel (#44); hide the blank Pinky-L and put Translate back in the selection menu."
 }

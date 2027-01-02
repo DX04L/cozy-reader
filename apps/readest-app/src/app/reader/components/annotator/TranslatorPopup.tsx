@@ -13,6 +13,7 @@ import { TRANSLATOR_LANGS } from '@/services/constants';
 import { isCustomTranslatorAllowed } from '@/utils/access';
 import {
   UseTranslatorOptions,
+  getOfferedTranslatorName,
   getTranslatorDisplayLabel,
   getTranslators,
   isTranslatorAvailable,
@@ -63,8 +64,12 @@ const TranslatorPopup: React.FC<TranslatorPopupProps> = ({
   const [sourceLang, setSourceLang] = useState(
     getViewSettings(bookKey)?.translateSourceLang ?? 'AUTO',
   );
-  const [targetLang, setTargetLang] = useState(settings.globalReadSettings.translateTargetLang);
-  const [provider, setProvider] = useState(settings.globalReadSettings.translationProvider);
+  // The list shows an unset language as the system's, but older settings say 'EN' for it.
+  const savedTargetLang = settings.globalReadSettings.translateTargetLang;
+  const [targetLang, setTargetLang] = useState(savedTargetLang === 'EN' ? '' : savedTargetLang);
+  const [provider, setProvider] = useState(() =>
+    getOfferedTranslatorName(settings.globalReadSettings.translationProvider),
+  );
   const [translation, setTranslation] = useState<string | null>(null);
   const [detectedSourceLang, setDetectedSourceLang] = useState<string | null>(null);
 

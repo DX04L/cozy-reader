@@ -40,6 +40,7 @@ import TranslationToggler from './TranslationToggler';
 import DuoBookModeToggler from './DuoBookModeToggler';
 import DisplayPanel from './DisplayPanel';
 import ViewMenu from './ViewMenu';
+import { READER_ASSISTANT_ENABLED } from '@/services/readerAssistant';
 import ReaderAssistantPanel from './ReaderAssistantPanel';
 import SyncInfoDialog from './SyncInfoDialog';
 
@@ -370,7 +371,9 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
                 onClick={() => searchInBook(bookKey)}
               />
             )}
-            <ReaderAssistantPanel bookKey={bookKey} bookTitle={bookTitle} />
+            {READER_ASSISTANT_ENABLED && (
+              <ReaderAssistantPanel bookKey={bookKey} bookTitle={bookTitle} />
+            )}
           </>
         ) : (
           <TranslationToggler bookKey={bookKey} />

@@ -3,6 +3,7 @@ import { useAuth } from '@/context/AuthContext';
 import {
   ErrorCodes,
   getTranslator,
+  getOfferedTranslatorName,
   getTranslators,
   isTranslatorAvailable,
   TranslatorName,
@@ -34,8 +35,10 @@ export function useTranslator({
   const { token } = useAuth();
   const { envConfig } = useEnv();
   const [loading, setLoading] = useState(false);
-  const [selectedProvider, setSelectedProvider] = useState(provider);
-  const [translator, setTransltor] = useState(() => getTranslator(provider));
+  const [selectedProvider, setSelectedProvider] = useState(() =>
+    getOfferedTranslatorName(provider),
+  );
+  const [translator, setTransltor] = useState(() => getTranslator(selectedProvider));
   const customTranslators = useCustomTranslatorStore((s) => s.translators);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const translators = useMemo(() => getTranslators(), [customTranslators]);

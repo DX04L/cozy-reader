@@ -27,6 +27,8 @@ vi.mock('@/store/readerStore', () => ({
 vi.mock('@/helpers/settings', () => ({
   saveViewSettings: (...args: unknown[]) => mockSaveViewSettings(...args),
 }));
+let mockTargetLang = 'zh';
+const mockUseTranslator = vi.fn();
 let mockToken: string | null = 'readest-token';
 let mockTranslator: Partial<TranslationProvider> = { name: 'azure', label: 'Azure Translator' };
 // One array per test, not per render: the popup re-derives its provider list
@@ -50,22 +52,28 @@ vi.mock('@/utils/access', async (importOriginal) => ({
 
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({
-    settings: { globalReadSettings: { translateTargetLang: 'zh', translationProvider: 'azure' } },
+    settings: {
+      globalReadSettings: { translateTargetLang: mockTargetLang, translationProvider: 'azure' },
+    },
     setSettings: mockSetSettings,
   }),
 }));
 
 vi.mock('@/hooks/useTranslator', () => ({
-  useTranslator: () => ({
-    translate: mockTranslate,
-    translator: mockTranslator,
-    translators: mockTranslators,
-    loading: false,
-  }),
+  useTranslator: (options: unknown) => {
+    mockUseTranslator(options);
+    return {
+      translate: mockTranslate,
+      translator: mockTranslator,
+      translators: mockTranslators,
+      loading: false,
+    };
+  },
 }));
 
 vi.mock('@/services/translators', () => ({
   getTranslators: () => mockTranslators,
+  getOfferedTranslatorName: (name: string) => name,
   isTranslatorAvailable: () => true,
   getTranslatorDisplayLabel: (t: TranslationProvider, _hasToken: boolean, hasPremium: boolean) =>
     t.premiumRequired && !hasPremium ? `${t.label} (Premium)` : t.label,
@@ -203,6 +211,19 @@ describe('TranslatorPopup source language', () => {
     );
     expect(mockSetSettings).not.toHaveBeenCalled();
     expect((screen.getAllByRole('combobox')[0] as HTMLSelectElement).value).toBe(language);
+  });
+});
+
+describe('TranslatorPopup target language', () => {
+  afterEach(() => {
+    mockTargetLang = 'zh';
+  });
+
+  it('translates into the system language while none was chosen', async () => {
+    mockTranslate.mockResolvedValue(['translation']);
+    mockTargetLang = 'EN';
+    await renderPopup();
+    expect(mockUseTranslator).toHaveBeenLastCalledWith(expect.objectContaining({ targetLang: '' }));
   });
 });
 
