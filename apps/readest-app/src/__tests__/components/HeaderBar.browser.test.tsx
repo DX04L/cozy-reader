@@ -19,7 +19,6 @@ vi.mock('@/services/environment', async (importOriginal) => ({
   isWebAppPlatform: () => platform.isWeb,
 }));
 // The reading assistant's script opens an introduction dialog over the page.
-vi.mock('next/script', () => ({ __esModule: true, default: () => null }));
 
 const useEnvMock = vi.fn();
 vi.mock('@/context/EnvContext', () => ({
